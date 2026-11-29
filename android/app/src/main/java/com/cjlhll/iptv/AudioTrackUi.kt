@@ -33,8 +33,8 @@ object AudioTrackUi {
         val isAuto: Boolean = false,
     )
 
-    const val AUTO_TEXT = "自动（跟随片源）"
-    const val AUTO_TEXT_EN = "Auto (Follow stream)"
+    const val AUTO_TEXT = "自动"
+    const val AUTO_TEXT_EN = "Auto"
 
     /** `mpeg-L2`, `aac`, `ac-3`, … or null when unknown. */
     fun formatCodec(mime: String?, codecs: String?): String? {
@@ -144,20 +144,9 @@ object AudioTrackUi {
         return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
     }
 
-    /** Settings row text: says explicitly when there is nothing to select. */
-    fun entryLabel(raws: List<Raw>, lang: AppLang = AppLang.ZH): String = if (lang == AppLang.EN) {
-        when {
-            raws.isEmpty() -> "Audio tracks (None)"
-            raws.size == 1 -> "Audio tracks (1 track)"
-            else -> "Audio tracks (${raws.size} tracks)"
-        }
-    } else {
-        when {
-            raws.isEmpty() -> "音轨选择（无音轨）"
-            raws.size == 1 -> "音轨选择（仅 1 条）"
-            else -> "音轨选择（${raws.size} 条）"
-        }
-    }
+    /** Settings row text without premature parenthetical counts/hints. */
+    fun entryLabel(raws: List<Raw>, lang: AppLang = AppLang.ZH): String =
+        if (lang == AppLang.EN) "Audio Tracks" else "音轨选择"
 
     /** Only a multi-track channel can be switched meaningfully. */
     fun canSelect(raws: List<Raw>): Boolean = raws.size > 1

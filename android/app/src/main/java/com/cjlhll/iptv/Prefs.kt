@@ -82,6 +82,8 @@ object Prefs {
     private const val KEY_AUDIO_DELAY_HDMI_MS = "pref_audio_delay_hdmi_ms"
     private const val KEY_EPG_OFFSET_MINUTES = "pref_epg_offset_minutes"
     private const val KEY_CHANNEL_DECODER_OVERRIDES = "pref_channel_decoder_overrides_v1"
+    private const val KEY_AUDIO_PASSTHROUGH_MODE = "pref_audio_passthrough_mode"
+    private const val KEY_AUDIO_DECODER_MODE = "pref_audio_decoder_mode"
 
     private fun getPrefs(context: Context): SharedPreferences {
         return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
@@ -728,6 +730,20 @@ object Prefs {
         AudioOutputRoute.BLUETOOTH -> KEY_AUDIO_DELAY_BT_MS
         AudioOutputRoute.HDMI -> KEY_AUDIO_DELAY_HDMI_MS
         AudioOutputRoute.SPEAKER -> KEY_AUDIO_DELAY_SPEAKER_MS
+    }
+
+    fun getAudioPassthroughMode(context: Context): AudioPassthroughMode =
+        AudioPassthroughMode.parse(getPrefs(context).getString(KEY_AUDIO_PASSTHROUGH_MODE, null))
+
+    fun setAudioPassthroughMode(context: Context, mode: AudioPassthroughMode) {
+        getPrefs(context).edit().putString(KEY_AUDIO_PASSTHROUGH_MODE, mode.id).apply()
+    }
+
+    fun getAudioDecoderMode(context: Context): AudioDecoderMode =
+        AudioDecoderMode.parse(getPrefs(context).getString(KEY_AUDIO_DECODER_MODE, null))
+
+    fun setAudioDecoderMode(context: Context, mode: AudioDecoderMode) {
+        getPrefs(context).edit().putString(KEY_AUDIO_DECODER_MODE, mode.id).apply()
     }
 
     fun getEpgOffsetMinutes(context: Context): Int =

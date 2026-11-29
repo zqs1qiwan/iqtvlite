@@ -97,10 +97,11 @@ class AudioTrackUiTest {
     fun singleTrackHidesTheSelectionEntry() {
         val single = listOf(raw())
         assertFalse("a single track cannot be switched", AudioTrackUi.canSelect(single))
-        assertEquals("音轨选择（仅 1 条）", AudioTrackUi.entryLabel(single))
+        assertEquals("音轨选择", AudioTrackUi.entryLabel(single))
+        assertEquals("Audio Tracks", AudioTrackUi.entryLabel(single, AppLang.EN))
         assertTrue(AudioTrackUi.canSelect(listOf(raw(), raw(track = 1))))
-        assertEquals("音轨选择（2 条）", AudioTrackUi.entryLabel(listOf(raw(), raw(track = 1))))
-        assertEquals("音轨选择（无音轨）", AudioTrackUi.entryLabel(emptyList()))
+        assertEquals("音轨选择", AudioTrackUi.entryLabel(listOf(raw(), raw(track = 1))))
+        assertEquals("音轨选择", AudioTrackUi.entryLabel(emptyList()))
     }
 
     @Test
@@ -176,11 +177,11 @@ class AudioTrackUiTest {
     }
 
     @Test
-    fun aSingleTrackChannelIsNotSelectableAndSaysSo() {
-        // t187 (AUDIO-SINGLE-02): the settings row is inert for one track — label + canSelect agree.
+    fun aSingleTrackChannelIsNotSelectableAndUsesCleanLabel() {
+        // t187 (AUDIO-SINGLE-02): the settings row is inert for one track and stays clean without hints.
         val one = listOf(raw())
         assertEquals(false, AudioTrackUi.canSelect(one))
-        assertTrue(AudioTrackUi.entryLabel(one).contains("仅 1 条"))
+        assertEquals("音轨选择", AudioTrackUi.entryLabel(one))
         assertTrue(AudioTrackUi.canSelect(listOf(raw(), raw(track = 1, language = "en"))))
     }
 }

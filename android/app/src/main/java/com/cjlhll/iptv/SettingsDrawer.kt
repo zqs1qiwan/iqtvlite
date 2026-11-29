@@ -166,6 +166,8 @@ data class SettingsUiState(
     val channelDecoderOverride: String = "auto",
     val autoFrameRateEnabled: Boolean = false,
     val audioOutputRoute: AudioOutputRoute = AudioOutputRoute.SPEAKER,
+    val audioPassthroughMode: AudioPassthroughMode = AudioPassthroughMode.AUTO,
+    val audioDecoderMode: AudioDecoderMode = AudioDecoderMode.AUTO,
     val audioBoostPct: Int = AudioPcmMath.DEFAULT_BOOST_PCT,
     val audioDelayMs: Int = 0,
     val sleepTimerRemainingLabel: String = "",
@@ -243,6 +245,8 @@ data class SettingsActions(
     val onSelectEpgOffsetMinutes: (Int) -> Unit = {},
     val onSelectChannelDecoderOverride: (String) -> Unit = {},
     val onToggleAutoFrameRate: (Boolean) -> Unit = {},
+    val onSelectAudioPassthroughMode: (AudioPassthroughMode) -> Unit = {},
+    val onSelectAudioDecoderMode: (AudioDecoderMode) -> Unit = {},
     val onSelectAudioBoostPct: (Int) -> Unit = {},
     val onSelectAudioDelayMs: (Int) -> Unit = {},
     val onResetCustomBindings: () -> Unit = {},
@@ -622,6 +626,8 @@ fun SettingsDrawer(
                         audioEntryLabel = state.audioEntryLabel,
                         audioSelectable = state.audioSelectable,
                         audioOutputRoute = state.audioOutputRoute,
+                        audioPassthroughMode = state.audioPassthroughMode,
+                        audioDecoderMode = state.audioDecoderMode,
                         audioBoostPct = state.audioBoostPct,
                         audioDelayMs = state.audioDelayMs,
                         qualityMenuEnabled = state.qualityMenuEnabled,
@@ -636,6 +642,8 @@ fun SettingsDrawer(
                         onToggleDefaultSubtitles = actions.onToggleDefaultSubtitles,
                         onOpenSubtitleLangPicker = { actions.onOpenPicker(PICKER_SUBTITLE_LANG) },
                         onAudioTrackClick = actions.onAudioTrackClick,
+                        onOpenAudioPassthroughPicker = { actions.onOpenPicker(PICKER_AUDIO_PASSTHROUGH) },
+                        onOpenAudioDecoderPicker = { actions.onOpenPicker(PICKER_AUDIO_DECODER) },
                         onOpenAudioBoostPicker = { actions.onOpenPicker(PICKER_AUDIO_BOOST) },
                         onOpenAudioDelayPicker = { actions.onOpenPicker(PICKER_AUDIO_DELAY) },
                         onQualityMenuClick = actions.onQualityMenuClick,
@@ -743,6 +751,8 @@ private const val PICKER_IP_STACK = "ip_stack"
 private const val PICKER_DNS_MODE = "dns_mode"
 private const val PICKER_EPG_OFFSET = "epg_offset"
 private const val PICKER_CHANNEL_DECODER = "channel_decoder"
+private const val PICKER_AUDIO_PASSTHROUGH = "audio_passthrough"
+private const val PICKER_AUDIO_DECODER = "audio_decoder"
 private const val PICKER_AUDIO_BOOST = "audio_boost"
 private const val PICKER_AUDIO_DELAY = "audio_delay"
 private const val PICKER_STREAM_DIAG = "stream_diag"
@@ -1002,7 +1012,7 @@ private fun SettingsPickerRouter(
         PICKER_CHANNEL_DECODER -> {
             val chName = state.currentChannelTitle.ifBlank { t("当前频道", "Current Channel") }
             val opts = listOf(
-                Triple("auto", t("跟随全局设置", "Follow Global Setting"), t("使用「视频解码器」全局偏好（默认硬件优先）", "Use global decoder setting (HW preferred)")),
+                Triple("auto", t("跟随全局设置", "Follow Global Setting"), t("使用全局视频解码偏好", "Use global decoder setting")),
                 Triple("HARDWARE", t("仅此频道强制硬解", "Force Hardware (This Channel)"), t("即使失败也不降级，直接优先 MediaCodec 硬解", "Prefer MediaCodec hardware decoder for this channel")),
                 Triple("SOFTWARE", t("仅此频道强制软解", "Force Software (This Channel)"), t("切到此频道立即启用软件/FFmpeg 解码，免除等待", "Use software/FFmpeg decoder directly for this channel")),
             ).map { (modeId, titleTxt, descTxt) ->
@@ -1019,11 +1029,35 @@ private fun SettingsPickerRouter(
             }
             t("当前频道解码：$chName", "Channel Decoder: $chName") to opts
         }
-        PICKER_AUDIO_BOOST -> t("人声/音量增益", "Audio Volume Boost") to listOf(100, 110, 120, 135, 150).map { pct ->
+        PICKER_AUDIO_PASSTHROUGH -> t("音频直通 (Passthrough)", "Audio Passthrough") to AudioPassthroughMode.entries.map { mode ->
+            SettingsPickerOption(
+                id = "audio_pt_${mode.id}",
+                title = mode.localizedLabel(lang),
+                description = mode.description(lang),
+                selected = state.audioPassthroughMode == mode,
+                onSelect = {
+                    actions.onSelectAudioPassthroughMode(mode)
+                    actions.onClosePicker()
+                },
+            )
+        }
+        PICKER_AUDIO_DECODER -> t("音频解码", "Audio Decoder") to AudioDecoderMode.entries.map { mode ->
+            SettingsPickerOption(
+                id = "audio_dec_${mode.id}",
+                title = mode.localizedLabel(lang),
+                description = mode.description(lang),
+                selected = state.audioDecoderMode == mode,
+                onSelect = {
+                    actions.onSelectAudioDecoderMode(mode)
+                    actions.onClosePicker()
+                },
+            )
+        }
+        PICKER_AUDIO_BOOST -> t("音量增益", "Volume Boost") to listOf(100, 110, 120, 135, 150).map { pct ->
             SettingsPickerOption(
                 id = "boost_$pct",
-                title = if (pct == 100) t("100%（原声旁路）", "100% (Bypass)") else "$pct%",
-                description = if (pct == 100) t("零额外音频处理开销", "Zero DSP overhead bypass") else t("软限幅响度增强，防止爆音", "Soft-clipped PCM gain boost"),
+                title = if (pct == 100) t("关闭", "Off") else "$pct%",
+                description = if (pct == 100) t("原声旁路，零额外音频处理", "Bypass, zero DSP overhead") else t("软限幅响度增强，防止爆音", "Soft-clipped PCM gain boost"),
                 selected = state.audioBoostPct == pct,
                 onSelect = {
                     actions.onSelectAudioBoostPct(pct)
@@ -1034,9 +1068,9 @@ private fun SettingsPickerRouter(
         PICKER_AUDIO_DELAY -> {
             val routeTitle = state.audioOutputRoute.localizedLabel(lang)
             val delays = listOf(-500, -300, -200, -100, -50, 0, 50, 100, 150, 200, 300, 500)
-            t("音画同步延迟 ($routeTitle)", "Audio Delay ($routeTitle)") to delays.map { ms ->
+            t("音画延迟 · $routeTitle", "Audio Delay · $routeTitle") to delays.map { ms ->
                 val label = when {
-                    ms == 0 -> t("0 ms（关闭）", "0 ms (Off)")
+                    ms == 0 -> "0 ms"
                     ms > 0 -> "+$ms ms"
                     else -> "$ms ms"
                 }
@@ -1044,8 +1078,8 @@ private fun SettingsPickerRouter(
                     id = "delay_$ms",
                     title = label,
                     description = when {
-                        ms > 0 -> t("音频延后输出（声音比画面快时选正值）", "Delay audio playback")
-                        ms < 0 -> t("音频提前输出（蓝牙音画滞后时选负值）", "Advance audio playback")
+                        ms > 0 -> t("声音比画面快时选正值", "Delay audio when sound leads video")
+                        ms < 0 -> t("声音比画面慢时选负值", "Advance audio when sound lags video")
                         else -> t("保持原始音画同步时间轴", "Keep original A/V sync")
                     },
                     selected = state.audioDelayMs == ms,
@@ -1240,7 +1274,7 @@ private fun SettingsPickerRouter(
                         val visLabel = if (visible) t("可见 · OK 隐藏", "Visible · OK hide") else t("已隐藏 · OK 显示", "Hidden · OK show")
                         "$visLabel · ${t("←/→ 调整顺序", "←/→ Reorder")}"
                     } else {
-                        if (visible) t("当前可见（点击隐藏）", "Visible (click to hide)") else t("已隐藏（点击显示）", "Hidden (click to show)")
+                        if (visible) t("可见", "Visible") else t("已隐藏", "Hidden")
                     }
                     add(
                         SettingsPickerOption(
@@ -1478,7 +1512,7 @@ private fun SettingsSourceDetailView(
         RowGap()
         SettingsChoiceRow(
             title = t("在选台列表显示", "Show in channel drawer"),
-            value = if (source.enabled) t("已展示（可在选台分组旁切换）", "Visible (switchable beside Groups)") else t("已隐藏（仅在设置中可见）", "Hidden (settings only)"),
+            value = if (source.enabled) t("已展示", "Visible") else t("已隐藏", "Hidden"),
             valueColor = if (source.enabled) TvDesignTokens.BrandLiteBlue else null,
             showChevron = false,
             textScale = textScale,
@@ -1779,7 +1813,7 @@ private fun SettingsGlobalHeadersView(
         if (parsed.isNotEmpty()) {
             RowGap()
             SettingsItem(
-                text = t("清空全部全局 Header（当前 ${parsed.size} 条）", "Clear all global headers (${parsed.size})"),
+                text = t("清空全局 Header · ${parsed.size} 条", "Clear global headers · ${parsed.size}"),
                 textScale = textScale,
                 focusRequester = requesterOf("picker_opt_1"),
                 tag = "picker_opt_1",
@@ -1931,7 +1965,7 @@ private fun SettingsStreamDiagView(
 }
 
 private fun formatEpgOffsetLabel(minutes: Int, lang: AppLang): String = when {
-    minutes == 0 -> if (lang == AppLang.EN) "0 (Original)" else "0（原始时间）"
+    minutes == 0 -> if (lang == AppLang.EN) "0h" else "不偏移"
     minutes % 60 == 0 -> {
         val h = minutes / 60
         val sign = if (h > 0) "+" else ""
@@ -2395,7 +2429,7 @@ private fun SettingsPlaylistsPage(
         )
         RowGap()
         SettingsItem(
-            text = if (recentCount > 0) t("最近观看（$recentCount）", "Recent Channels ($recentCount)") else t("最近观看", "Recent Channels"),
+            text = t("最近观看", "Recent Channels"),
             textScale = textScale,
             focusRequester = requesterOf(RecentDialogTags.SETTINGS_ENTRY),
             tag = RecentDialogTags.SETTINGS_ENTRY,
@@ -2692,6 +2726,8 @@ private fun SettingsPlaybackPage(
     audioEntryLabel: String,
     audioSelectable: Boolean,
     audioOutputRoute: AudioOutputRoute,
+    audioPassthroughMode: AudioPassthroughMode,
+    audioDecoderMode: AudioDecoderMode,
     audioBoostPct: Int,
     audioDelayMs: Int,
     qualityMenuEnabled: Boolean,
@@ -2706,6 +2742,8 @@ private fun SettingsPlaybackPage(
     onToggleDefaultSubtitles: (Boolean) -> Unit,
     onOpenSubtitleLangPicker: () -> Unit,
     onAudioTrackClick: () -> Unit,
+    onOpenAudioPassthroughPicker: () -> Unit,
+    onOpenAudioDecoderPicker: () -> Unit,
     onOpenAudioBoostPicker: () -> Unit,
     onOpenAudioDelayPicker: () -> Unit,
     onQualityMenuClick: () -> Unit,
@@ -2772,7 +2810,7 @@ private fun SettingsPlaybackPage(
             RowGap()
             SettingsToggleRow(
                 title = t("自动帧率匹配 (AFR)", "Auto Frame Rate (AFR)"),
-                subtitle = t("防抖后匹配 25/50/60Hz 刷新率（换台略停顿）", "Matches TV refresh rate after stabilize"),
+                subtitle = t("按片源自动匹配 25/50/60Hz 刷新率", "Matches TV refresh rate to stream"),
                 checked = autoFrameRateEnabled,
                 textScale = textScale,
                 focusRequester = requesterOf("settings_auto_frame_rate"),
@@ -2825,8 +2863,28 @@ private fun SettingsPlaybackPage(
             }
             RowGap()
             SettingsChoiceRow(
-                title = t("音量增益 (最大 150%)", "Volume Boost (Max 150%)"),
-                value = if (audioBoostPct == 100) t("100%（关闭）", "100% (Off)") else "$audioBoostPct%",
+                title = t("音频直通 (Passthrough)", "Audio Passthrough"),
+                value = audioPassthroughMode.localizedLabel(lang),
+                textScale = textScale,
+                focusRequester = requesterOf("settings_audio_passthrough"),
+                tag = "settings_audio_passthrough",
+                onFocused = onFocused,
+                onClick = onOpenAudioPassthroughPicker,
+            )
+            RowGap()
+            SettingsChoiceRow(
+                title = t("音频解码", "Audio Decoder"),
+                value = audioDecoderMode.localizedLabel(lang),
+                textScale = textScale,
+                focusRequester = requesterOf("settings_audio_decoder"),
+                tag = "settings_audio_decoder",
+                onFocused = onFocused,
+                onClick = onOpenAudioDecoderPicker,
+            )
+            RowGap()
+            SettingsChoiceRow(
+                title = t("音量增益", "Volume Boost"),
+                value = if (audioBoostPct == 100) t("关闭", "Off") else "$audioBoostPct%",
                 textScale = textScale,
                 focusRequester = requesterOf("settings_audio_boost"),
                 tag = "settings_audio_boost",
@@ -2835,7 +2893,7 @@ private fun SettingsPlaybackPage(
             )
             RowGap()
             SettingsChoiceRow(
-                title = t("音画延迟 (${audioOutputRoute.localizedLabel(lang)})", "Audio Delay (${audioOutputRoute.localizedLabel(lang)})"),
+                title = t("音画延迟 · ${audioOutputRoute.localizedLabel(lang)}", "Audio Delay · ${audioOutputRoute.localizedLabel(lang)}"),
                 value = if (audioDelayMs == 0) "0 ms" else if (audioDelayMs > 0) "+$audioDelayMs ms" else "$audioDelayMs ms",
                 textScale = textScale,
                 focusRequester = requesterOf("settings_audio_delay"),

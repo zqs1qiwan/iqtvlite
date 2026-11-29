@@ -45,6 +45,10 @@ object PlaybackDiagCenter {
         private set
     @Volatile var audioBoostPct: Int = 100
         private set
+    @Volatile var audioPassthroughMode: AudioPassthroughMode = AudioPassthroughMode.AUTO
+        private set
+    @Volatile var audioDecoderMode: AudioDecoderMode = AudioDecoderMode.AUTO
+        private set
     @Volatile var afrEnabled: Boolean = false
         private set
     @Volatile var afrActiveHz: Float = 0f
@@ -74,10 +78,18 @@ object PlaybackDiagCenter {
         recordEvent("DECODER", "${if (hardware) "HW" else "SW"}: $decoderName")
     }
 
-    fun updateAudio(route: AudioOutputRoute, delayMs: Int, boostPct: Int) {
+    fun updateAudio(
+        route: AudioOutputRoute,
+        delayMs: Int,
+        boostPct: Int,
+        passthroughMode: AudioPassthroughMode = audioPassthroughMode,
+        decoderMode: AudioDecoderMode = audioDecoderMode,
+    ) {
         audioRoute = route
         audioDelayMs = delayMs
         audioBoostPct = boostPct
+        audioPassthroughMode = passthroughMode
+        audioDecoderMode = decoderMode
     }
 
     fun updateAfr(enabled: Boolean, activeHz: Float, matchedFps: Float) {
@@ -123,7 +135,7 @@ object PlaybackDiagCenter {
             t("编码与分辨率", "Video") to "$resolution · $fpsText · $videoMime",
             t("视频解码器", "Decoder") to "$decType ($decoderName)",
             t("帧率匹配", "AFR") to afrText,
-            t("音频路由与调校", "Audio") to "${audioRoute.localizedLabel(lang)} · ${audioDelayMs}ms · ${audioBoostPct}%",
+            t("音频路由与调校", "Audio") to "${audioRoute.localizedLabel(lang)} · ${audioPassthroughMode.localizedLabel(lang)} · ${audioDecoderMode.localizedLabel(lang)} · ${audioDelayMs}ms · ${audioBoostPct}%",
             t("DNS / 协议栈", "DNS / Stack") to "${dnsMode.shortLabel(lang)} / ${ipStack.shortLabel(lang)} (hit=${DohResolver.dohHits}, fb=${DohResolver.dohFallbacks})",
         )
         if (rtp.uri.isNotBlank() || rtp.receivedPackets > 0L) {
@@ -165,6 +177,8 @@ object PlaybackDiagCenter {
             })
             put("audio", JSONObject().apply {
                 put("route", audioRoute.id)
+                put("passthrough", audioPassthroughMode.id)
+                put("decoder", audioDecoderMode.id)
                 put("delayMs", audioDelayMs)
                 put("boostPct", audioBoostPct)
             })

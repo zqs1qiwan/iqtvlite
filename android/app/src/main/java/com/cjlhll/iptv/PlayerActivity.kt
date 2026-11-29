@@ -1081,6 +1081,8 @@ fun VideoPlayerScreen(
     var epgOffsetMinutes by remember { mutableIntStateOf(Prefs.getEpgOffsetMinutes(context)) }
     var autoFrameRateEnabled by remember { mutableStateOf(Prefs.isAutoFrameRateEnabled(context)) }
     var audioOutputRoute by remember { mutableStateOf(AudioOutputRoute.detect(context)) }
+    var audioPassthroughMode by remember { mutableStateOf(Prefs.getAudioPassthroughMode(context)) }
+    var audioDecoderMode by remember { mutableStateOf(Prefs.getAudioDecoderMode(context)) }
     var audioBoostPct by remember { mutableIntStateOf(Prefs.getAudioBoostPct(context)) }
     var audioDelayMs by remember { mutableIntStateOf(Prefs.getAudioDelayMs(context, audioOutputRoute)) }
     var audioOnlyMode by remember { mutableStateOf(false) }
@@ -1100,10 +1102,14 @@ fun VideoPlayerScreen(
         audioOutputRoute = route
         val delay = Prefs.getAudioDelayMs(context, route)
         val boost = Prefs.getAudioBoostPct(context)
+        val passthrough = Prefs.getAudioPassthroughMode(context)
+        val audioDec = Prefs.getAudioDecoderMode(context)
         audioDelayMs = delay
         audioBoostPct = boost
+        audioPassthroughMode = passthrough
+        audioDecoderMode = audioDec
         audioProcessor.updateConfig(delay, boost)
-        PlaybackDiagCenter.updateAudio(route, delay, boost)
+        PlaybackDiagCenter.updateAudio(route, delay, boost, passthrough, audioDec)
     }
 
     fun applyAudioOnlyTrackSelection(p: ExoPlayer?, enabled: Boolean) {
@@ -1271,6 +1277,8 @@ fun VideoPlayerScreen(
             context = context,
             softVideo = effectiveSoftVideo,
             audioProcessor = audioProcessor,
+            audioPassthroughMode = audioPassthroughMode,
+            audioDecoderMode = audioDecoderMode,
         )
             .setEnableDecoderFallback(true)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
@@ -2743,6 +2751,8 @@ fun VideoPlayerScreen(
             },
             autoFrameRateEnabled = autoFrameRateEnabled,
             audioOutputRoute = audioOutputRoute,
+            audioPassthroughMode = audioPassthroughMode,
+            audioDecoderMode = audioDecoderMode,
             audioBoostPct = audioBoostPct,
             audioDelayMs = audioDelayMs,
             sleepTimerRemainingLabel = if (sleepTimerRemainingMs > 0L) {
@@ -2796,6 +2806,8 @@ fun VideoPlayerScreen(
             epgOffsetMinutes,
             autoFrameRateEnabled,
             audioOutputRoute,
+            audioPassthroughMode,
+            audioDecoderMode,
             audioBoostPct,
             audioDelayMs,
             channelDecoderVersion,
@@ -3167,6 +3179,36 @@ fun VideoPlayerScreen(
                             videoFps = fps,
                         )
                     }
+                },
+                onSelectAudioPassthroughMode = { mode ->
+                    Prefs.setAudioPassthroughMode(context, mode)
+                    audioPassthroughMode = mode
+                    syncAudioProcessorConfig()
+                    if (player != null) {
+                        rebuildPlayer(playerUsesSoftVideo)
+                    }
+                    notifySettings(
+                        AppStrings.tr(
+                            appLanguage,
+                            "音频直通：${mode.localizedLabel(appLanguage)}",
+                            "Audio passthrough: ${mode.localizedLabel(appLanguage)}",
+                        ),
+                    )
+                },
+                onSelectAudioDecoderMode = { mode ->
+                    Prefs.setAudioDecoderMode(context, mode)
+                    audioDecoderMode = mode
+                    syncAudioProcessorConfig()
+                    if (player != null) {
+                        rebuildPlayer(playerUsesSoftVideo)
+                    }
+                    notifySettings(
+                        AppStrings.tr(
+                            appLanguage,
+                            "音频解码：${mode.localizedLabel(appLanguage)}",
+                            "Audio decoder: ${mode.localizedLabel(appLanguage)}",
+                        ),
+                    )
                 },
                 onSelectAudioBoostPct = { pct ->
                     val prevActive = audioProcessor.currentDelayMs() != 0 || audioProcessor.currentBoostPct() != AudioPcmMath.DEFAULT_BOOST_PCT

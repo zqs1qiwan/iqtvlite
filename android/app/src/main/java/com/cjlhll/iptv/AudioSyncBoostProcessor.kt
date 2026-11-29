@@ -8,6 +8,7 @@ import androidx.media3.common.audio.AudioProcessor.AudioFormat
 import androidx.media3.common.audio.AudioProcessor.UnhandledAudioFormatException
 import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import java.nio.ByteBuffer
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
@@ -45,6 +46,120 @@ enum class AudioOutputRoute(val id: String) {
             return if (hasHdmi) HDMI else SPEAKER
         }
     }
+}
+
+/**
+ * 音频源码直通模式（针对 HDMI / eARC 功放或回音壁外部解码设备）。
+ */
+enum class AudioPassthroughMode(val id: String) {
+    AUTO("auto"),
+    FORCE("force"),
+    OFF("off");
+
+    fun localizedLabel(lang: AppLang): String = when (this) {
+        AUTO -> if (lang == AppLang.EN) "Auto" else "自动"
+        FORCE -> if (lang == AppLang.EN) "Force Passthrough (HDMI/eARC)" else "强制直通 (HDMI/eARC)"
+        OFF -> if (lang == AppLang.EN) "Off (PCM)" else "关闭 (PCM 解码)"
+    }
+
+    fun description(lang: AppLang): String = when (this) {
+        AUTO -> if (lang == AppLang.EN) {
+            "Follow HDMI/eARC receiver capabilities to passthrough or decode to PCM"
+        } else {
+            "跟随功放/回音壁设备能力自动决定源码直通或解码"
+        }
+        FORCE -> if (lang == AppLang.EN) {
+            "Pass raw AC-3/EAC-3/Atmos/DTS/TrueHD bitstreams to HDMI/eARC; volume boost and delay are bypassed"
+        } else {
+            "将 AC-3/EAC-3/Atmos/DTS/TrueHD 原始码流直通给 HDMI/eARC 设备；直通时音量增益与延迟不生效"
+        }
+        OFF -> if (lang == AppLang.EN) {
+            "Decode all audio locally to PCM for max compatibility, volume boost, and delay control"
+        } else {
+            "强制本机解码输出 PCM，适合兼容性排查或需要音量增益与音画延迟时使用"
+        }
+    }
+
+    companion object {
+        fun parse(raw: String?): AudioPassthroughMode =
+            entries.firstOrNull { it.id.equals(raw?.trim(), ignoreCase = true) } ?: AUTO
+    }
+}
+
+/**
+ * 音频解码器偏好（非直通状态下 PCM 解码优先级）。
+ */
+enum class AudioDecoderMode(val id: String) {
+    AUTO("auto"),
+    SOFTWARE("software"),
+    HARDWARE("hardware");
+
+    fun localizedLabel(lang: AppLang): String = when (this) {
+        AUTO -> if (lang == AppLang.EN) "Auto" else "自动"
+        SOFTWARE -> if (lang == AppLang.EN) "Software (FFmpeg)" else "软件解码 (FFmpeg)"
+        HARDWARE -> if (lang == AppLang.EN) "System" else "系统解码"
+    }
+
+    fun description(lang: AppLang): String = when (this) {
+        AUTO -> if (lang == AppLang.EN) {
+            "Prefer system decoder and fall back to FFmpeg when unsupported"
+        } else {
+            "系统解码优先，不支持的格式自动回退 FFmpeg 软解"
+        }
+        SOFTWARE -> if (lang == AppLang.EN) {
+            "Prefer bundled FFmpeg audio decoder for multi-channel or legacy formats"
+        } else {
+            "优先使用内置 FFmpeg 软解多声道或冷门音频格式"
+        }
+        HARDWARE -> if (lang == AppLang.EN) {
+            "Use system MediaCodec audio decoders only"
+        } else {
+            "仅使用系统 MediaCodec 音频解码"
+        }
+    }
+
+    companion object {
+        fun parse(raw: String?): AudioDecoderMode =
+            entries.firstOrNull { it.id.equals(raw?.trim(), ignoreCase = true) } ?: AUTO
+    }
+}
+
+/**
+ * 音频直通与解码路由策略（纯函数，可直接跑 JVM 单元测试）。
+ */
+object AudioOutputPolicy {
+    @androidx.annotation.OptIn(UnstableApi::class)
+    fun resolveEffectiveAudioExtensionMode(
+        decoderMode: AudioDecoderMode,
+        passthroughMode: AudioPassthroughMode,
+    ): Int {
+        if (passthroughMode == AudioPassthroughMode.FORCE) {
+            // 直通模式下绝不使用 EXTENSION_RENDERER_MODE_PREFER，避免 FFmpeg 抢先解成 PCM 阻断源码直通。
+            return if (decoderMode == AudioDecoderMode.HARDWARE) {
+                DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF
+            } else {
+                DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
+            }
+        }
+        return when (decoderMode) {
+            AudioDecoderMode.AUTO -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
+            AudioDecoderMode.SOFTWARE -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
+            AudioDecoderMode.HARDWARE -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF
+        }
+    }
+
+    fun forcedPassthroughEncodings(sdkInt: Int): IntArray = buildList {
+        add(C.ENCODING_PCM_16BIT)
+        add(C.ENCODING_AC3)
+        add(C.ENCODING_E_AC3)
+        if (sdkInt >= 21) add(C.ENCODING_DOLBY_TRUEHD)
+        if (sdkInt >= 23) {
+            add(C.ENCODING_DTS)
+            add(C.ENCODING_DTS_HD)
+        }
+        if (sdkInt >= 28) add(C.ENCODING_E_AC3_JOC)
+        if (sdkInt >= 29) add(C.ENCODING_AC4)
+    }.toIntArray()
 }
 
 /**

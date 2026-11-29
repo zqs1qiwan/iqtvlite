@@ -1,6 +1,7 @@
 package com.cjlhll.iptv
 
 import android.content.Context
+import android.os.Build
 import android.os.Handler
 import android.util.Log
 import androidx.media3.common.Format
@@ -9,6 +10,8 @@ import androidx.media3.decoder.ffmpeg.ExperimentalFfmpegVideoRenderer
 import androidx.media3.decoder.ffmpeg.FfmpegLibrary
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.Renderer
+import androidx.media3.exoplayer.audio.AudioCapabilities
+import androidx.media3.exoplayer.audio.AudioRendererEventListener
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.mediacodec.MediaCodecInfo
@@ -85,6 +88,8 @@ class JingcaiRenderersFactory(
     context: Context,
     private val softVideo: Boolean,
     private val audioProcessor: AudioSyncBoostProcessor? = null,
+    private val audioPassthroughMode: AudioPassthroughMode = AudioPassthroughMode.AUTO,
+    private val audioDecoderMode: AudioDecoderMode = AudioDecoderMode.AUTO,
 ) : DefaultRenderersFactory(context) {
 
     init {
@@ -99,11 +104,56 @@ class JingcaiRenderersFactory(
         enableAudioTrackPlaybackParams: Boolean,
     ): AudioSink {
         val builder = DefaultAudioSink.Builder(context)
-            .setEnableFloatOutput(enableFloatOutput)
-        if (audioProcessor != null) {
-            builder.setAudioProcessors(arrayOf(audioProcessor))
+            .setEnableFloatOutput(enableFloatOutput && audioPassthroughMode != AudioPassthroughMode.FORCE)
+        when (audioPassthroughMode) {
+            AudioPassthroughMode.OFF -> {
+                builder.setAudioCapabilities(AudioCapabilities.DEFAULT_AUDIO_CAPABILITIES)
+                if (audioProcessor != null) {
+                    builder.setAudioProcessors(arrayOf(audioProcessor))
+                }
+            }
+            AudioPassthroughMode.FORCE -> {
+                // 为兼容部分未完整上报 HDMI/eARC EDID 的电视固件，强制放开杜比/DTS 直通能力，且不挂载 PCM 处理器。
+                builder.setAudioCapabilities(
+                    AudioCapabilities(
+                        AudioOutputPolicy.forcedPassthroughEncodings(Build.VERSION.SDK_INT),
+                        8,
+                    )
+                )
+            }
+            AudioPassthroughMode.AUTO -> {
+                if (audioProcessor != null) {
+                    builder.setAudioProcessors(arrayOf(audioProcessor))
+                }
+            }
         }
         return builder.build()
+    }
+
+    override fun buildAudioRenderers(
+        context: Context,
+        extensionRendererMode: Int,
+        mediaCodecSelector: MediaCodecSelector,
+        enableDecoderFallback: Boolean,
+        audioSink: AudioSink,
+        eventHandler: Handler,
+        eventListener: AudioRendererEventListener,
+        out: ArrayList<Renderer>,
+    ) {
+        val effectiveExtensionMode = AudioOutputPolicy.resolveEffectiveAudioExtensionMode(
+            decoderMode = audioDecoderMode,
+            passthroughMode = audioPassthroughMode,
+        )
+        super.buildAudioRenderers(
+            context,
+            effectiveExtensionMode,
+            mediaCodecSelector,
+            enableDecoderFallback,
+            audioSink,
+            eventHandler,
+            eventListener,
+            out,
+        )
     }
 
     override fun buildVideoRenderers(
