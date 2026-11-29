@@ -27,6 +27,10 @@ on:
         description: Upload legacy APKs onto GitHub Releases (latest & matching tag)
         type: boolean
         default: false
+      target_release_tag:
+        description: Optional versioned Release tag (e.g. v0.3.4) to also attach legacy APKs
+        type: string
+        default: ''
 
 jobs:
   build-legacy:
@@ -101,3 +105,15 @@ jobs:
             ${{ runner.temp }}/legacy-assets/IQTV-Lite-android4-legacy-v${{ inputs.release_version || '0.3.4-legacy' }}.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish Legacy APK to versioned GitHub Release
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_github_release && inputs.target_release_tag != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.target_release_tag }}
+          VER_NAME: ${{ inputs.release_version || '0.3.4-legacy' }}
+        run: |
+          gh release upload "$TAG" \
+            "$RUNNER_TEMP/legacy-assets/IQTV-Lite-android4-legacy-latest.apk" \
+            "$RUNNER_TEMP/legacy-assets/IQTV-Lite-android4-legacy-v${VER_NAME}.apk" \
+            --clobber
