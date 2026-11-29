@@ -107,4 +107,25 @@ public class LegacyM3uParserTest {
         Assert.assertFalse(LegacyUpdater.isNewer("v0.3.4", "0.3.4-legacy"));
         Assert.assertFalse(LegacyUpdater.isNewer("v0.3.3", "0.3.4-legacy"));
     }
+
+    @Test
+    public void searchesChannelsAndReturnsEpgScheduleList() throws Exception {
+        String sample = "#EXTM3U\n"
+            + "#EXTINF:-1 group-title=\"央视\",CCTV-1 综合\nhttp://a.example/1.m3u8\n"
+            + "#EXTINF:-1 group-title=\"卫视\",北京卫视\nhttp://b.example/bj.m3u8\n";
+        LegacyChannelGroup.Model model = LegacyChannelGroup.build(
+            LegacyM3uParser.parse(sample),
+            Collections.<String>emptySet(),
+            Collections.singletonList("北京卫视")
+        );
+        Assert.assertEquals("最近观看", model.tabs.get(1).title);
+        Assert.assertEquals(1, LegacyChannelGroup.search(model.allEntries, "2").size());
+        Assert.assertEquals("北京卫视", LegacyChannelGroup.search(model.allEntries, "北京").get(0).title);
+
+        long now = LegacyEpgStore.parseXmltvTime("20261129143000 +0800");
+        String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+            + "<tv><programme start=\"20261129140000 +0800\" stop=\"20261129150000 +0800\" channel=\"CCTV-1 综合\"><title>新闻</title></programme></tv>";
+        LegacyEpgStore store = LegacyEpgStore.parseStream(new ByteArrayInputStream(xml.getBytes(UTF8)), now);
+        Assert.assertEquals(1, store.programsFor("", "", "CCTV-1 综合").size());
+    }
 }

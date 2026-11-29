@@ -103,6 +103,11 @@ public final class LegacyEpgStore {
         return new NowNext(cur, nxt);
     }
 
+    public List<Program> programsFor(String tvgId, String tvgName, String title) {
+        List<Program> list = findPrograms(tvgId, tvgName, title);
+        return list == null ? Collections.<Program>emptyList() : Collections.unmodifiableList(list);
+    }
+
     private List<Program> findPrograms(String tvgId, String tvgName, String title) {
         String k1 = normalize(tvgId);
         if (!k1.isEmpty()) {

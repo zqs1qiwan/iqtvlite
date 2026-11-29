@@ -7,7 +7,9 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.nio.charset.Charset;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 public final class LegacyPrefs {
@@ -16,6 +18,10 @@ public final class LegacyPrefs {
     public static final int ASPECT_16_9 = 2;
     public static final int ASPECT_4_3 = 3;
 
+    public static final int UI_SCALE_SMALL = 0;
+    public static final int UI_SCALE_MEDIUM = 1;
+    public static final int UI_SCALE_LARGE = 2;
+
     private static final String PREF_NAME = "iqtvlite_legacy";
     private static final String KEY_LIVE_URL = "live_url";
     private static final String KEY_EPG_URL = "epg_url";
@@ -23,8 +29,11 @@ public final class LegacyPrefs {
     private static final String KEY_LAST_INDEX = "last_index";
     private static final String KEY_LAST_TITLE = "last_title";
     private static final String KEY_FAVORITES = "favorite_titles";
+    private static final String KEY_RECENT_TITLES = "recent_titles";
     private static final String KEY_ASPECT_MODE = "aspect_mode";
     private static final String KEY_SHOW_CLOCK = "show_clock";
+    private static final String KEY_AUTO_START = "auto_start_on_boot";
+    private static final String KEY_UI_SCALE = "ui_scale";
     private static final String PLAYLIST_FILE = "legacy_playlist.m3u";
     private static final String EPG_CACHE_FILE = "legacy_epg_cache.txt";
     private static final Charset UTF8 = Charset.forName("UTF-8");
@@ -128,6 +137,68 @@ public final class LegacyPrefs {
 
     public static void setShowClock(Context ctx, boolean show) {
         prefs(ctx).edit().putBoolean(KEY_SHOW_CLOCK, show).apply();
+    }
+
+    public static boolean isAutoStartOnBoot(Context ctx) {
+        return prefs(ctx).getBoolean(KEY_AUTO_START, false);
+    }
+
+    public static void setAutoStartOnBoot(Context ctx, boolean enabled) {
+        prefs(ctx).edit().putBoolean(KEY_AUTO_START, enabled).apply();
+    }
+
+    public static int getUiScale(Context ctx) {
+        int raw = prefs(ctx).getInt(KEY_UI_SCALE, UI_SCALE_MEDIUM);
+        return (raw < UI_SCALE_SMALL || raw > UI_SCALE_LARGE) ? UI_SCALE_MEDIUM : raw;
+    }
+
+    public static void setUiScale(Context ctx, int scale) {
+        prefs(ctx).edit().putInt(KEY_UI_SCALE, Math.max(UI_SCALE_SMALL, Math.min(UI_SCALE_LARGE, scale))).apply();
+    }
+
+    public static String uiScaleLabel(int scale) {
+        switch (scale) {
+            case UI_SCALE_SMALL: return "小";
+            case UI_SCALE_LARGE: return "大";
+            default: return "中";
+        }
+    }
+
+    public static float uiScaleMultiplier(int scale) {
+        switch (scale) {
+            case UI_SCALE_SMALL: return 0.88f;
+            case UI_SCALE_LARGE: return 1.15f;
+            default: return 1.0f;
+        }
+    }
+
+    public static List<String> getRecentTitles(Context ctx) {
+        String raw = prefs(ctx).getString(KEY_RECENT_TITLES, "");
+        List<String> out = new ArrayList<String>();
+        if (raw == null || raw.isEmpty()) return out;
+        String[] lines = raw.split("\n");
+        for (String s : lines) {
+            String t = s.trim();
+            if (!t.isEmpty() && !out.contains(t)) out.add(t);
+        }
+        return out;
+    }
+
+    public static void recordRecentTitle(Context ctx, String title) {
+        if (title == null || title.trim().isEmpty()) return;
+        String clean = title.trim();
+        List<String> list = getRecentTitles(ctx);
+        list.remove(clean);
+        list.add(0, clean);
+        while (list.size() > 15) {
+            list.remove(list.size() - 1);
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < list.size(); i++) {
+            if (i > 0) sb.append('\n');
+            sb.append(list.get(i));
+        }
+        prefs(ctx).edit().putString(KEY_RECENT_TITLES, sb.toString()).apply();
     }
 
     public static boolean writePlaylist(Context ctx, String content) {

@@ -4,16 +4,18 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
 /**
- * 纯 Java 频道合并与两栏分组模型（同台名自动聚合多线路，支持收藏夹与全部分组）。
+ * 纯 Java 频道合并与三栏分组模型（同台名自动聚合多线路，支持收藏夹、最近观看与搜索）。
  */
 public final class LegacyChannelGroup {
     public static final int TAB_FAVORITES = 0;
     public static final int TAB_ALL = 1;
     public static final int TAB_GROUP = 2;
+    public static final int TAB_RECENT = 3;
 
     public static final class Entry {
         public final int number;
@@ -74,6 +76,10 @@ public final class LegacyChannelGroup {
     private LegacyChannelGroup() {}
 
     public static Model build(List<LegacyChannel> rawList, Set<String> favorites) {
+        return build(rawList, favorites, Collections.<String>emptyList());
+    }
+
+    public static Model build(List<LegacyChannel> rawList, Set<String> favorites, List<String> recentTitles) {
         if (rawList == null || rawList.isEmpty()) {
             return new Model(Collections.<Entry>emptyList(), Collections.<Tab>emptyList());
         }
@@ -94,6 +100,7 @@ public final class LegacyChannelGroup {
         }
 
         List<Entry> allEntries = new ArrayList<Entry>(byTitle.size());
+        Map<String, Entry> entryByTitle = new LinkedHashMap<String, Entry>(byTitle.size());
         Map<String, List<Entry>> byGroup = new LinkedHashMap<String, List<Entry>>();
         List<Entry> favEntries = new ArrayList<Entry>();
 
@@ -103,6 +110,7 @@ public final class LegacyChannelGroup {
             String grp = primaryGroup.get(title);
             Entry entry = new Entry(num++, title, grp, item.getValue());
             allEntries.add(entry);
+            entryByTitle.put(title, entry);
 
             List<Entry> grpList = byGroup.get(grp);
             if (grpList == null) {
@@ -116,15 +124,60 @@ public final class LegacyChannelGroup {
             }
         }
 
-        List<Tab> tabs = new ArrayList<Tab>(byGroup.size() + 2);
+        List<Entry> recentEntries = new ArrayList<Entry>();
+        if (recentTitles != null) {
+            for (String t : recentTitles) {
+                Entry found = entryByTitle.get(t);
+                if (found != null) recentEntries.add(found);
+            }
+        }
+
+        List<Tab> tabs = new ArrayList<Tab>(byGroup.size() + 3);
         if (!favEntries.isEmpty()) {
             tabs.add(new Tab(TAB_FAVORITES, "★ 收藏", favEntries));
         }
         tabs.add(new Tab(TAB_ALL, "全部频道", allEntries));
+        if (!recentEntries.isEmpty()) {
+            tabs.add(new Tab(TAB_RECENT, "最近观看", recentEntries));
+        }
         for (Map.Entry<String, List<Entry>> g : byGroup.entrySet()) {
             tabs.add(new Tab(TAB_GROUP, g.getKey(), g.getValue()));
         }
         return new Model(allEntries, tabs);
+    }
+
+    public static List<Entry> search(List<Entry> entries, String query) {
+        if (entries == null || entries.isEmpty()) return Collections.emptyList();
+        String q = query == null ? "" : query.trim().toLowerCase(Locale.US);
+        if (q.isEmpty()) return entries;
+        List<Entry> out = new ArrayList<Entry>();
+        for (Entry e : entries) {
+            String numStr = Integer.toString(e.number);
+            String titleLow = e.title.toLowerCase(Locale.US);
+            String grpLow = e.group.toLowerCase(Locale.US);
+            if (numStr.contains(q) || titleLow.contains(q) || grpLow.contains(q) || asciiInitials(e.title).contains(q)) {
+                out.add(e);
+            }
+        }
+        return out;
+    }
+
+    private static String asciiInitials(String text) {
+        if (text == null || text.isEmpty()) return "";
+        StringBuilder sb = new StringBuilder();
+        boolean wordStart = true;
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) {
+                if (wordStart) {
+                    sb.append(Character.toLowerCase(c));
+                    wordStart = false;
+                }
+            } else {
+                wordStart = true;
+            }
+        }
+        return sb.toString();
     }
 
     public static int findEntryIndexByTitle(List<Entry> entries, String title) {
