@@ -109,7 +109,18 @@ object HttpStreamAddress {
     )
 
     private val extinfAttrRegex = Regex("""([A-Za-z0-9_-]+)\s*=\s*"([^"]*)"""")
-    private val headerEpgRegex = Regex("""(?i)(?:x-tvg-url|url-tvg)\s*=\s*"([^"]+)"""")
+    private val headerEpgRegex = Regex("""(?i)(?:x-tvg-url|url-tvg)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s,;]+))""")
+
+    internal fun extractHeaderEpgUrl(line: String): String? {
+        val m = headerEpgRegex.find(line) ?: return null
+        val raw = (1..3).firstNotNullOfOrNull { idx ->
+            m.groupValues.getOrNull(idx)?.takeIf { it.isNotBlank() }
+        } ?: return null
+        return raw.split(',', ';')
+            .asSequence()
+            .map { it.trim() }
+            .firstOrNull { it.isNotEmpty() }
+    }
 
     fun extractM3uExtras(content: String): M3uExtras {
         var headerEpg: String? = null
@@ -126,7 +137,7 @@ object HttpStreamAddress {
             when {
                 line.startsWith("#EXTM3U", ignoreCase = true) -> {
                     if (headerEpg == null) {
-                        headerEpg = headerEpgRegex.find(line)?.groupValues?.getOrNull(1)?.trim()?.takeIf { it.isNotEmpty() }
+                        headerEpg = extractHeaderEpgUrl(line)
                     }
                 }
                 line.startsWith("#EXTGRP:", ignoreCase = true) -> {

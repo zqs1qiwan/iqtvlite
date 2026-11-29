@@ -110,7 +110,7 @@ object UpdateChecker {
             return null
         }
         val tag = TAG_NAME_REGEX.find(json)?.groupValues?.getOrNull(1)?.trim().orEmpty()
-        if (parseVersionParts(tag) == null) return null
+        if (tag.contains("legacy", ignoreCase = true) || parseVersionParts(tag) == null) return null
 
         val apkUrls = APK_DOWNLOAD_URL_REGEX.findAll(json)
             .mapNotNull { match ->
@@ -157,10 +157,10 @@ object UpdateChecker {
         val marker = "/releases/tag/"
         if (finalUrl.contains(marker)) {
             val tag = finalUrl.substringAfter(marker).substringBefore('?').substringBefore('#').trim()
-            if (parseVersionParts(tag) != null) return tag
+            if (!tag.contains("legacy", ignoreCase = true) && parseVersionParts(tag) != null) return tag
         }
         val match = Regex("""/releases/tag/([^\s"'/?#]+)""").find(html)?.groupValues?.getOrNull(1)?.trim()
-        return match?.takeIf { parseVersionParts(it) != null }
+        return match?.takeIf { !it.contains("legacy", ignoreCase = true) && parseVersionParts(it) != null }
     }
 
     internal fun defaultApkDownloadUrl(tag: String): String =

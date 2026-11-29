@@ -187,13 +187,12 @@ class PlayerUiController(
         }
     }
 
-    /** 逐层回退：源详情 → 源列表 → 二级页 → 设置根页。 */
+    /** 逐层回退：手动编辑 → 源详情 → 源列表 → 二级页 → 设置根页。 */
     fun settingsBackToRoot(): Boolean {
         val cur = _overlay.value as? PlayerOverlay.Settings ?: return false
         if (cur.picker != null) {
             _captureRequest.value = null
-            val parentPicker = if (cur.picker.startsWith("source_detail:")) "sources_manage" else null
-            _overlay.value = cur.copy(picker = parentPicker)
+            _overlay.value = cur.copy(picker = SettingsNavPolicy.parentPickerFor(cur.picker))
             return true
         }
         if (cur.page == null) return false

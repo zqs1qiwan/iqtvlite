@@ -27,10 +27,21 @@ import org.json.JSONObject;
  */
 public final class LegacyUpdater {
     private static final String REPO_RELEASES_API = "https://api.github.com/repos/zqs1qiwan/iqtvlite/releases?per_page=30";
+    private static final String LEGACY_LATEST_WEB = "https://github.com/zqs1qiwan/iqtvlite/releases/tag/legacy-latest";
+    private static final String LEGACY_LATEST_DOWNLOAD =
+        "https://github.com/zqs1qiwan/iqtvlite/releases/download/legacy-latest/IQTV-Lite-android4-legacy-latest.apk";
     private static final String LEGACY_TAG_SUFFIX = "-legacy";
     private static final String LEGACY_APK_LATEST_NAME = "IQTV-Lite-android4-legacy-latest.apk";
     private static final String LEGACY_APK_PREFIX = "IQTV-Lite-android4-legacy-";
     private static final Pattern TAG_IN_HTML = Pattern.compile("/releases/tag/([^\\s\"'/?#]+)");
+    private static final Pattern LEGACY_APK_VER_IN_HTML = Pattern.compile(
+        "IQTV-Lite-android4-legacy-(v[0-9]+(?:\\.[0-9]+)*-legacy)\\.apk",
+        Pattern.CASE_INSENSITIVE
+    );
+    private static final Pattern LEGACY_TITLE_VER_IN_HTML = Pattern.compile(
+        "Legacy Latest \\((v?[0-9]+(?:\\.[0-9]+)*-legacy)\\)",
+        Pattern.CASE_INSENSITIVE
+    );
 
     public static final class ReleaseInfo {
         public final String tag;
@@ -52,21 +63,73 @@ public final class LegacyUpdater {
         OkHttpClient client = Tls12SocketFactory.createHttpClient();
         String ua = "IQTV-Lite-Legacy/" + (localVersion == null ? "0.3.4-legacy" : localVersion) + " (Android)";
 
-        Request listReq = new Request.Builder()
-            .url(REPO_RELEASES_API)
-            .header("Accept", "application/vnd.github+json")
+        Exception apiError = null;
+        try {
+            Request listReq = new Request.Builder()
+                .url(REPO_RELEASES_API)
+                .header("Accept", "application/vnd.github+json")
+                .header("User-Agent", ua)
+                .build();
+            Response listResp = client.newCall(listReq).execute();
+            try {
+                if (listResp.isSuccessful() && listResp.body() != null) {
+                    JSONArray releases = new JSONArray(listResp.body().string());
+                    return selectLegacyRelease(releases, localVersion);
+                }
+                apiError = new RuntimeException("GitHub API HTTP " + listResp.code());
+            } finally {
+                listResp.close();
+            }
+        } catch (Exception e) {
+            apiError = e;
+        }
+
+        // 回退：仅访问 Legacy 独立滚动页 releases/tag/legacy-latest（绝不触碰主线 /releases/latest）
+        Request webReq = new Request.Builder()
+            .url(LEGACY_LATEST_WEB)
             .header("User-Agent", ua)
             .build();
-        Response listResp = client.newCall(listReq).execute();
+        Response webResp = client.newCall(webReq).execute();
         try {
-            if (!listResp.isSuccessful() || listResp.body() == null) {
-                throw new RuntimeException("GitHub API HTTP " + listResp.code());
+            if (!webResp.isSuccessful() || webResp.body() == null) {
+                throw apiError != null ? apiError : new RuntimeException("HTTP " + webResp.code());
             }
-            JSONArray releases = new JSONArray(listResp.body().string());
-            return selectLegacyRelease(releases, localVersion);
+            return parseLegacyLatestHtml(webResp.body().string(), localVersion);
         } finally {
-            listResp.close();
+            webResp.close();
         }
+    }
+
+    /** 从 `releases/tag/legacy-latest` 页面提取仅限 legacy 通道的最高版本号（忽略一切主线资产与旧残留版本）。 */
+    static ReleaseInfo parseLegacyLatestHtml(String html, String localVersion) {
+        if (html == null || html.isEmpty()) return null;
+        String bestTag = "";
+        Matcher apkMatcher = LEGACY_APK_VER_IN_HTML.matcher(html);
+        while (apkMatcher.find()) {
+            String candidate = normalizeLegacyTag(apkMatcher.group(1));
+            if (!candidate.isEmpty() && (bestTag.isEmpty() || isNewer(candidate, bestTag))) {
+                bestTag = candidate;
+            }
+        }
+        Matcher titleMatcher = LEGACY_TITLE_VER_IN_HTML.matcher(html);
+        while (titleMatcher.find()) {
+            String candidate = normalizeLegacyTag(titleMatcher.group(1));
+            if (!candidate.isEmpty() && (bestTag.isEmpty() || isNewer(candidate, bestTag))) {
+                bestTag = candidate;
+            }
+        }
+        if (bestTag.isEmpty() || !isNewer(bestTag, localVersion)) return null;
+        return new ReleaseInfo(bestTag, LEGACY_LATEST_DOWNLOAD);
+    }
+
+    private static String normalizeLegacyTag(String raw) {
+        if (raw == null) return "";
+        String t = raw.trim();
+        if (t.isEmpty()) return "";
+        if (!t.startsWith("v") && !t.startsWith("V")) {
+            t = "v" + t;
+        }
+        return t;
     }
 
     /**

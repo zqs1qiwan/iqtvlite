@@ -141,5 +141,30 @@ class UpdateCheckerTest {
                 "",
             ),
         )
+        assertNull(
+            UpdateChecker.extractTagFromRedirectOrHtml(
+                "https://github.com/zqs1qiwan/iqtvlite/releases/tag/v0.3.5-legacy",
+                "",
+            ),
+        )
+    }
+
+    @Test
+    fun ignoresLegacyTaggedReleaseForMainlineUpdate() {
+        val json = """
+            {
+              "tag_name": "v0.3.5-legacy",
+              "draft": false,
+              "prerelease": false,
+              "assets": [
+                {
+                  "name": "IQTV-Lite-android4-legacy-v0.3.5-legacy.apk",
+                  "browser_download_url": "https://github.com/zqs1qiwan/iqtvlite/releases/download/v0.3.5-legacy/IQTV-Lite-android4-legacy-v0.3.5-legacy.apk"
+                }
+              ]
+            }
+        """.trimIndent()
+
+        assertNull(UpdateChecker.parseReleaseJson(json, "0.3.4"))
     }
 }

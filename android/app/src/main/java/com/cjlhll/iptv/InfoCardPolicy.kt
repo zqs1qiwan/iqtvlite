@@ -113,8 +113,8 @@ object InfoCardPolicy {
         keyCode == 21 -> FocusedKeyAction.MOVE_LEFT     // KEYCODE_DPAD_LEFT
         keyCode == 22 -> FocusedKeyAction.MOVE_RIGHT    // KEYCODE_DPAD_RIGHT
         keyCode == 4 -> FocusedKeyAction.EXIT_FOCUS     // KEYCODE_BACK
-        // FOCUSED 态 UP/DOWN 退聚焦（与 banner 根部 onPreviewKeyEvent 一致）。
-        keyCode == 19 || keyCode == 20 -> FocusedKeyAction.EXIT_FOCUS
+        // FOCUSED 态仅 ↑ 或 BACK 退聚焦；↓ 停留在底部栏，绝不误收起菜单。
+        keyCode == 19 -> FocusedKeyAction.EXIT_FOCUS
         else -> FocusedKeyAction.NONE
     }
     /** 最近观看条是否渲染：有条、非回看、非快进浮层。 */

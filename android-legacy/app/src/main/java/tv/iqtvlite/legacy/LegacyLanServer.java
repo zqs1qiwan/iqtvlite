@@ -22,14 +22,24 @@ public final class LegacyLanServer {
         void onPlaylistUploaded(int channelCount);
     }
 
+    public interface HeaderListener {
+        void onHeadersUpdated();
+    }
+
     private static final Charset UTF8 = Charset.forName("UTF-8");
     private final Context appContext;
     private final Listener listener;
+    private final HeaderListener headerListener;
     private InternalServer server;
 
     public LegacyLanServer(Context ctx, Listener listener) {
+        this(ctx, listener, null);
+    }
+
+    public LegacyLanServer(Context ctx, Listener listener, HeaderListener headerListener) {
         this.appContext = ctx.getApplicationContext();
         this.listener = listener;
+        this.headerListener = headerListener;
     }
 
     public String start() throws Exception {
@@ -37,7 +47,7 @@ public final class LegacyLanServer {
         int[] ports = new int[]{18088, 18089, 18090, 18091, 18092};
         Exception lastErr = null;
         for (int port : ports) {
-            InternalServer s = new InternalServer(port, appContext, listener);
+            InternalServer s = new InternalServer(port, appContext, listener, headerListener);
             try {
                 s.start(NanoHTTPD.SOCKET_READ_TIMEOUT, false);
                 server = s;
@@ -78,11 +88,13 @@ public final class LegacyLanServer {
     private static final class InternalServer extends NanoHTTPD {
         private final Context appContext;
         private final Listener listener;
+        private final HeaderListener headerListener;
 
-        InternalServer(int port, Context ctx, Listener listener) {
+        InternalServer(int port, Context ctx, Listener listener, HeaderListener headerListener) {
             super(port);
             this.appContext = ctx;
             this.listener = listener;
+            this.headerListener = headerListener;
         }
 
         @Override
@@ -93,6 +105,34 @@ public final class LegacyLanServer {
             }
             if (Method.GET.equals(session.getMethod()) && "/api/ping".equals(path)) {
                 return jsonOk("{\"ok\":true,\"legacy\":true,\"version\":\"" + BuildConfig.VERSION_NAME + "\"}");
+            }
+            if (Method.GET.equals(session.getMethod()) && "/api/headers".equals(path)) {
+                try {
+                    JSONObject obj = new JSONObject();
+                    obj.put("ok", true);
+                    obj.put("globalUserAgent", LegacyPrefs.getGlobalUserAgent(appContext));
+                    obj.put("globalCustomHeaders", LegacyPrefs.getGlobalCustomHeaders(appContext));
+                    return jsonOk(obj.toString());
+                } catch (Exception e) {
+                    return jsonErr("读取失败");
+                }
+            }
+            if (Method.POST.equals(session.getMethod()) && "/api/headers".equals(path)) {
+                JSONObject body = readJson(session);
+                String ua = body.optString("globalUserAgent", "").trim();
+                String rawHeaders = body.optString("globalCustomHeaders", "");
+                String normalizedHeaders = LegacyHeaders.formatCustomHeaders(LegacyHeaders.parseCustomHeaders(rawHeaders));
+                LegacyPrefs.setGlobalUserAgent(appContext, ua);
+                LegacyPrefs.setGlobalCustomHeaders(appContext, normalizedHeaders);
+                if (headerListener != null) headerListener.onHeadersUpdated();
+                try {
+                    JSONObject obj = new JSONObject();
+                    obj.put("ok", true);
+                    obj.put("count", LegacyHeaders.parseCustomHeaders(normalizedHeaders).size());
+                    return jsonOk(obj.toString());
+                } catch (Exception e) {
+                    return jsonOk("{\"ok\":true}");
+                }
             }
             if (Method.POST.equals(session.getMethod()) && "/api/push".equals(path)) {
                 JSONObject body = readJson(session);
@@ -171,9 +211,9 @@ public final class LegacyLanServer {
                 + ".brand{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}"
                 + ".brand h1{margin:0;font-size:20px;letter-spacing:.4px}.badge{font-size:12px;color:#9AC2FF;background:#1E2F6BFF;border:1px solid #405C98FF;padding:3px 9px;border-radius:999px}"
                 + ".card{background:#121822;border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:16px;margin-bottom:14px}"
-                + "h2{margin:0 0 8px;font-size:16px}input,button{width:100%;box-sizing:border-box;padding:10px;border-radius:8px;margin-top:8px;font-size:15px}"
-                + "input{background:#1A2230;color:#F3F6FA;border:1px solid #2A3550}button{background:#2F6BFF;color:#fff;border:0;font-weight:600}"
-                + "#msg{margin-top:10px;color:#7AA7FF;font-size:14px}</style></head><body>"
+                + "h2{margin:0 0 8px;font-size:16px}input,textarea,button{width:100%;box-sizing:border-box;padding:10px;border-radius:8px;margin-top:8px;font-size:15px}"
+                + "input,textarea{background:#1A2230;color:#F3F6FA;border:1px solid #2A3550}button{background:#2F6BFF;color:#fff;border:0;font-weight:600}"
+                + ".hint{color:#A8B3C4;font-size:12px;margin-top:6px}#msg{margin-top:10px;color:#7AA7FF;font-size:14px}</style></head><body>"
                 + "<div class='brand'><h1>IQTV Lite</h1><span class='badge'>Legacy 配源</span></div>"
                 + "<div class='card'><h2>推送在线源 URL（M3U / TXT）</h2>"
                 + "<input id='url' type='url' placeholder='直播源 http://.../playlist.m3u' />"
@@ -182,8 +222,14 @@ public final class LegacyLanServer {
                 + "<div class='card'><h2>直接上传本地 .m3u / .txt 文件</h2>"
                 + "<input id='file' type='file' accept='.m3u,.m3u8,.txt,text/plain' />"
                 + "<button onclick='uploadFile()'>上传并开播</button></div>"
+                + "<div class='card'><h2>全局 User-Agent 与自定义 HTTP Header</h2>"
+                + "<input id='ua' type='text' placeholder='全局 User-Agent（留空默认 VLC/3.0.20）' />"
+                + "<textarea id='hdrs' rows='3' placeholder='每行一条，如 Referer: https://...&#10;Origin: https://...'></textarea>"
+                + "<div class='hint'>优先级：URL | 参数 &gt; #EXTINF/#EXTVLCOPT &gt; 全局设置</div>"
+                + "<button onclick='saveHeaders()'>保存 Header 设置</button></div>"
                 + "<div id='msg'></div>"
                 + "<script>function show(t){document.getElementById('msg').textContent=t}"
+                + "(async function(){try{var r=await fetch('/api/headers');var d=await r.json();if(d.ok){document.getElementById('ua').value=d.globalUserAgent||'';document.getElementById('hdrs').value=d.globalCustomHeaders||'';}}catch(e){}})();"
                 + "async function pushUrl(){var u=document.getElementById('url').value.trim();if(!u)return show('请输入 URL');"
                 + "var e=document.getElementById('epg').value.trim();"
                 + "var r=await fetch('/api/push',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({liveSource:u,epgSource:e})});"
@@ -191,7 +237,10 @@ public final class LegacyLanServer {
                 + "function uploadFile(){var f=document.getElementById('file').files[0];if(!f)return show('请先选择文件');"
                 + "var rd=new FileReader();rd.onload=async function(){"
                 + "var r=await fetch('/api/upload',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({content:rd.result||''})});"
-                + "var d=await r.json();show(d.ok?'已上传 '+d.channelCount+' 个频道正在播放':'失败: '+(d.error||''))};rd.readAsText(f);}</script></body></html>";
+                + "var d=await r.json();show(d.ok?'已上传 '+d.channelCount+' 个频道正在播放':'失败: '+(d.error||''))};rd.readAsText(f);}"
+                + "async function saveHeaders(){var ua=document.getElementById('ua').value.trim();var h=document.getElementById('hdrs').value;"
+                + "var r=await fetch('/api/headers',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({globalUserAgent:ua,globalCustomHeaders:h})});"
+                + "var d=await r.json();show(d.ok?'已保存 Header 设置（'+d.count+' 条）':'保存失败')}</script></body></html>";
         }
     }
 }

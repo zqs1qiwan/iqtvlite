@@ -63,4 +63,30 @@ public class LegacyUpdaterTest {
         Assert.assertFalse(LegacyUpdater.isNewer("v0.3.4-legacy", "0.3.4-legacy"));
         Assert.assertFalse(LegacyUpdater.isNewer("v0.3.4-legacy", "0.3.5-legacy"));
     }
+
+    @Test
+    public void legacyWebFallbackParsesOnlyLegacyChannelAndIgnoresMainlineAssets() {
+        String mixedHtml = "<title>Release IQTV Lite Legacy Latest (0.3.5-legacy)</title>"
+            + "<a href=\"/zqs1qiwan/iqtvlite/releases/download/v0.9.0/IQTV-Lite-v0.9.0.apk\">main</a>"
+            + "<a href=\"/zqs1qiwan/iqtvlite/releases/download/legacy-latest/IQTV-Lite-android4-legacy-v0.3.5-legacy.apk\">leg</a>";
+        LegacyUpdater.ReleaseInfo info = LegacyUpdater.parseLegacyLatestHtml(mixedHtml, "0.3.4-legacy");
+        Assert.assertNotNull(info);
+        Assert.assertEquals("v0.3.5-legacy", info.tag);
+        Assert.assertEquals(
+            "https://github.com/zqs1qiwan/iqtvlite/releases/download/legacy-latest/IQTV-Lite-android4-legacy-latest.apk",
+            info.downloadUrl
+        );
+
+        Assert.assertNull(LegacyUpdater.parseLegacyLatestHtml(mixedHtml, "0.3.5-legacy"));
+        String mainlineOnlyHtml = "<a href=\"/zqs1qiwan/iqtvlite/releases/download/v0.9.0/IQTV-Lite-v0.9.0.apk\">main</a>";
+        Assert.assertNull(LegacyUpdater.parseLegacyLatestHtml(mainlineOnlyHtml, "0.3.4-legacy"));
+
+        // legacy-latest 页含历史残留旧包时，必须选出最高版本
+        String multiVersionHtml =
+            "<a href=\"/zqs1qiwan/iqtvlite/releases/download/legacy-latest/IQTV-Lite-android4-legacy-v0.3.4-legacy.apk\">old</a>"
+            + "<a href=\"/zqs1qiwan/iqtvlite/releases/download/legacy-latest/IQTV-Lite-android4-legacy-v0.3.5-legacy.apk\">new</a>";
+        LegacyUpdater.ReleaseInfo highest = LegacyUpdater.parseLegacyLatestHtml(multiVersionHtml, "0.3.4-legacy");
+        Assert.assertNotNull(highest);
+        Assert.assertEquals("v0.3.5-legacy", highest.tag);
+    }
 }

@@ -5,15 +5,18 @@ import java.io.IOException;
 import java.io.StringReader;
 import java.net.URLDecoder;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
  * 轻量 M3U / TXT 播放列表解析器（纯 Java 7+，兼容 Android 4.2）。
- * 支持 `#EXTINF` 属性（`group-title` / `http-user-agent` / `http-referrer`）、
- * `#EXTVLCOPT`、TXT 列表 `分组,#genre#` 与 URL `|User-Agent=...&Referer=...` 参数。
+ * 支持 `#EXTINF` 属性（`group-title` / `http-user-agent` / `http-referrer` / `http-origin` / `http-cookie`）、
+ * `#EXTVLCOPT`、`#EXTGRP`、`#KODIPROP:inputstream.adaptive.stream_headers=`、
+ * TXT 列表 `分组,#genre#` 与 URL `|User-Agent=...&Referer=...` 参数（URL 优先）。
  */
 public final class LegacyM3uParser {
     private static final Pattern ATTR_PATTERN = Pattern.compile("([a-zA-Z0-9_\\-]+)\\s*=\\s*\"([^\"]*)\"");
@@ -32,6 +35,7 @@ public final class LegacyM3uParser {
         String currentLogo = "";
         String currentTvgId = "";
         String currentTvgName = "";
+        Map<String, String> currentHeaders = new LinkedHashMap<String, String>();
 
         BufferedReader reader = new BufferedReader(new StringReader(content));
         String rawLine;
@@ -40,12 +44,19 @@ public final class LegacyM3uParser {
                 String line = rawLine.trim();
                 if (line.isEmpty()) continue;
 
+                if (line.startsWith("#EXTGRP:") || line.startsWith("#extgrp:")) {
+                    String grp = line.substring("#EXTGRP:".length()).trim();
+                    if (!grp.isEmpty()) currentGroup = grp;
+                    continue;
+                }
+
                 if (line.startsWith("#EXTINF")) {
                     currentUa = "";
                     currentRef = "";
                     currentLogo = "";
                     currentTvgId = "";
                     currentTvgName = "";
+                    currentHeaders.clear();
                     Matcher m = ATTR_PATTERN.matcher(line);
                     while (m.find()) {
                         String k = m.group(1).toLowerCase(Locale.US);
@@ -59,9 +70,16 @@ public final class LegacyM3uParser {
                         } else if ("tvg-name".equals(k) && !v.isEmpty()) {
                             currentTvgName = v;
                         } else if (("http-user-agent".equals(k) || "user-agent".equals(k)) && !v.isEmpty()) {
-                            currentUa = v;
-                        } else if (("http-referrer".equals(k) || "http-referer".equals(k) || "referer".equals(k)) && !v.isEmpty()) {
+                            String ua = LegacyHeaders.normalizeUserAgent(v);
+                            currentUa = ua;
+                            if (!ua.isEmpty()) currentHeaders.put("User-Agent", ua);
+                        } else if (("http-referrer".equals(k) || "http-referer".equals(k) || "referer".equals(k) || "referrer".equals(k)) && !v.isEmpty()) {
                             currentRef = v;
+                            currentHeaders.put("Referer", v);
+                        } else if (("http-origin".equals(k) || "origin".equals(k)) && !v.isEmpty()) {
+                            currentHeaders.put("Origin", v);
+                        } else if (("http-cookie".equals(k) || "cookie".equals(k)) && !v.isEmpty()) {
+                            currentHeaders.put("Cookie", v);
                         }
                     }
                     int comma = line.lastIndexOf(',');
@@ -71,14 +89,46 @@ public final class LegacyM3uParser {
                     continue;
                 }
 
-                if (line.startsWith("#EXTVLCOPT:")) {
+                if (line.startsWith("#EXTVLCOPT:") || line.startsWith("#extvlcopt:")) {
                     String opt = line.substring("#EXTVLCOPT:".length()).trim();
                     int eq = opt.indexOf('=');
                     if (eq > 0) {
                         String k = opt.substring(0, eq).trim().toLowerCase(Locale.US);
-                        String v = opt.substring(eq + 1).trim();
-                        if ("http-user-agent".equals(k) && !v.isEmpty()) currentUa = v;
-                        if (("http-referrer".equals(k) || "http-referer".equals(k)) && !v.isEmpty()) currentRef = v;
+                        String v = LegacyHeaders.stripOuterQuotes(opt.substring(eq + 1));
+                        if (!v.isEmpty()) {
+                            if ("http-user-agent".equals(k) || "user-agent".equals(k)) {
+                                String ua = LegacyHeaders.normalizeUserAgent(v);
+                                currentUa = ua;
+                                currentHeaders.put("User-Agent", ua);
+                            } else if ("http-referrer".equals(k) || "http-referer".equals(k)) {
+                                currentRef = v;
+                                currentHeaders.put("Referer", v);
+                            } else if ("http-origin".equals(k)) {
+                                currentHeaders.put("Origin", v);
+                            } else if ("http-cookie".equals(k)) {
+                                currentHeaders.put("Cookie", v);
+                            }
+                        }
+                    }
+                    continue;
+                }
+
+                if (line.toLowerCase(Locale.US).startsWith("#kodiprop:inputstream.adaptive.stream_headers=")) {
+                    String hdrStr = line.substring("#kodiprop:inputstream.adaptive.stream_headers=".length()).trim();
+                    String[] segs = hdrStr.split("[&;]");
+                    for (String seg : segs) {
+                        int eq = seg.indexOf('=');
+                        if (eq <= 0) continue;
+                        String ck = LegacyHeaders.canonicalHeaderName(urlDecode(seg.substring(0, eq)));
+                        String cv = LegacyHeaders.stripOuterQuotes(urlDecode(seg.substring(eq + 1)));
+                        if (ck.isEmpty() || cv.isEmpty()) continue;
+                        if ("User-Agent".equals(ck)) {
+                            cv = LegacyHeaders.normalizeUserAgent(cv);
+                            currentUa = cv;
+                        } else if ("Referer".equals(ck)) {
+                            currentRef = cv;
+                        }
+                        currentHeaders.put(ck, cv);
                     }
                     continue;
                 }
@@ -97,26 +147,28 @@ public final class LegacyM3uParser {
                         continue;
                     }
                     if (isStreamUrl(right)) {
-                        addStream(out, left.isEmpty() ? "未命名频道" : left, right, currentGroup, currentUa, currentRef, currentLogo, currentTvgId, currentTvgName);
+                        addStream(out, left.isEmpty() ? "未命名频道" : left, right, currentGroup, currentUa, currentRef, currentLogo, currentTvgId, currentTvgName, currentHeaders);
                         currentTitle = null;
                         currentUa = "";
                         currentRef = "";
                         currentLogo = "";
                         currentTvgId = "";
                         currentTvgName = "";
+                        currentHeaders.clear();
                         continue;
                     }
                 }
 
                 if (isStreamUrl(line)) {
                     String title = (currentTitle != null && !currentTitle.isEmpty()) ? currentTitle : "频道 " + (out.size() + 1);
-                    addStream(out, title, line, currentGroup, currentUa, currentRef, currentLogo, currentTvgId, currentTvgName);
+                    addStream(out, title, line, currentGroup, currentUa, currentRef, currentLogo, currentTvgId, currentTvgName, currentHeaders);
                     currentTitle = null;
                     currentUa = "";
                     currentRef = "";
                     currentLogo = "";
                     currentTvgId = "";
                     currentTvgName = "";
+                    currentHeaders.clear();
                 }
             }
         } catch (IOException ignored) {
@@ -164,30 +216,44 @@ public final class LegacyM3uParser {
         String extRef,
         String logo,
         String tvgId,
-        String tvgName
+        String tvgName,
+        Map<String, String> extHeaders
     ) {
         String cleanUrl = rawUrl;
-        String ua = extUa == null ? "" : extUa;
-        String ref = extRef == null ? "" : extRef;
+        Map<String, String> merged = new LinkedHashMap<String, String>();
+        if (extHeaders != null) {
+            merged.putAll(extHeaders);
+        }
+        String ua = LegacyHeaders.normalizeUserAgent(extUa);
+        String ref = extRef == null ? "" : extRef.trim();
+        if (!ua.isEmpty()) merged.put("User-Agent", ua);
+        if (!ref.isEmpty()) merged.put("Referer", ref);
+
         int pipe = rawUrl.indexOf('|');
         if (pipe > 0) {
             cleanUrl = rawUrl.substring(0, pipe).trim();
             String query = rawUrl.substring(pipe + 1);
-            String[] pairs = query.split("&");
+            String[] pairs = query.split("[&;]");
             for (String pair : pairs) {
                 int eq = pair.indexOf('=');
                 if (eq <= 0) continue;
-                String k = urlDecode(pair.substring(0, eq)).trim().toLowerCase(Locale.US);
-                String v = urlDecode(pair.substring(eq + 1)).trim();
-                if (("user-agent".equals(k) || "http-user-agent".equals(k)) && !v.isEmpty()) {
-                    ua = v;
-                } else if (("referer".equals(k) || "referrer".equals(k)) && !v.isEmpty()) {
-                    ref = v;
+                String ck = LegacyHeaders.canonicalHeaderName(urlDecode(pair.substring(0, eq)));
+                String cv = LegacyHeaders.stripOuterQuotes(urlDecode(pair.substring(eq + 1)));
+                if (ck.isEmpty() || cv.isEmpty()) continue;
+                if ("User-Agent".equals(ck)) {
+                    cv = LegacyHeaders.normalizeUserAgent(cv);
+                    if (!cv.isEmpty()) {
+                        ua = cv;
+                        merged.put(ck, cv);
+                    }
+                } else {
+                    if ("Referer".equals(ck)) ref = cv;
+                    merged.put(ck, cv);
                 }
             }
         }
         if (!cleanUrl.isEmpty()) {
-            out.add(new LegacyChannel(title, cleanUrl, group, ua, ref, logo, tvgId, tvgName));
+            out.add(new LegacyChannel(title, cleanUrl, group, ua, ref, logo, tvgId, tvgName, merged));
         }
     }
 

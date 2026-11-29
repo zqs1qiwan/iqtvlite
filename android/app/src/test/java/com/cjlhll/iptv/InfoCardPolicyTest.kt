@@ -54,7 +54,7 @@ class InfoCardPolicyTest {
             InfoCardPolicy.FocusedKeyAction.SWITCH,
             InfoCardPolicy.focusedKeyAction(23, isCenter = true),
         )
-        // BACK(4)/UP(19)/DOWN(20) → 退聚焦。
+        // BACK(4)/UP(19) → 退聚焦；DOWN(20) 留在底部控制台内（NONE，由调度层消费不退出）。
         assertEquals(
             InfoCardPolicy.FocusedKeyAction.EXIT_FOCUS,
             InfoCardPolicy.focusedKeyAction(4, isCenter = false),
@@ -62,6 +62,10 @@ class InfoCardPolicyTest {
         assertEquals(
             InfoCardPolicy.FocusedKeyAction.EXIT_FOCUS,
             InfoCardPolicy.focusedKeyAction(19, isCenter = false),
+        )
+        assertEquals(
+            InfoCardPolicy.FocusedKeyAction.NONE,
+            InfoCardPolicy.focusedKeyAction(20 /* DPAD_DOWN */, isCenter = false),
         )
         // 非信息键 → NONE（调用方据此不消费，但 FOCUSED 分支仍 return true 防穿透）。
         assertEquals(

@@ -433,17 +433,35 @@ object Prefs {
         editor.apply()
     }
 
-    fun setActiveSource(context: Context, sourceId: String): PlaylistSource? {
+    fun setActiveSource(
+        context: Context,
+        sourceId: String,
+        epgOverride: String? = null,
+    ): PlaylistSource? {
         val list = getSources(context)
         val target = list.firstOrNull { it.id == sourceId } ?: return null
+        val effectiveEpg = epgOverride?.trim()?.takeIf { it.isNotBlank() } ?: target.epgUrl
         val fileName = PlaylistCache.fileNameForSource(target.url)
         getPrefs(context).edit()
             .putString(KEY_ACTIVE_SOURCE_ID, target.id)
             .putString(KEY_LIVE_SOURCE, target.url)
-            .putString(KEY_EPG_SOURCE, target.epgUrl)
+            .putString(KEY_EPG_SOURCE, effectiveEpg)
             .putString(KEY_PLAYLIST_FILE_NAME, fileName)
             .apply()
         return target
+    }
+
+    /** 将从 M3U 头自动识别到的 EPG 写回当前激活源与 `KEY_EPG_SOURCE`，避免 `setActiveSource` 覆盖成空串。 */
+    fun persistDetectedEpgForActiveSource(context: Context, detectedEpg: String) {
+        val trimmed = detectedEpg.trim()
+        if (trimmed.isBlank()) return
+        setEpgSource(context, trimmed)
+        val current = getSources(context)
+        val active = PlaylistSources.activeSource(current, getActiveSourceId(context)) ?: return
+        if (active.epgUrl.isBlank()) {
+            val updated = PlaylistSources.upsert(current, active.copy(epgUrl = trimmed))
+            saveSources(context, updated, active.id)
+        }
     }
 
     // ---- 全局自定义 User-Agent 与 HTTP Header ----

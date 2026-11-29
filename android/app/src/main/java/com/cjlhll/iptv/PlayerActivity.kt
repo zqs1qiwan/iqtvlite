@@ -1746,8 +1746,11 @@ fun VideoPlayerScreen(
                 }
             }
         }
-        val epgSource = Prefs.getEpgSource(context)
+        val epgSource = withContext(Dispatchers.IO) {
+            BackgroundSourceUpdater.resolveOrDetectEpgSource(context)
+        }
         if (epgSource.isNotBlank()) {
+            epgSourceConfigured = true
             withTimeoutOrNull(ColdStartPolicy.EPG_CACHE_FALLBACK_MS) {
                 snapshotFlow { firstFrameRendered }.first { it }
             }
@@ -2475,8 +2478,12 @@ fun VideoPlayerScreen(
                     Prefs.setLiveSource(context, source.url)
                     Prefs.setPlaylistFileName(context, fileName)
                 }
-                Prefs.setEpgSource(context, effectiveEpg)
-                Prefs.setActiveSource(context, source.id)
+                Prefs.setActiveSource(context, source.id, epgOverride = effectiveEpg)
+                if (source.epgUrl.isBlank() && effectiveEpg.isNotBlank()) {
+                    Prefs.persistDetectedEpgForActiveSource(context, effectiveEpg)
+                } else {
+                    Prefs.setEpgSource(context, effectiveEpg)
+                }
                 sources = Prefs.getSources(context)
                 activeSourceId = source.id
                 SourceLatencyProber.updateRequestDefaults(
@@ -2929,6 +2936,77 @@ fun VideoPlayerScreen(
                     Prefs.setGlobalCustomHeaders(context, "")
                     globalCustomHeaders = ""
                     notifySettings(AppStrings.tr(appLanguage, "已清空全部全局自定义 Header", "Cleared global custom headers"))
+                },
+                onSaveManualSource = { editingId, rawName, rawUrl, rawEpg ->
+                    val url = rawUrl.trim()
+                    val epg = rawEpg.trim()
+                    if (url.isNotBlank()) {
+                        val existing = if (editingId != null) sources.firstOrNull { it.id == editingId } else null
+                        val finalName = rawName.trim().ifBlank {
+                            existing?.name ?: PlaylistSources.defaultNameForUrl(url, sources.size + 1)
+                        }
+                        val savedItem = existing?.copy(
+                            name = finalName,
+                            url = url,
+                            epgUrl = epg,
+                        ) ?: PlaylistSource(
+                            id = PlaylistSources.newId(url, sources.map { it.id }.toSet()),
+                            name = finalName,
+                            url = url,
+                            epgUrl = epg,
+                            enabled = true,
+                        )
+                        val updated = PlaylistSources.upsert(sources, savedItem)
+                        Prefs.saveSources(context, updated, savedItem.id)
+                        sources = Prefs.getSources(context)
+                        activeSourceId = savedItem.id
+                        switchToSource(savedItem, closeSettingsAfter = false)
+                        notifySettings(
+                            if (existing != null) {
+                                AppStrings.tr(appLanguage, "已更新播放源「$finalName」", "Updated \"$finalName\"")
+                            } else {
+                                AppStrings.tr(appLanguage, "已添加并切换到「$finalName」", "Added & switched to \"$finalName\"")
+                            },
+                        )
+                    }
+                },
+                onDeleteSource = { id ->
+                    if (sources.size <= 1) {
+                        notifySettings(AppStrings.tr(appLanguage, "至少保留 1 个播放源", "Keep at least 1 playlist source"))
+                    } else {
+                        val targetName = sources.firstOrNull { it.id == id }?.name ?: id
+                        var updated = PlaylistSources.remove(sources, id)
+                        if (updated.none { it.enabled } && updated.isNotEmpty()) {
+                            updated = updated.mapIndexed { idx, s -> if (idx == 0) s.copy(enabled = true) else s }
+                        }
+                        val removedActive = activeSourceId == id
+                        val nextActive = if (removedActive) {
+                            updated.firstOrNull { it.enabled } ?: updated.firstOrNull()
+                        } else {
+                            updated.firstOrNull { it.id == activeSourceId }
+                        }
+                        val nextActiveId = nextActive?.id ?: activeSourceId
+                        Prefs.saveSources(context, updated, nextActiveId)
+                        sources = Prefs.getSources(context)
+                        activeSourceId = Prefs.getActiveSourceId(context)
+                        if (removedActive && nextActive != null) {
+                            switchToSource(nextActive, closeSettingsAfter = false)
+                        }
+                        notifySettings(AppStrings.tr(appLanguage, "已删除播放源「$targetName」", "Deleted \"$targetName\""))
+                    }
+                },
+                onSaveGlobalCustomHeaders = { raw ->
+                    val normalized = PlaylistSources.formatCustomHeaders(PlaylistSources.parseCustomHeaders(raw))
+                    Prefs.setGlobalCustomHeaders(context, normalized)
+                    globalCustomHeaders = normalized
+                    val count = PlaylistSources.parseCustomHeaders(normalized).size
+                    notifySettings(
+                        if (count == 0) {
+                            AppStrings.tr(appLanguage, "已清空全部全局自定义 Header", "Cleared global custom headers")
+                        } else {
+                            AppStrings.tr(appLanguage, "已保存 $count 条全局自定义 Header", "Saved $count global custom headers")
+                        },
+                    )
                 },
                 onQualityMenuClick = { uiController.openQualityDialog(playingGroupIndex) },
                 onToggleAutoCheckUpdate = { enabled ->

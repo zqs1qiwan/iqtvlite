@@ -97,7 +97,7 @@ object AutoUpdateScheduler {
                             if (!ok) allOk = false
                         }
                     }
-                    val epg = Prefs.getEpgSource(appContext)
+                    val epg = BackgroundSourceUpdater.resolveOrDetectEpgSource(appContext)
                     if (epg.isNotBlank() && Prefs.isEpgUpdateOnPlaylistChange(appContext)) {
                         attempted = true
                         val data = runCatching { BackgroundSourceUpdater.refreshEpg(appContext, epg) }.getOrNull()
@@ -138,7 +138,7 @@ object AutoUpdateScheduler {
                     )
                 }
                 if (epg) {
-                    val source = Prefs.getEpgSource(appContext)
+                    val source = BackgroundSourceUpdater.resolveOrDetectEpgSource(appContext)
                     val data = if (source.isBlank()) null else BackgroundSourceUpdater.refreshEpg(appContext, source)
                     val ok = data != null
                     onEpgResult(appContext, ok)
@@ -203,7 +203,7 @@ object AutoUpdateScheduler {
                     onPlaylistResult(context, ok)
                 }
                 if (epgDue) {
-                    val source = Prefs.getEpgSource(context)
+                    val source = BackgroundSourceUpdater.resolveOrDetectEpgSource(context)
                     if (source.isNotBlank()) {
                         Log.i(TAG, "epg auto refresh (startup=$startup)")
                         val data = BackgroundSourceUpdater.refreshEpg(context, source)

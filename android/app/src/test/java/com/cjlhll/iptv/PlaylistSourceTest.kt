@@ -171,4 +171,42 @@ class PlaylistSourceTest {
         assertEquals("http://173.208.212.130:8181/720p/cctv1.m3u8", parsed.url)
         assertEquals("bingcha/1.1 (mianfeifenxiang)", parsed.userAgent)
     }
+
+    @Test
+    fun manualUpsertAndDeleteRoundTripsCleanly() {
+        val base = listOf(PlaylistSource("s1", "主源", "https://a.test/1.m3u", "https://epg.a/1.xml", enabled = true))
+        val added = PlaylistSource(
+            id = PlaylistSources.newId("https://b.test/2.m3u", base.map { it.id }.toSet()),
+            name = "手动添加源",
+            url = "https://b.test/2.m3u",
+            epgUrl = "",
+            enabled = true,
+        )
+        val withTwo = PlaylistSources.upsert(base, added)
+        assertEquals(2, withTwo.size)
+
+        val edited = PlaylistSources.upsert(withTwo, added.copy(name = "已修改源", epgUrl = "https://epg.b/2.xml"))
+        assertEquals(2, edited.size)
+        assertEquals("已修改源", edited[1].name)
+        assertEquals("https://epg.b/2.xml", edited[1].epgUrl)
+
+        val afterDelete = PlaylistSources.remove(edited, added.id)
+        assertEquals(listOf(base[0]), afterDelete)
+    }
+
+    @Test
+    fun headerEpgExtractionHandlesQuotesSpacesAndCommaLists() {
+        assertEquals(
+            "https://epg.laobaitv.net",
+            HttpStreamAddress.extractM3uExtras("#EXTM3U x-tvg-url=\"https://epg.laobaitv.net\"\n").headerEpgUrl,
+        )
+        assertEquals(
+            "https://epg.laobaitv.net",
+            HttpStreamAddress.extractM3uExtras("#EXTM3U url-tvg = 'https://epg.laobaitv.net, https://backup.test/e.xml'\n").headerEpgUrl,
+        )
+        assertEquals(
+            "https://epg.laobaitv.net",
+            HttpStreamAddress.extractM3uExtras("#EXTM3U x-tvg-url=https://epg.laobaitv.net\n").headerEpgUrl,
+        )
+    }
 }

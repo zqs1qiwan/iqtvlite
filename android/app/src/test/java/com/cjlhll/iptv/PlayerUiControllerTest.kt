@@ -185,6 +185,31 @@ class PlayerUiControllerTest {
         assertTrue(c.settingsBackToRoot())
         assertNull((c.currentOverlay as PlayerOverlay.Settings).page)
 
+        // 嵌套源管理 & Header 手动输入 Picker 按 Back 逐层回退
+        c.openSettingsPage(SettingsPage.PLAYLISTS)
+        c.openSettingsPicker(SettingsNavPolicy.PICKER_SOURCES_MANAGE)
+        c.openSettingsPicker(SettingsNavPolicy.PICKER_SOURCE_MANUAL_ADD)
+        assertTrue(c.settingsBackToRoot())
+        assertEquals(SettingsNavPolicy.PICKER_SOURCES_MANAGE, (c.currentOverlay as PlayerOverlay.Settings).picker)
+
+        c.openSettingsPicker("${SettingsNavPolicy.PICKER_SOURCE_DETAIL_PREFIX}s1")
+        c.openSettingsPicker("${SettingsNavPolicy.PICKER_SOURCE_MANUAL_EDIT_PREFIX}s1")
+        assertTrue(c.settingsBackToRoot())
+        assertEquals("${SettingsNavPolicy.PICKER_SOURCE_DETAIL_PREFIX}s1", (c.currentOverlay as PlayerOverlay.Settings).picker)
+        assertTrue(c.settingsBackToRoot())
+        assertEquals(SettingsNavPolicy.PICKER_SOURCES_MANAGE, (c.currentOverlay as PlayerOverlay.Settings).picker)
+        assertTrue(c.settingsBackToRoot())
+        assertNull((c.currentOverlay as PlayerOverlay.Settings).picker)
+
+        c.openSettingsPicker(SettingsNavPolicy.PICKER_GLOBAL_HEADERS)
+        c.openSettingsPicker(SettingsNavPolicy.PICKER_GLOBAL_HEADERS_MANUAL)
+        assertTrue(c.settingsBackToRoot())
+        assertEquals(SettingsNavPolicy.PICKER_GLOBAL_HEADERS, (c.currentOverlay as PlayerOverlay.Settings).picker)
+        assertTrue(c.settingsBackToRoot())
+        assertNull((c.currentOverlay as PlayerOverlay.Settings).picker)
+        assertTrue(c.settingsBackToRoot())
+        assertNull((c.currentOverlay as PlayerOverlay.Settings).page)
+
         // UiScalePreset 解析与默认中档
         assertEquals(UiScalePreset.MEDIUM, UiScalePreset.parse(null))
         assertEquals(UiScalePreset.SMALL, UiScalePreset.parse("small"))

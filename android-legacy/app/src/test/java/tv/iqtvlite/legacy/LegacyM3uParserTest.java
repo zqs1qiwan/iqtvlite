@@ -5,6 +5,7 @@ import java.io.ByteArrayOutputStream;
 import java.nio.charset.Charset;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.zip.GZIPOutputStream;
 import org.junit.Assert;
 import org.junit.Test;
@@ -171,5 +172,47 @@ public class LegacyM3uParserTest {
         Assert.assertEquals(2, digitMatches.size());
         Assert.assertEquals(1, digitMatches.get(0).number);
         Assert.assertEquals(10, digitMatches.get(1).number);
+    }
+
+    @Test
+    public void extractsM3uAndPipeHeadersWithUrlPriorityAndGlobalFallback() {
+        String sample = "#EXTM3U\n"
+            + "#EXTGRP:高清频道\n"
+            + "#EXTINF:-1 http-user-agent=\"VLC\" http-referer=\"https://extinf.example/\" http-origin=\"https://extinf-ori.example\" http-cookie=\"a=1\",CCTV-1\n"
+            + "#EXTVLCOPT:http-origin=https://vlc-ori.example\n"
+            + "#KODIPROP:inputstream.adaptive.stream_headers=X-Token=kodi123\n"
+            + "http://stream.example/1.m3u8|User-Agent=\"AliPlayer/1.0\"&Referer=https://pipe-ref.example/\n"
+            + "#EXTINF:-1,Plain Channel\n"
+            + "http://stream.example/2.m3u8\n";
+
+        List<LegacyChannel> list = LegacyM3uParser.parse(sample);
+        Assert.assertEquals(2, list.size());
+
+        LegacyChannel ch1 = list.get(0);
+        Assert.assertEquals("高清频道", ch1.group);
+        Assert.assertEquals("AliPlayer/1.0", ch1.userAgent);
+        Assert.assertEquals("https://pipe-ref.example/", ch1.referer);
+        Assert.assertEquals("https://vlc-ori.example", ch1.headers.get("Origin"));
+        Assert.assertEquals("a=1", ch1.headers.get("Cookie"));
+        Assert.assertEquals("kodi123", ch1.headers.get("X-Token"));
+
+        Map<String, String> resolved1 = LegacyHeaders.resolvePlaybackHeaders(
+            ch1,
+            "GlobalUA/2.0",
+            "Referer: https://global-ref.example/\nOrigin: https://global-ori.example\nX-Extra: yes"
+        );
+        Assert.assertEquals("AliPlayer/1.0", resolved1.get("User-Agent"));
+        Assert.assertEquals("https://pipe-ref.example/", resolved1.get("Referer"));
+        Assert.assertEquals("https://vlc-ori.example", resolved1.get("Origin"));
+        Assert.assertEquals("yes", resolved1.get("X-Extra"));
+
+        Map<String, String> resolved2 = LegacyHeaders.resolvePlaybackHeaders(
+            list.get(1),
+            "VLC",
+            "referer=https://global-ref.example/\nx-custom: val2"
+        );
+        Assert.assertEquals(LegacyHeaders.DEFAULT_USER_AGENT, resolved2.get("User-Agent"));
+        Assert.assertEquals("https://global-ref.example/", resolved2.get("Referer"));
+        Assert.assertEquals("val2", resolved2.get("x-custom"));
     }
 }

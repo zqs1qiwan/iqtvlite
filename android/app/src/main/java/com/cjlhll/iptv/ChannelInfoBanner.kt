@@ -274,7 +274,8 @@ fun ChannelInfoBanner(
                             }
                             true
                         }
-                        Key.DirectionUp, Key.DirectionDown, Key.Back -> { onExitFocus(); true }
+                        Key.DirectionUp, Key.Back -> { onExitFocus(); true }
+                        Key.DirectionDown -> true
                         else -> false
                     }
                 }

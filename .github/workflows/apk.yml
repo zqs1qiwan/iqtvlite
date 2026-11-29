@@ -18,13 +18,13 @@ on:
         type: boolean
         default: true
       release_version:
-        description: Production versionName (e.g. 0.1.2, 0.3.4)
+        description: Production versionName (e.g. 0.1.2, 0.3.5)
         type: string
-        default: '0.3.4'
+        default: '0.3.5'
       release_version_code:
-        description: Production versionCode integer (e.g. 102, 304)
+        description: Production versionCode integer (e.g. 102, 305)
         type: string
-        default: '304'
+        default: '305'
       publish_github_release:
         description: Also publish GitHub Releases (v<version> & latest; requires RELEASE_KEYSTORE_* secrets)
         type: boolean

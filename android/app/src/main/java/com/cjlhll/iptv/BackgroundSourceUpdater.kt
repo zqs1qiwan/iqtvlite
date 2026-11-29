@@ -72,6 +72,12 @@ object BackgroundSourceUpdater {
                         if (parsed.isEmpty()) return@withContext false
                         val fileName = PlaylistCache.fileNameForSource(liveSource)
                         if (!SourceStore.commitBackground(context, expectedVersion, liveSource, content)) return@withContext false
+                        if (Prefs.getEpgSource(context).isBlank()) {
+                            val detected = HttpStreamAddress.extractM3uExtras(content).headerEpgUrl.orEmpty()
+                            if (detected.isNotBlank()) {
+                                Prefs.persistDetectedEpgForActiveSource(context, detected)
+                            }
+                        }
                         _playlistUpdated.tryEmit(fileName)
                         Log.i(TAG, "playlist refreshed. bytes=${content.length}")
                         true
@@ -82,6 +88,22 @@ object BackgroundSourceUpdater {
                 }
             }
         }
+    }
+
+    /** 读取 EPG 地址；若未显式保存，则从当前已缓存播放列表的 `#EXTM3U` 头自动兜底识别并写回。 */
+    fun resolveOrDetectEpgSource(context: Context): String {
+        val current = Prefs.getEpgSource(context).trim()
+        if (current.isNotBlank()) return current
+        val fileName = Prefs.getPlaylistFileName(context)
+            ?: Prefs.getLiveSource(context).takeIf { it.isNotBlank() }?.let { PlaylistCache.fileNameForSource(it) }
+            ?: return ""
+        val cached = PlaylistCache.read(context, fileName).orEmpty()
+        if (cached.isBlank()) return ""
+        val detected = HttpStreamAddress.extractM3uExtras(cached).headerEpgUrl.orEmpty().trim()
+        if (detected.isNotBlank()) {
+            Prefs.persistDetectedEpgForActiveSource(context, detected)
+        }
+        return detected
     }
 
     suspend fun refreshEpg(context: Context, epgSource: String): EpgData? {

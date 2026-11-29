@@ -34,6 +34,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -59,10 +61,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -250,6 +254,9 @@ data class SettingsActions(
     val onSelectAudioBoostPct: (Int) -> Unit = {},
     val onSelectAudioDelayMs: (Int) -> Unit = {},
     val onResetCustomBindings: () -> Unit = {},
+    val onSaveManualSource: (editingId: String?, name: String, url: String, epgUrl: String) -> Unit = { _, _, _, _ -> },
+    val onDeleteSource: (String) -> Unit = {},
+    val onSaveGlobalCustomHeaders: (String) -> Unit = {},
 )
 
 /**
@@ -439,13 +446,21 @@ fun SettingsDrawer(
                                 return@onPreviewKeyEvent true
                             }
                         }
+                        val isTextInputPicker = picker == PICKER_SOURCE_MANUAL_ADD ||
+                            picker.startsWith(PICKER_SOURCE_MANUAL_EDIT_PREFIX) ||
+                            picker == PICKER_GLOBAL_HEADERS_MANUAL
+                        if (isTextInputPicker) {
+                            if (event.key == Key.Back) {
+                                val parent = SettingsNavPolicy.parentPickerFor(picker)
+                                if (parent != null) actions.onOpenPicker(parent) else actions.onClosePicker()
+                                return@onPreviewKeyEvent true
+                            }
+                            return@onPreviewKeyEvent false
+                        }
                         if (event.key == Key.DirectionLeft || event.key == Key.Back) {
                             focusedGroupManageName = null
-                            if (picker.startsWith(PICKER_SOURCE_DETAIL_PREFIX)) {
-                                actions.onOpenPicker(PICKER_SOURCES_MANAGE)
-                            } else {
-                                actions.onClosePicker()
-                            }
+                            val parent = SettingsNavPolicy.parentPickerFor(picker)
+                            if (parent != null) actions.onOpenPicker(parent) else actions.onClosePicker()
                             return@onPreviewKeyEvent true
                         }
                         return@onPreviewKeyEvent false
@@ -735,10 +750,13 @@ private const val PICKER_REMOTE_UPDOWN = "remote_updown"
 private const val PICKER_REMOTE_OK = "remote_ok"
 private const val PICKER_REMOTE_DIGITS = "remote_digits"
 private const val PICKER_REMOTE_ACTION_PREFIX = "remote_action:"
-private const val PICKER_SOURCES_MANAGE = "sources_manage"
-private const val PICKER_SOURCE_DETAIL_PREFIX = "source_detail:"
+private const val PICKER_SOURCES_MANAGE = SettingsNavPolicy.PICKER_SOURCES_MANAGE
+private const val PICKER_SOURCE_DETAIL_PREFIX = SettingsNavPolicy.PICKER_SOURCE_DETAIL_PREFIX
+private const val PICKER_SOURCE_MANUAL_ADD = SettingsNavPolicy.PICKER_SOURCE_MANUAL_ADD
+private const val PICKER_SOURCE_MANUAL_EDIT_PREFIX = SettingsNavPolicy.PICKER_SOURCE_MANUAL_EDIT_PREFIX
 private const val PICKER_GLOBAL_UA = "global_ua"
-private const val PICKER_GLOBAL_HEADERS = "global_headers"
+private const val PICKER_GLOBAL_HEADERS = SettingsNavPolicy.PICKER_GLOBAL_HEADERS
+private const val PICKER_GLOBAL_HEADERS_MANUAL = SettingsNavPolicy.PICKER_GLOBAL_HEADERS_MANUAL
 private const val PICKER_EPG_RETENTION = "epg_retention"
 private const val PICKER_UI_TRANSPARENCY = "ui_transparency"
 private const val PICKER_INFO_TIMEOUT = "info_timeout"
@@ -847,9 +865,50 @@ private fun SettingsPickerRouter(
             scroll = scroll,
             requesterOf = requesterOf,
             onOpenDetail = { src -> actions.onOpenPicker("$PICKER_SOURCE_DETAIL_PREFIX${src.id}") },
+            onOpenManualAdd = { actions.onOpenPicker(PICKER_SOURCE_MANUAL_ADD) },
             onOpenWebConfig = actions.onSourceConfigClick,
         )
         return
+    }
+    if (pickerId == PICKER_SOURCE_MANUAL_ADD) {
+        SettingsSourceManualEditorView(
+            lang = lang,
+            initialName = "",
+            initialUrl = "",
+            initialEpgUrl = "",
+            isEditing = false,
+            textScale = textScale,
+            scroll = scroll,
+            requesterOf = requesterOf,
+            onSave = { name, url, epg ->
+                actions.onSaveManualSource(null, name, url, epg)
+                actions.onOpenPicker(PICKER_SOURCES_MANAGE)
+            },
+            onCancel = { actions.onOpenPicker(PICKER_SOURCES_MANAGE) },
+        )
+        return
+    }
+    if (pickerId.startsWith(PICKER_SOURCE_MANUAL_EDIT_PREFIX)) {
+        val id = pickerId.removePrefix(PICKER_SOURCE_MANUAL_EDIT_PREFIX)
+        val source = state.sources.firstOrNull { it.id == id }
+        if (source != null) {
+            SettingsSourceManualEditorView(
+                lang = lang,
+                initialName = source.name,
+                initialUrl = source.url,
+                initialEpgUrl = source.epgUrl,
+                isEditing = true,
+                textScale = textScale,
+                scroll = scroll,
+                requesterOf = requesterOf,
+                onSave = { name, url, epg ->
+                    actions.onSaveManualSource(source.id, name, url, epg)
+                    actions.onOpenPicker("$PICKER_SOURCE_DETAIL_PREFIX${source.id}")
+                },
+                onCancel = { actions.onOpenPicker("$PICKER_SOURCE_DETAIL_PREFIX${source.id}") },
+            )
+            return
+        }
     }
     if (pickerId.startsWith(PICKER_SOURCE_DETAIL_PREFIX)) {
         val id = pickerId.removePrefix(PICKER_SOURCE_DETAIL_PREFIX)
@@ -859,6 +918,7 @@ private fun SettingsPickerRouter(
                 lang = lang,
                 source = source,
                 isActive = source.id == state.activeSourceId,
+                canDelete = state.sources.size > 1,
                 textScale = textScale,
                 scroll = scroll,
                 requesterOf = requesterOf,
@@ -867,7 +927,12 @@ private fun SettingsPickerRouter(
                     actions.onClosePicker()
                 },
                 onToggleEnabled = { actions.onToggleSourceEnabled(source.id) },
+                onOpenManualEdit = { actions.onOpenPicker("$PICKER_SOURCE_MANUAL_EDIT_PREFIX${source.id}") },
                 onOpenWebConfig = actions.onSourceConfigClick,
+                onDelete = {
+                    actions.onDeleteSource(source.id)
+                    actions.onOpenPicker(PICKER_SOURCES_MANAGE)
+                },
             )
             return
         }
@@ -879,8 +944,24 @@ private fun SettingsPickerRouter(
             textScale = textScale,
             scroll = scroll,
             requesterOf = requesterOf,
+            onOpenManualEdit = { actions.onOpenPicker(PICKER_GLOBAL_HEADERS_MANUAL) },
             onOpenWebConfig = actions.onSourceConfigClick,
             onClearAll = actions.onClearGlobalCustomHeaders,
+        )
+        return
+    }
+    if (pickerId == PICKER_GLOBAL_HEADERS_MANUAL) {
+        SettingsGlobalHeadersManualView(
+            lang = lang,
+            initialHeaders = state.globalCustomHeaders,
+            textScale = textScale,
+            scroll = scroll,
+            requesterOf = requesterOf,
+            onSave = { raw ->
+                actions.onSaveGlobalCustomHeaders(raw)
+                actions.onOpenPicker(PICKER_GLOBAL_HEADERS)
+            },
+            onCancel = { actions.onOpenPicker(PICKER_GLOBAL_HEADERS) },
         )
         return
     }
@@ -1442,6 +1523,7 @@ private fun SettingsSourcesManageView(
     scroll: ScrollState,
     requesterOf: (String) -> FocusRequester,
     onOpenDetail: (PlaylistSource) -> Unit,
+    onOpenManualAdd: () -> Unit,
     onOpenWebConfig: () -> Unit,
 ) {
     fun t(zh: String, en: String) = if (lang == AppLang.EN) en else zh
@@ -1469,28 +1551,207 @@ private fun SettingsSourcesManageView(
             )
             RowGap()
         }
-        SettingsItem(
-            text = t("扫码网页添加 / 编辑播放源", "Add / Edit via Web Console"),
+        SettingsGroupHeader(t("添加播放源", "Add Playlist Source"))
+        SettingsChoiceRow(
+            title = t("手动输入添加播放源", "Add Manually (URL Input)"),
+            value = t("直接输入名称、直播源与 EPG 地址", "Enter name, playlist URL & EPG directly"),
             textScale = textScale,
             focusRequester = requesterOf("picker_opt_${sources.size}"),
             tag = "picker_opt_${sources.size}",
+            onClick = onOpenManualAdd,
+        )
+        RowGap()
+        SettingsChoiceRow(
+            title = t("扫码网页添加 / 编辑播放源", "Scan QR · Web Console"),
+            value = t("手机扫码浏览器批量维护", "Use phone browser via QR code"),
+            textScale = textScale,
+            focusRequester = requesterOf("picker_opt_${sources.size + 1}"),
+            tag = "picker_opt_${sources.size + 1}",
             onClick = onOpenWebConfig,
         )
     }
 }
 
-/** 单个播放源详情操作页（设为当前源 / 选台列表展示或隐藏）。 */
+/** 遥控器友好的设置输入框：聚焦高亮，按 OK 打开系统输入法，失焦退出编辑态。 */
+@Composable
+private fun SettingsTextInputField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    placeholder: String,
+    singleLine: Boolean,
+    textScale: Float,
+    focusRequester: FocusRequester,
+    tag: String,
+) {
+    val keyboardController = LocalSoftwareKeyboardController.current
+    var editing by remember { mutableStateOf(false) }
+    var focused by remember { mutableStateOf(false) }
+
+    TextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = {
+            Text(
+                label,
+                fontSize = (12f * textScale).sp,
+                color = if (focused) TvDesignTokens.BrandLiteBlue else TvDesignTokens.TextSecondary,
+            )
+        },
+        placeholder = { Text(placeholder, fontSize = (12f * textScale).sp, color = TvDesignTokens.TextSecondary) },
+        singleLine = singleLine,
+        minLines = if (singleLine) 1 else 3,
+        maxLines = if (singleLine) 1 else 6,
+        shape = RoundedCornerShape(8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(tag)
+            .focusRequester(focusRequester)
+            .onFocusChanged {
+                focused = it.isFocused
+                if (!it.isFocused) editing = false
+            }
+            .onKeyEvent { event ->
+                if (event.type == KeyEventType.KeyUp &&
+                    (event.key == Key.DirectionCenter || event.key == Key.Enter || event.key == Key.NumPadEnter)
+                ) {
+                    if (!editing) {
+                        editing = true
+                        keyboardController?.show()
+                    }
+                    true
+                } else {
+                    false
+                }
+            },
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = BrandFocus.FocusBgColor,
+            unfocusedContainerColor = Color(0xFF1A2230),
+            focusedTextColor = Color.White,
+            unfocusedTextColor = TvDesignTokens.TextPrimary,
+            focusedLabelColor = TvDesignTokens.BrandLiteBlue,
+            unfocusedLabelColor = TvDesignTokens.TextMuted,
+            cursorColor = TvDesignTokens.BrandLiteBlue,
+            focusedIndicatorColor = TvDesignTokens.BrandLiteBlue,
+            unfocusedIndicatorColor = Color(0x26FFFFFF),
+        ),
+        readOnly = !editing,
+    )
+}
+
+/** 遥控器手动新增 / 编辑播放源视图（无需依赖手机网页）。 */
+@Composable
+private fun SettingsSourceManualEditorView(
+    lang: AppLang,
+    initialName: String,
+    initialUrl: String,
+    initialEpgUrl: String,
+    isEditing: Boolean,
+    textScale: Float,
+    scroll: ScrollState,
+    requesterOf: (String) -> FocusRequester,
+    onSave: (name: String, url: String, epgUrl: String) -> Unit,
+    onCancel: () -> Unit,
+) {
+    fun t(zh: String, en: String) = if (lang == AppLang.EN) en else zh
+    var name by remember(initialName) { mutableStateOf(initialName) }
+    var url by remember(initialUrl) { mutableStateOf(initialUrl) }
+    var epgUrl by remember(initialEpgUrl) { mutableStateOf(initialEpgUrl) }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(scroll)
+            .testTag(SETTINGS_LIST_TAG)
+    ) {
+        SettingsTopTitle(
+            title = if (isEditing) t("手动编辑播放源", "Edit Source Manually") else t("手动添加播放源", "Add Source Manually"),
+            tag = "settings_picker_title",
+            textScale = textScale,
+        )
+        SettingsTextInputField(
+            value = name,
+            onValueChange = { name = it },
+            label = t("名称（可选，留空自动识别）", "Name (optional)"),
+            placeholder = t("例如：家庭直播源", "e.g. Home IPTV"),
+            singleLine = true,
+            textScale = textScale,
+            focusRequester = requesterOf("picker_opt_0"),
+            tag = "picker_opt_0",
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        SettingsTextInputField(
+            value = url,
+            onValueChange = {
+                url = it
+                if (errorMsg != null) errorMsg = null
+            },
+            label = t("直播源地址（M3U / TXT URL）", "Playlist URL (M3U / TXT)"),
+            placeholder = "http://.../playlist.m3u",
+            singleLine = true,
+            textScale = textScale,
+            focusRequester = requesterOf("picker_opt_1"),
+            tag = "picker_opt_1",
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        SettingsTextInputField(
+            value = epgUrl,
+            onValueChange = { epgUrl = it },
+            label = t("EPG 节目单地址（可选）", "EPG XMLTV URL (optional)"),
+            placeholder = "http://.../epg.xml.gz",
+            singleLine = true,
+            textScale = textScale,
+            focusRequester = requesterOf("picker_opt_2"),
+            tag = "picker_opt_2",
+        )
+        if (errorMsg != null) {
+            Spacer(modifier = Modifier.height(6.dp))
+            HelpText(errorMsg!!, color = Color(0xFFFCA5A5), start = 4.dp)
+        } else {
+            HelpText(t("在输入框按 OK 键呼出键盘，完成后选择下方保存即可立即加载。", "Press OK on a field to open the keyboard, then select Save below."), start = 4.dp)
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        SettingsItem(
+            text = if (isEditing) t("保存修改并播放", "Save & Play") else t("保存并切换播放", "Save & Play"),
+            textScale = textScale,
+            focusRequester = requesterOf("picker_opt_3"),
+            tag = "picker_opt_3",
+            onClick = {
+                val trimmedUrl = url.trim()
+                if (trimmedUrl.isBlank()) {
+                    errorMsg = t("请输入有效的直播源 URL", "Please enter a valid playlist URL")
+                } else {
+                    onSave(name.trim(), trimmedUrl, epgUrl.trim())
+                }
+            },
+        )
+        RowGap()
+        SettingsItem(
+            text = t("取消", "Cancel"),
+            textScale = textScale,
+            focusRequester = requesterOf("picker_opt_4"),
+            tag = "picker_opt_4",
+            onClick = onCancel,
+        )
+    }
+}
+
+/** 单个播放源详情操作页（设为当前源 / 选台列表展示或隐藏 / 手动或扫码编辑 / 删除）。 */
 @Composable
 private fun SettingsSourceDetailView(
     lang: AppLang,
     source: PlaylistSource,
     isActive: Boolean,
+    canDelete: Boolean,
     textScale: Float,
     scroll: ScrollState,
     requesterOf: (String) -> FocusRequester,
     onSwitchActive: () -> Unit,
     onToggleEnabled: () -> Unit,
+    onOpenManualEdit: () -> Unit,
     onOpenWebConfig: () -> Unit,
+    onDelete: () -> Unit,
 ) {
     fun t(zh: String, en: String) = if (lang == AppLang.EN) en else zh
     Column(
@@ -1521,13 +1782,33 @@ private fun SettingsSourceDetailView(
             onClick = onToggleEnabled,
         )
         RowGap()
-        SettingsItem(
-            text = t("在扫码网页编辑或删除", "Edit or delete via Web Console"),
+        SettingsChoiceRow(
+            title = t("手动编辑此播放源", "Edit Source Manually"),
+            value = t("直接修改名称 / URL / EPG", "Modify name, URL or EPG here"),
             textScale = textScale,
             focusRequester = requesterOf("picker_opt_2"),
             tag = "picker_opt_2",
+            onClick = onOpenManualEdit,
+        )
+        RowGap()
+        SettingsChoiceRow(
+            title = t("扫码网页编辑", "Scan QR · Web Console"),
+            value = t("手机浏览器编辑或备份", "Edit via phone browser"),
+            textScale = textScale,
+            focusRequester = requesterOf("picker_opt_3"),
+            tag = "picker_opt_3",
             onClick = onOpenWebConfig,
         )
+        if (canDelete) {
+            RowGap()
+            SettingsItem(
+                text = t("删除此播放源", "Delete Source"),
+                textScale = textScale,
+                focusRequester = requesterOf("picker_opt_4"),
+                tag = "picker_opt_4",
+                onClick = onDelete,
+            )
+        }
         if (source.epgUrl.isNotBlank()) {
             HelpText("EPG: ${source.epgUrl}")
         }
@@ -1791,6 +2072,7 @@ private fun SettingsGlobalHeadersView(
     textScale: Float,
     scroll: ScrollState,
     requesterOf: (String) -> FocusRequester,
+    onOpenManualEdit: () -> Unit,
     onOpenWebConfig: () -> Unit,
     onClearAll: () -> Unit,
 ) {
@@ -1803,11 +2085,21 @@ private fun SettingsGlobalHeadersView(
             .testTag(SETTINGS_LIST_TAG)
     ) {
         SettingsTopTitle(title = t("全局自定义 Header", "Global Custom Headers"), tag = "settings_picker_title", textScale = textScale)
-        SettingsItem(
-            text = t("扫码网页编辑自定义 Header", "Edit Headers via Web Console"),
+        SettingsChoiceRow(
+            title = t("手动输入自定义 Header", "Edit Headers Manually"),
+            value = t("按行填写 Key: Value", "Enter Key: Value per line"),
             textScale = textScale,
             focusRequester = requesterOf("picker_opt_0"),
             tag = "picker_opt_0",
+            onClick = onOpenManualEdit,
+        )
+        RowGap()
+        SettingsChoiceRow(
+            title = t("扫码网页编辑自定义 Header", "Scan QR · Web Console"),
+            value = t("手机浏览器编辑更快捷", "Edit via phone browser"),
+            textScale = textScale,
+            focusRequester = requesterOf("picker_opt_1"),
+            tag = "picker_opt_1",
             onClick = onOpenWebConfig,
         )
         if (parsed.isNotEmpty()) {
@@ -1815,8 +2107,8 @@ private fun SettingsGlobalHeadersView(
             SettingsItem(
                 text = t("清空全局 Header · ${parsed.size} 条", "Clear global headers · ${parsed.size}"),
                 textScale = textScale,
-                focusRequester = requesterOf("picker_opt_1"),
-                tag = "picker_opt_1",
+                focusRequester = requesterOf("picker_opt_2"),
+                tag = "picker_opt_2",
                 onClick = onClearAll,
             )
             SettingsGroupHeader(t("当前已配置", "Configured"))
@@ -1827,6 +2119,56 @@ private fun SettingsGlobalHeadersView(
             HelpText(t("当前未配置全局自定义 Header。", "No global custom headers configured."))
         }
         HelpText(t("优先级：播放地址 | 后参数 > #EXTINF 属性 > 全局 Header。支持 Referer、Origin、Cookie 等任意字段。", "Priority: stream | params > #EXTINF attributes > global headers."))
+    }
+}
+
+@Composable
+private fun SettingsGlobalHeadersManualView(
+    lang: AppLang,
+    initialHeaders: String,
+    textScale: Float,
+    scroll: ScrollState,
+    requesterOf: (String) -> FocusRequester,
+    onSave: (String) -> Unit,
+    onCancel: () -> Unit,
+) {
+    fun t(zh: String, en: String) = if (lang == AppLang.EN) en else zh
+    var headersText by remember(initialHeaders) { mutableStateOf(initialHeaders) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(scroll)
+            .testTag(SETTINGS_LIST_TAG)
+    ) {
+        SettingsTopTitle(title = t("手动输入全局 Header", "Edit Global Headers"), tag = "settings_picker_title", textScale = textScale)
+        SettingsTextInputField(
+            value = headersText,
+            onValueChange = { headersText = it },
+            label = t("每行一条（Key: Value 或 Key=Value）", "One per line (Key: Value or Key=Value)"),
+            placeholder = "Referer: https://example.com/\nOrigin: https://example.com",
+            singleLine = false,
+            textScale = textScale,
+            focusRequester = requesterOf("picker_opt_0"),
+            tag = "picker_opt_0",
+        )
+        HelpText(t("按 OK 呼出键盘输入；留空并保存即清空所有自定义 Header。", "Press OK to type; save empty text to clear all custom headers."), start = 4.dp)
+        Spacer(modifier = Modifier.height(10.dp))
+        SettingsItem(
+            text = t("保存 Header", "Save Headers"),
+            textScale = textScale,
+            focusRequester = requesterOf("picker_opt_1"),
+            tag = "picker_opt_1",
+            onClick = { onSave(headersText) },
+        )
+        RowGap()
+        SettingsItem(
+            text = t("返回", "Back"),
+            textScale = textScale,
+            focusRequester = requesterOf("picker_opt_2"),
+            tag = "picker_opt_2",
+            onClick = onCancel,
+        )
     }
 }
 
@@ -2228,7 +2570,7 @@ private fun SettingsGeneralPage(
     val globalHeadersSummary = if (customHeadersCount > 0) {
         t("已配置 $customHeadersCount 条", "$customHeadersCount configured")
     } else {
-        t("未配置，可扫码添加", "None (Scan QR to add)")
+        t("未配置（支持手动输入或扫码）", "None (Manual or Scan QR)")
     }
     Column(modifier = Modifier.fillMaxSize()) {
         SettingsPageHeader(SettingsPage.GENERAL, lang, textScale)

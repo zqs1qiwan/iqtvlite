@@ -52,6 +52,8 @@ public final class LegacyPrefs {
     private static final String KEY_REMOTE_OK = "remote_ok";
     private static final String KEY_REMOTE_DIGITS = "remote_digits";
     private static final String KEY_REMOTE_CHANNEL_KEYS = "remote_channel_keys";
+    private static final String KEY_GLOBAL_UA = "global_user_agent";
+    private static final String KEY_GLOBAL_HEADERS = "global_custom_headers";
     private static final String KEY_UI_SCALE = "ui_scale";
     private static final String PLAYLIST_FILE = "legacy_playlist.m3u";
     private static final String EPG_CACHE_FILE = "legacy_epg_cache.txt";
@@ -340,6 +342,22 @@ public final class LegacyPrefs {
             .apply();
     }
 
+    public static String getGlobalUserAgent(Context ctx) {
+        return prefs(ctx).getString(KEY_GLOBAL_UA, "");
+    }
+
+    public static void setGlobalUserAgent(Context ctx, String ua) {
+        prefs(ctx).edit().putString(KEY_GLOBAL_UA, ua == null ? "" : ua.trim()).apply();
+    }
+
+    public static String getGlobalCustomHeaders(Context ctx) {
+        return prefs(ctx).getString(KEY_GLOBAL_HEADERS, "");
+    }
+
+    public static void setGlobalCustomHeaders(Context ctx, String headers) {
+        prefs(ctx).edit().putString(KEY_GLOBAL_HEADERS, headers == null ? "" : headers.trim()).apply();
+    }
+
     public static void resetAllDefaults(Context ctx) {
         prefs(ctx).edit()
             .remove(KEY_ASPECT_MODE)
@@ -353,6 +371,8 @@ public final class LegacyPrefs {
             .remove(KEY_SHOW_ALL_GROUP)
             .remove(KEY_AUTO_CHECK_UPDATE)
             .remove(KEY_EPG_OFFSET_HOURS)
+            .remove(KEY_GLOBAL_UA)
+            .remove(KEY_GLOBAL_HEADERS)
             .remove(KEY_UI_SCALE)
             .remove(KEY_REMOTE_UPDOWN)
             .remove(KEY_REMOTE_OK)

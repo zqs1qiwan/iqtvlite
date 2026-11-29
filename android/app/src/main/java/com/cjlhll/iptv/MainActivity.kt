@@ -200,6 +200,9 @@ fun MainScreen() {
                 }
                 if (generation != requestGeneration) return@launch
                 if (!committed) throw IOException("Unable to save playlist cache")
+                if (trimmedEpg.isBlank() && effectiveEpg.isNotBlank()) {
+                    Prefs.persistDetectedEpgForActiveSource(context, effectiveEpg)
+                }
                 val (lastUrl, lastTitle) = if (Prefs.isResumeLastChannel(context)) {
                     Prefs.getLastChannel(context)
                 } else {

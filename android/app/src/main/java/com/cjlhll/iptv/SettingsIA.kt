@@ -259,6 +259,25 @@ object SettingsNavPolicy {
                 else -> Pair(state, false)
             }
         }
+
+    const val PICKER_SOURCES_MANAGE = "sources_manage"
+    const val PICKER_SOURCE_DETAIL_PREFIX = "source_detail:"
+    const val PICKER_SOURCE_MANUAL_ADD = "source_manual_add"
+    const val PICKER_SOURCE_MANUAL_EDIT_PREFIX = "source_manual_edit:"
+    const val PICKER_GLOBAL_HEADERS = "global_headers"
+    const val PICKER_GLOBAL_HEADERS_MANUAL = "global_headers_manual"
+
+    /** Returns the parent picker ID when stepping back inside nested settings pickers, or null to close the picker. */
+    fun parentPickerFor(picker: String?): String? = when {
+        picker == null -> null
+        picker == PICKER_SOURCE_MANUAL_ADD -> PICKER_SOURCES_MANAGE
+        picker.startsWith(PICKER_SOURCE_DETAIL_PREFIX) -> PICKER_SOURCES_MANAGE
+        picker.startsWith(PICKER_SOURCE_MANUAL_EDIT_PREFIX) -> {
+            "$PICKER_SOURCE_DETAIL_PREFIX${picker.removePrefix(PICKER_SOURCE_MANUAL_EDIT_PREFIX)}"
+        }
+        picker == PICKER_GLOBAL_HEADERS_MANUAL -> PICKER_GLOBAL_HEADERS
+        else -> null
+    }
 }
 
 /**
