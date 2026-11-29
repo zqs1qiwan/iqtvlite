@@ -127,5 +127,16 @@ public class LegacyM3uParserTest {
             + "<tv><programme start=\"20261129140000 +0800\" stop=\"20261129150000 +0800\" channel=\"CCTV-1 综合\"><title>新闻</title></programme></tv>";
         LegacyEpgStore store = LegacyEpgStore.parseStream(new ByteArrayInputStream(xml.getBytes(UTF8)), now);
         Assert.assertEquals(1, store.programsFor("", "", "CCTV-1 综合").size());
+
+        Assert.assertEquals("v0.3.5", LegacyUpdater.extractTagFromRedirectOrHtml("https://github.com/zqs1qiwan/iqtvlite/releases/tag/v0.3.5", ""));
+        Assert.assertEquals("v0.3.4", LegacyUpdater.extractTagFromRedirectOrHtml("https://github.com/zqs1qiwan/iqtvlite/releases/latest", "<a href=\"/zqs1qiwan/iqtvlite/releases/tag/v0.3.4\">v0.3.4</a>"));
+
+        int[] bogusSquare = LegacyAspectMath.computeDimensions(LegacyPrefs.ASPECT_AUTO, 1920, 1080, 1080, 1080);
+        Assert.assertEquals(1920, bogusSquare[0]);
+        Assert.assertEquals(1080, bogusSquare[1]);
+
+        int[] fourByThree = LegacyAspectMath.computeDimensions(LegacyPrefs.ASPECT_4_3, 1920, 1080, 1920, 1080);
+        Assert.assertEquals(1440, fourByThree[0]);
+        Assert.assertEquals(1080, fourByThree[1]);
     }
 }

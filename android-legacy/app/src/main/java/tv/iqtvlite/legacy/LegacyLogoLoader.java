@@ -51,12 +51,17 @@ public final class LegacyLogoLoader {
     }
 
     public void load(final ImageView target, final String url) {
+        load(target, url, null);
+    }
+
+    public void load(final ImageView target, final String url, final View fallback) {
         if (target == null) return;
         String clean = url == null ? "" : url.trim();
         if (clean.isEmpty()) {
             target.setTag(null);
             target.setImageDrawable(null);
             target.setVisibility(View.GONE);
+            if (fallback != null) fallback.setVisibility(View.VISIBLE);
             return;
         }
         target.setTag(clean);
@@ -64,10 +69,12 @@ public final class LegacyLogoLoader {
         if (cached != null) {
             target.setImageBitmap(cached);
             target.setVisibility(View.VISIBLE);
+            if (fallback != null) fallback.setVisibility(View.GONE);
             return;
         }
         target.setImageDrawable(null);
         target.setVisibility(View.INVISIBLE);
+        if (fallback != null) fallback.setVisibility(View.VISIBLE);
 
         if (!inFlight.add(clean)) {
             executor.submit(new Runnable() {
@@ -76,7 +83,7 @@ public final class LegacyLogoLoader {
                     final Bitmap retry = loadFromDisk(clean);
                     if (retry != null) {
                         memCache.put(clean, retry);
-                        postIfMatching(target, clean, retry);
+                        postIfMatching(target, clean, retry, fallback);
                     }
                 }
             });
@@ -93,13 +100,14 @@ public final class LegacyLogoLoader {
                     }
                     if (bmp != null) {
                         memCache.put(clean, bmp);
-                        postIfMatching(target, clean, bmp);
+                        postIfMatching(target, clean, bmp, fallback);
                     } else {
                         mainHandler.post(new Runnable() {
                             @Override
                             public void run() {
                                 if (clean.equals(target.getTag())) {
                                     target.setVisibility(View.GONE);
+                                    if (fallback != null) fallback.setVisibility(View.VISIBLE);
                                 }
                             }
                         });
@@ -111,13 +119,14 @@ public final class LegacyLogoLoader {
         });
     }
 
-    private void postIfMatching(final ImageView target, final String url, final Bitmap bmp) {
+    private void postIfMatching(final ImageView target, final String url, final Bitmap bmp, final View fallback) {
         mainHandler.post(new Runnable() {
             @Override
             public void run() {
                 if (url.equals(target.getTag())) {
                     target.setImageBitmap(bmp);
                     target.setVisibility(View.VISIBLE);
+                    if (fallback != null) fallback.setVisibility(View.GONE);
                 }
             }
         });

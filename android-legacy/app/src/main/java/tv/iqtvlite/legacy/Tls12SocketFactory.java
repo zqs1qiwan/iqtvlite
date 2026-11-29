@@ -1,11 +1,15 @@
 package tv.iqtvlite.legacy;
 
 import java.io.IOException;
+import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.Socket;
+import java.net.UnknownHostException;
 import java.security.KeyStore;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLSocket;
@@ -14,16 +18,36 @@ import javax.net.ssl.TrustManager;
 import javax.net.ssl.TrustManagerFactory;
 import javax.net.ssl.X509TrustManager;
 import okhttp3.ConnectionSpec;
+import okhttp3.Dns;
 import okhttp3.OkHttpClient;
 import okhttp3.TlsVersion;
 
 /**
- * Android 4.2 – 4.4 (API 17–19) TLS 1.2 兼容客户端工厂。
- * 老系统默认虽包含 TLSv1.2 实现但未在默认 SSLSocket 上启用，此处强制开启 TLS 1.2 / 1.1。
+ * Android 4.2 – 6.0 HTTPS 兼容客户端工厂：
+ * 1. 为 API 17–19 强制开启 TLSv1.2 / TLSv1.1；
+ * 2. IPv4 优先双栈 DNS（避免老电视/盒子 IPv6 不通导致更新与直播超时）。
  */
 public final class Tls12SocketFactory extends SSLSocketFactory {
     private static final String[] TLS_PROTOCOLS = {"TLSv1.2", "TLSv1.1", "TLSv1"};
     private final SSLSocketFactory delegate;
+
+    private static final Dns IPV4_FIRST_DNS = new Dns() {
+        @Override
+        public List<InetAddress> lookup(String hostname) throws UnknownHostException {
+            List<InetAddress> all = Dns.SYSTEM.lookup(hostname);
+            if (all.size() <= 1) return all;
+            List<InetAddress> v4 = new ArrayList<InetAddress>(all.size());
+            List<InetAddress> v6 = new ArrayList<InetAddress>(all.size());
+            for (InetAddress addr : all) {
+                if (addr instanceof Inet4Address) v4.add(addr); else v6.add(addr);
+            }
+            if (v4.isEmpty() || v6.isEmpty()) return all;
+            List<InetAddress> ordered = new ArrayList<InetAddress>(all.size());
+            ordered.addAll(v4);
+            ordered.addAll(v6);
+            return ordered;
+        }
+    };
 
     private Tls12SocketFactory(SSLSocketFactory delegate) {
         this.delegate = delegate;
@@ -31,10 +55,12 @@ public final class Tls12SocketFactory extends SSLSocketFactory {
 
     public static OkHttpClient createHttpClient() {
         OkHttpClient.Builder builder = new OkHttpClient.Builder()
+            .dns(IPV4_FIRST_DNS)
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(25, TimeUnit.SECONDS)
             .writeTimeout(15, TimeUnit.SECONDS)
-            .followRedirects(true);
+            .followRedirects(true)
+            .followSslRedirects(true);
         try {
             TrustManagerFactory tmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
             tmf.init((KeyStore) null);
