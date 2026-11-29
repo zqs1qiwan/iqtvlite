@@ -66,13 +66,13 @@
     var topLegT = document.getElementById("topDlLegacyT");
     var topLegD = document.getElementById("topDlLegacyD");
     if (topUniT) topUniT.textContent = isEn ? "Universal APK (Recommended)" : "通用版 APK（推荐）";
-    if (topUniD) topUniD.textContent = isEn ? "Both arm64-v8a & armeabi-v7a (Android 7.0+)" : "兼容 64 位与 32 位盒子（Android 7.0+）";
+    if (topUniD) topUniD.textContent = isEn ? "Android 7.0+ · arm64-v8a & armeabi-v7a" : "Android 7.0+ · 兼容 64 位与 32 位设备";
     if (topV8T) topV8T.textContent = isEn ? "TV / Box 64-bit (arm64-v8a)" : "电视 / 盒子 64 位 (arm64-v8a)";
-    if (topV8D) topV8D.textContent = isEn ? "Modern Android TV & 64-bit boxes" : "新款智能电视与主流机顶盒";
+    if (topV8D) topV8D.textContent = isEn ? "Android 7.0+ · Modern 64-bit TV & boxes" : "Android 7.0+ · 新款智能电视与主流 64 位盒子";
     if (topV7T) topV7T.textContent = isEn ? "Legacy Box 32-bit (armeabi-v7a)" : "老盒子 32 位 (armeabi-v7a)";
-    if (topV7D) topV7D.textContent = isEn ? "Classic 32-bit carrier TV boxes" : "经典广电 / 运营商 32 位机顶盒";
-    if (topLegT) topLegT.textContent = isEn ? "Android 4.2+ Legacy APK" : "Android 4.2+ 老设备兼容版";
-    if (topLegD) topLegD.textContent = isEn ? "Pure Java lightweight APK (API 17+)" : "API 17+ 极简兼容包 · 三星 Tizen 计划中";
+    if (topV7D) topV7D.textContent = isEn ? "Android 7.0+ · Classic 32-bit TV boxes" : "Android 7.0+ · 经典 32 位广电 / 运营商机顶盒";
+    if (topLegT) topLegT.textContent = isEn ? "Android 4.2–6.0 Legacy APK" : "Android 4.2 ~ 6.0 老设备兼容版";
+    if (topLegD) topLegD.textContent = isEn ? "Lightweight APK for Android 4.2–6.0 (API 17+)" : "轻量兼容包 · 适用于 Android 4.2 ~ 6.0 老盒子";
     applyLatestVersion();
   }
 

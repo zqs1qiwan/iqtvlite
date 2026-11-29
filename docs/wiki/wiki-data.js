@@ -49,10 +49,10 @@ window.WIKI_DATA = {
             <div class="dl-dropdown">
               <button type="button" class="hero-btn primary dl-toggle">⬇ 下载最新 APK <span data-latest-version="paren"></span> ▾</button>
               <div class="dl-menu">
-                <a href="https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-latest.apk" target="_blank" rel="noopener"><strong>通用版 APK（推荐 · 不确定选这个）</strong><span>内置 arm64-v8a + armeabi-v7a · Android 7.0+</span></a>
-                <a href="https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-arm64-v8a-latest.apk" target="_blank" rel="noopener"><strong>电视 / 盒子 64 位（arm64-v8a）</strong><span>体积更轻，适配现代电视与高端盒子</span></a>
-                <a href="https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-armeabi-v7a-latest.apk" target="_blank" rel="noopener"><strong>老盒子 32 位（armeabi-v7a）</strong><span>适配入门级老盒子与广电运营商盒子</span></a>
-                <a href="https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-android4-legacy-latest.apk" target="_blank" rel="noopener"><strong>Android 4.2+ 老设备极简版</strong><span>API 17+ 专用 APK（三星 Tizen 计划中）</span></a>
+                <a href="https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-latest.apk" target="_blank" rel="noopener"><strong>通用版 APK（推荐 · 不确定选这个）</strong><span>Android 7.0+ · 内置 arm64-v8a + armeabi-v7a</span></a>
+                <a href="https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-arm64-v8a-latest.apk" target="_blank" rel="noopener"><strong>电视 / 盒子 64 位（arm64-v8a）</strong><span>Android 7.0+ · 体积更轻，适配现代电视与主流 64 位盒子</span></a>
+                <a href="https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-armeabi-v7a-latest.apk" target="_blank" rel="noopener"><strong>老盒子 32 位（armeabi-v7a）</strong><span>Android 7.0+ · 适配 32 位老盒子与广电运营商机顶盒</span></a>
+                <a href="https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-android4-legacy-latest.apk" target="_blank" rel="noopener"><strong>Android 4.2 ~ 6.0 老设备兼容版</strong><span>轻量兼容包（API 17+），专为 Android 4.2–6.0 老盒子打造</span></a>
               </div>
             </div>
             <a class="hero-btn secondary" href="#zh/getting-started">🚀 快速开始</a>
@@ -143,7 +143,7 @@ window.WIKI_DATA = {
         </div>
         <h2>系统要求</h2>
         <ul>
-          <li><strong>系统版本：</strong>Android 7.0（API 24）及以上（覆盖绝大部分智能电视、广电/运营商电视盒子与外贸盒）。</li>
+          <li><strong>系统版本：</strong>主线版支持 <strong>Android 7.0（API 24）及以上</strong>（覆盖主流智能电视与盒装设备）；<strong>Android 4.2 ~ 6.0（API 17–23）</strong> 老盒子请下载 <strong>老设备兼容版（Legacy APK）</strong>。</li>
           <li><strong>CPU 架构：</strong>官方单包同时包含 <code>armeabi-v7a</code>（32 位老盒子）与 <code>arm64-v8a</code>，正式版体积约 <strong>8.7 MB</strong>。</li>
           <li><strong>交互方式：</strong>完整适配红外/蓝牙电视遥控器方向键（D-Pad）、实体频道 +/- 键与数字直达选台。</li>
         </ul>
@@ -390,10 +390,10 @@ rtp://239.3.1.240:8000</code></pre>
             <div class="dl-dropdown">
               <button type="button" class="hero-btn primary dl-toggle">⬇ Download Latest APK <span data-latest-version="paren"></span> ▾</button>
               <div class="dl-menu">
-                <a href="https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-latest.apk" target="_blank" rel="noopener"><strong>Universal APK (Recommended)</strong><span>Includes arm64-v8a + armeabi-v7a · Android 7.0+</span></a>
-                <a href="https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-arm64-v8a-latest.apk" target="_blank" rel="noopener"><strong>TV / Box 64-bit (arm64-v8a)</strong><span>Smaller APK for modern 64-bit Android TVs</span></a>
-                <a href="https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-armeabi-v7a-latest.apk" target="_blank" rel="noopener"><strong>Legacy Box 32-bit (armeabi-v7a)</strong><span>For classic 32-bit Android TV boxes</span></a>
-                <a href="https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-android4-legacy-latest.apk" target="_blank" rel="noopener"><strong>Android 4.2+ Legacy APK</strong><span>Minimal API 17+ build (Tizen planned)</span></a>
+                <a href="https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-latest.apk" target="_blank" rel="noopener"><strong>Universal APK (Recommended)</strong><span>Android 7.0+ · Includes arm64-v8a + armeabi-v7a</span></a>
+                <a href="https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-arm64-v8a-latest.apk" target="_blank" rel="noopener"><strong>TV / Box 64-bit (arm64-v8a)</strong><span>Android 7.0+ · Smaller APK for modern 64-bit Android TVs</span></a>
+                <a href="https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-armeabi-v7a-latest.apk" target="_blank" rel="noopener"><strong>Legacy Box 32-bit (armeabi-v7a)</strong><span>Android 7.0+ · For classic 32-bit Android TV boxes</span></a>
+                <a href="https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-android4-legacy-latest.apk" target="_blank" rel="noopener"><strong>Android 4.2–6.0 Legacy APK</strong><span>Lightweight API 17+ build for Android 4.2–6.0 boxes</span></a>
               </div>
             </div>
             <a class="hero-btn secondary" href="#en/getting-started">🚀 Quick Start</a>
@@ -484,7 +484,7 @@ rtp://239.3.1.240:8000</code></pre>
         </div>
         <h2>Requirements</h2>
         <ul>
-          <li><strong>OS:</strong> Android TV / Google TV / AOSP TV box running <strong>Android 7.0 (API 24)</strong> or newer.</li>
+          <li><strong>OS:</strong> Mainline supports <strong>Android 7.0 (API 24)</strong> or newer; for <strong>Android 4.2–6.0 (API 17–23)</strong> boxes, choose the dedicated <strong>Legacy APK</strong>.</li>
           <li><strong>ABIs:</strong> Universal APK bundling both <code>armeabi-v7a</code> and <code>arm64-v8a</code> (~<strong>8.7 MB</strong> signed release APK).</li>
           <li><strong>Input:</strong> D-Pad remote first, with full short/long-press remapping, numeric keypad direct tuning, and hardware Channel +/- keys.</li>
         </ul>
