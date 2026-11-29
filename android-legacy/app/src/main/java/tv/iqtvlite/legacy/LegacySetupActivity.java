@@ -47,10 +47,10 @@ public final class LegacySetupActivity extends Activity {
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(LegacyUiTokens.BG_DEEP);
-        root.setPadding(dp(40), dp(28), dp(40), dp(28));
+        root.setBackground(LegacyUiTokens.setupPageBg());
+        root.setPadding(dp(48), dp(28), dp(48), dp(28));
 
-        // 顶部品牌标题行（Logo + IQTV Lite + 页面标题）
+        // 顶部品牌标识与首次开机引导标题（与主线 MainActivity 1:1 对齐）
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
@@ -58,28 +58,33 @@ public final class LegacySetupActivity extends Activity {
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         );
-        headerLp.bottomMargin = dp(20);
+        headerLp.bottomMargin = dp(22);
         header.setLayoutParams(headerLp);
 
-        ImageView logo = new ImageView(this);
-        logo.setImageResource(R.mipmap.ic_launcher);
-        LinearLayout.LayoutParams logoLp = new LinearLayout.LayoutParams(dp(42), dp(42));
-        logoLp.rightMargin = dp(14);
-        logo.setLayoutParams(logoLp);
-        header.addView(logo);
+        ImageView wordmark = new ImageView(this);
+        wordmark.setImageResource(R.drawable.brand_wordmark_white);
+        wordmark.setAdjustViewBounds(true);
+        wordmark.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        LinearLayout.LayoutParams logoLp = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            dp(38)
+        );
+        logoLp.rightMargin = dp(16);
+        wordmark.setLayoutParams(logoLp);
+        header.addView(wordmark);
 
         LinearLayout titleCol = new LinearLayout(this);
         titleCol.setOrientation(LinearLayout.VERTICAL);
         TextView title = new TextView(this);
-        title.setText(hasExistingPlaylist ? "IQTV Lite · 播放源设置" : "IQTV Lite · 首次使用设置");
+        title.setText(hasExistingPlaylist ? "播放源设置" : "首次使用设置");
         title.setTextColor(LegacyUiTokens.TEXT_PRIMARY);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 21);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         titleCol.addView(title);
 
         TextView sub = new TextView(this);
-        sub.setText("手机扫码推送直播源或上传本地 M3U / TXT，推送后自动开播");
-        sub.setTextColor(LegacyUiTokens.TEXT_SECONDARY);
+        sub.setText("扫码或输入直播源后即可开始观看");
+        sub.setTextColor(LegacyUiTokens.TEXT_MUTED);
         sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
         sub.setPadding(0, dp(2), 0, 0);
         titleCol.addView(sub);
@@ -94,40 +99,71 @@ public final class LegacySetupActivity extends Activity {
             1f
         ));
 
-        // 左栏：手机扫码配源卡片
+        // 左栏：手机扫码快速导入（与主线 356dp + 16dp 圆角 #121822 卡片对齐）
         LinearLayout left = cardBox();
-        LinearLayout.LayoutParams leftLp = new LinearLayout.LayoutParams(dp(320), LinearLayout.LayoutParams.MATCH_PARENT);
-        leftLp.rightMargin = dp(20);
+        LinearLayout.LayoutParams leftLp = new LinearLayout.LayoutParams(dp(356), LinearLayout.LayoutParams.MATCH_PARENT);
+        leftLp.rightMargin = dp(28);
         left.setLayoutParams(leftLp);
         left.setGravity(Gravity.CENTER_HORIZONTAL);
 
         TextView qrTitle = new TextView(this);
-        qrTitle.setText("手机扫码配源");
+        qrTitle.setText("手机扫码快速导入");
         qrTitle.setTextColor(LegacyUiTokens.TEXT_PRIMARY);
-        qrTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        qrTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16.5f);
         qrTitle.setTypeface(Typeface.DEFAULT_BOLD);
-        qrTitle.setPadding(0, 0, 0, dp(10));
+        qrTitle.setGravity(Gravity.CENTER);
         left.addView(qrTitle);
 
+        TextView qrSub = new TextView(this);
+        qrSub.setText("免遥控打字 · 推送订阅后自动开播");
+        qrSub.setTextColor(LegacyUiTokens.TEXT_MUTED);
+        qrSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        qrSub.setGravity(Gravity.CENTER);
+        qrSub.setPadding(0, dp(4), 0, dp(12));
+        left.addView(qrSub);
+
+        android.widget.FrameLayout qrWrap = new android.widget.FrameLayout(this);
+        qrWrap.setBackground(LegacyUiTokens.roundedCard(this, Color.WHITE, Color.TRANSPARENT, 14));
+        qrWrap.setPadding(dp(10), dp(10), dp(10), dp(10));
         final ImageView qrImg = new ImageView(this);
-        qrImg.setLayoutParams(new LinearLayout.LayoutParams(dp(184), dp(184)));
-        qrImg.setBackgroundColor(Color.WHITE);
-        qrImg.setPadding(dp(8), dp(8), dp(8), dp(8));
-        left.addView(qrImg);
+        qrWrap.addView(qrImg, new android.widget.FrameLayout.LayoutParams(
+            android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+            android.widget.FrameLayout.LayoutParams.MATCH_PARENT
+        ));
+        LinearLayout.LayoutParams qrWrapLp = new LinearLayout.LayoutParams(dp(196), dp(196));
+        left.addView(qrWrap, qrWrapLp);
 
         lanUrlView = new TextView(this);
         lanUrlView.setText("正在启动局域网服务…");
-        lanUrlView.setTextColor(LegacyUiTokens.BRAND_LITE_BLUE);
-        lanUrlView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        lanUrlView.setTextColor(Color.parseColor("#9AC2FF"));
+        lanUrlView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+        lanUrlView.setTypeface(Typeface.DEFAULT_BOLD);
         lanUrlView.setGravity(Gravity.CENTER);
-        lanUrlView.setPadding(0, dp(10), 0, dp(8));
-        left.addView(lanUrlView);
+        lanUrlView.setSingleLine(true);
+        lanUrlView.setBackground(LegacyUiTokens.roundedCard(
+            this,
+            Color.parseColor("#1E2F6BFF"),
+            Color.parseColor("#405C98FF"),
+            8
+        ));
+        lanUrlView.setPadding(dp(10), dp(7), dp(10), dp(7));
+        LinearLayout.LayoutParams lanLp = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        lanLp.topMargin = dp(12);
+        lanLp.bottomMargin = dp(10);
+        left.addView(lanUrlView, lanLp);
 
         TextView qrSteps = new TextView(this);
-        qrSteps.setText("1. 手机与设备连接同一 Wi-Fi\n2. 扫码输入网址或上传本地文件\n3. 推送完成后自动保存并开播");
-        qrSteps.setTextColor(LegacyUiTokens.TEXT_SECONDARY);
-        qrSteps.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+        qrSteps.setText("1. 手机与设备连接同一 Wi-Fi\n2. 扫码进入网页填写播放源与 EPG\n3. 保存推送后，设备自动加载开播");
+        qrSteps.setTextColor(LegacyUiTokens.TEXT_MUTED);
+        qrSteps.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
         qrSteps.setLineSpacing(dp(3), 1f);
+        qrSteps.setLayoutParams(new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ));
         left.addView(qrSteps);
 
         // 右栏：手动 URL 配置卡片
@@ -153,26 +189,19 @@ public final class LegacySetupActivity extends Activity {
         urlInput.setSingleLine(true);
         urlInput.setTextColor(LegacyUiTokens.TEXT_PRIMARY);
         urlInput.setHintTextColor(LegacyUiTokens.TEXT_MUTED);
-        GradientDrawable inputBg = new GradientDrawable();
-        inputBg.setColor(LegacyUiTokens.SURFACE_INPUT);
-        inputBg.setCornerRadius(dp(2));
-        inputBg.setStroke(Math.max(1, dp(1)), LegacyUiTokens.DIVIDER);
-        urlInput.setBackground(inputBg);
+        urlInput.setBackground(LegacyUiTokens.inputFieldBg(this));
         urlInput.setPadding(dp(14), dp(12), dp(14), dp(12));
         String savedUrl = LegacyPrefs.getLiveUrl(this);
         if (!"local://legacy".equals(savedUrl)) urlInput.setText(savedUrl);
         right.addView(urlInput);
 
         epgInput = new EditText(this);
-        epgInput.setHint("EPG 节目单 XMLTV URL（可选，支持 M3U 自动识别）");
+        epgInput.setHint("EPG 节目单地址（可选，支持自动识别）");
         epgInput.setSingleLine(true);
         epgInput.setTextColor(LegacyUiTokens.TEXT_PRIMARY);
         epgInput.setHintTextColor(LegacyUiTokens.TEXT_MUTED);
-        GradientDrawable epgBg = new GradientDrawable();
-        epgBg.setColor(LegacyUiTokens.SURFACE_INPUT);
-        epgBg.setCornerRadius(dp(2));
-        epgBg.setStroke(Math.max(1, dp(1)), LegacyUiTokens.DIVIDER);
-        epgInput.setBackground(epgBg);
+        epgInput.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        epgInput.setBackground(LegacyUiTokens.inputFieldBg(this));
         epgInput.setPadding(dp(14), dp(12), dp(14), dp(12));
         LinearLayout.LayoutParams epgLp = new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
@@ -249,6 +278,7 @@ public final class LegacySetupActivity extends Activity {
         row.addView(right);
         root.addView(row);
         setContentView(root);
+        playBtn.requestFocus();
 
         startLanServer(qrImg);
     }
@@ -265,8 +295,13 @@ public final class LegacySetupActivity extends Activity {
     private LinearLayout cardBox() {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setBackground(LegacyUiTokens.cardPanel(this));
-        box.setPadding(dp(22), dp(20), dp(22), dp(20));
+        box.setBackground(LegacyUiTokens.roundedCard(
+            this,
+            Color.parseColor("#121822"),
+            Color.parseColor("#1AFFFFFF"),
+            16
+        ));
+        box.setPadding(dp(24), dp(22), dp(24), dp(22));
         return box;
     }
 

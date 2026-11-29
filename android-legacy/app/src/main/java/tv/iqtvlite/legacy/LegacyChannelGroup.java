@@ -80,6 +80,16 @@ public final class LegacyChannelGroup {
     }
 
     public static Model build(List<LegacyChannel> rawList, Set<String> favorites, List<String> recentTitles) {
+        return build(rawList, favorites, recentTitles, true, true);
+    }
+
+    public static Model build(
+        List<LegacyChannel> rawList,
+        Set<String> favorites,
+        List<String> recentTitles,
+        boolean showFavorites,
+        boolean showAll
+    ) {
         if (rawList == null || rawList.isEmpty()) {
             return new Model(Collections.<Entry>emptyList(), Collections.<Tab>emptyList());
         }
@@ -133,17 +143,48 @@ public final class LegacyChannelGroup {
         }
 
         List<Tab> tabs = new ArrayList<Tab>(byGroup.size() + 3);
-        if (!favEntries.isEmpty()) {
+        if (showFavorites && !favEntries.isEmpty()) {
             tabs.add(new Tab(TAB_FAVORITES, "★ 收藏", favEntries));
         }
-        tabs.add(new Tab(TAB_ALL, "全部频道", allEntries));
+        if (showAll) {
+            tabs.add(new Tab(TAB_ALL, "全部频道", allEntries));
+        }
         if (!recentEntries.isEmpty()) {
             tabs.add(new Tab(TAB_RECENT, "最近观看", recentEntries));
         }
         for (Map.Entry<String, List<Entry>> g : byGroup.entrySet()) {
             tabs.add(new Tab(TAB_GROUP, g.getKey(), g.getValue()));
         }
+        if (tabs.isEmpty()) {
+            tabs.add(new Tab(TAB_ALL, "全部频道", allEntries));
+        }
         return new Model(allEntries, tabs);
+    }
+
+    /** 数字跳台实时匹配（与主线 DigitOsdPolicy.matchChannels 一致：精确号优先，其次前缀匹配）。 */
+    public static List<Entry> matchDigits(List<Entry> entries, String digits, int limit) {
+        if (entries == null || entries.isEmpty() || digits == null || limit <= 0) {
+            return Collections.emptyList();
+        }
+        String clean = digits.trim();
+        if (clean.isEmpty()) return Collections.emptyList();
+        List<Entry> exact = new ArrayList<Entry>(1);
+        List<Entry> prefix = new ArrayList<Entry>(limit);
+        for (Entry e : entries) {
+            String numStr = Integer.toString(e.number);
+            if (numStr.equals(clean)) {
+                exact.add(e);
+            } else if (numStr.startsWith(clean) && prefix.size() < limit) {
+                prefix.add(e);
+            }
+        }
+        List<Entry> out = new ArrayList<Entry>(Math.min(limit, exact.size() + prefix.size()));
+        out.addAll(exact);
+        for (Entry p : prefix) {
+            if (out.size() >= limit) break;
+            out.add(p);
+        }
+        return out;
     }
 
     public static List<Entry> search(List<Entry> entries, String query) {

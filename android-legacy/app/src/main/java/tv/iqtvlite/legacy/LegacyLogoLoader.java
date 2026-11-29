@@ -189,7 +189,7 @@ public final class LegacyLogoLoader {
         }
         BitmapFactory.Options opts = new BitmapFactory.Options();
         opts.inSampleSize = sample;
-        opts.inPreferredConfig = Bitmap.Config.RGB_565;
+        opts.inPreferredConfig = Bitmap.Config.ARGB_8888;
         return BitmapFactory.decodeByteArray(data, 0, data.length, opts);
     }
 
@@ -219,6 +219,23 @@ public final class LegacyLogoLoader {
             baos.write(buf, 0, n);
         }
         return baos.toByteArray();
+    }
+
+    public void clearCache() {
+        memCache.evictAll();
+        executor.submit(new Runnable() {
+            @Override
+            public void run() {
+                File[] files = diskDir.listFiles();
+                if (files == null) return;
+                for (File f : files) {
+                    if (f != null) {
+                        //noinspection ResultOfMethodCallIgnored
+                        f.delete();
+                    }
+                }
+            }
+        });
     }
 
     public void shutdown() {

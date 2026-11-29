@@ -139,4 +139,37 @@ public class LegacyM3uParserTest {
         Assert.assertEquals(1440, fourByThree[0]);
         Assert.assertEquals(1080, fourByThree[1]);
     }
+
+    @Test
+    public void matchesDigitsAndRespectsGroupVisibilityFlags() {
+        String sample = "#EXTM3U\n"
+            + "#EXTINF:-1 group-title=\"央视\",CCTV-1\nhttp://a.example/1.m3u8\n"
+            + "#EXTINF:-1 group-title=\"央视\",CCTV-2\nhttp://a.example/2.m3u8\n"
+            + "#EXTINF:-1 group-title=\"卫视\",湖南卫视\nhttp://b.example/hn.m3u8\n"
+            + "#EXTINF:-1 group-title=\"卫视\",浙江卫视\nhttp://b.example/zj.m3u8\n"
+            + "#EXTINF:-1 group-title=\"卫视\",北京卫视\nhttp://b.example/bj.m3u8\n"
+            + "#EXTINF:-1 group-title=\"卫视\",东方卫视\nhttp://b.example/df.m3u8\n"
+            + "#EXTINF:-1 group-title=\"卫视\",江苏卫视\nhttp://b.example/js.m3u8\n"
+            + "#EXTINF:-1 group-title=\"卫视\",广东卫视\nhttp://b.example/gd.m3u8\n"
+            + "#EXTINF:-1 group-title=\"卫视\",深圳卫视\nhttp://b.example/sz.m3u8\n"
+            + "#EXTINF:-1 group-title=\"卫视\",安徽卫视\nhttp://b.example/ah.m3u8\n";
+        List<LegacyChannel> raw = LegacyM3uParser.parse(sample);
+
+        LegacyChannelGroup.Model hiddenFavAll = LegacyChannelGroup.build(
+            raw,
+            Collections.singleton("CCTV-1"),
+            Collections.<String>emptyList(),
+            false,
+            false
+        );
+        for (LegacyChannelGroup.Tab t : hiddenFavAll.tabs) {
+            Assert.assertNotEquals(LegacyChannelGroup.TAB_FAVORITES, t.type);
+            Assert.assertNotEquals(LegacyChannelGroup.TAB_ALL, t.type);
+        }
+
+        List<LegacyChannelGroup.Entry> digitMatches = LegacyChannelGroup.matchDigits(hiddenFavAll.allEntries, "1", 5);
+        Assert.assertEquals(2, digitMatches.size());
+        Assert.assertEquals(1, digitMatches.get(0).number);
+        Assert.assertEquals(10, digitMatches.get(1).number);
+    }
 }

@@ -22,10 +22,18 @@ public final class LegacyPrefs {
     public static final int UI_SCALE_MEDIUM = 1;
     public static final int UI_SCALE_LARGE = 2;
 
+    public static final int REMOTE_UPDOWN_ZAP = 0;
+    public static final int REMOTE_UPDOWN_DRAWER = 1;
+    public static final int REMOTE_OK_INFO = 0;
+    public static final int REMOTE_OK_DRAWER = 1;
+    public static final int REMOTE_DIGITS_DIRECT = 0;
+    public static final int REMOTE_DIGITS_CONFIRM = 1;
+
     private static final String PREF_NAME = "iqtvlite_legacy";
     private static final String KEY_LIVE_URL = "live_url";
     private static final String KEY_EPG_URL = "epg_url";
     private static final String KEY_EPG_UPDATED_MS = "epg_updated_ms";
+    private static final String KEY_EPG_OFFSET_HOURS = "epg_offset_hours";
     private static final String KEY_LAST_INDEX = "last_index";
     private static final String KEY_LAST_TITLE = "last_title";
     private static final String KEY_FAVORITES = "favorite_titles";
@@ -33,6 +41,17 @@ public final class LegacyPrefs {
     private static final String KEY_ASPECT_MODE = "aspect_mode";
     private static final String KEY_SHOW_CLOCK = "show_clock";
     private static final String KEY_AUTO_START = "auto_start_on_boot";
+    private static final String KEY_RESUME_LAST = "resume_last_channel";
+    private static final String KEY_DOUBLE_BACK_EXIT = "double_back_exit";
+    private static final String KEY_SHOW_INFO_ON_ZAP = "show_info_on_zap";
+    private static final String KEY_INFO_TIMEOUT_SEC = "info_timeout_sec";
+    private static final String KEY_SHOW_FAV_GROUP = "show_favorites_group";
+    private static final String KEY_SHOW_ALL_GROUP = "show_all_group";
+    private static final String KEY_AUTO_CHECK_UPDATE = "auto_check_update";
+    private static final String KEY_REMOTE_UPDOWN = "remote_updown";
+    private static final String KEY_REMOTE_OK = "remote_ok";
+    private static final String KEY_REMOTE_DIGITS = "remote_digits";
+    private static final String KEY_REMOTE_CHANNEL_KEYS = "remote_channel_keys";
     private static final String KEY_UI_SCALE = "ui_scale";
     private static final String PLAYLIST_FILE = "legacy_playlist.m3u";
     private static final String EPG_CACHE_FILE = "legacy_epg_cache.txt";
@@ -199,6 +218,147 @@ public final class LegacyPrefs {
             sb.append(list.get(i));
         }
         prefs(ctx).edit().putString(KEY_RECENT_TITLES, sb.toString()).apply();
+    }
+
+    public static void clearRecentTitles(Context ctx) {
+        prefs(ctx).edit().remove(KEY_RECENT_TITLES).apply();
+    }
+
+    public static boolean isResumeLastChannel(Context ctx) {
+        return prefs(ctx).getBoolean(KEY_RESUME_LAST, true);
+    }
+
+    public static void setResumeLastChannel(Context ctx, boolean enabled) {
+        prefs(ctx).edit().putBoolean(KEY_RESUME_LAST, enabled).apply();
+    }
+
+    public static boolean isDoubleBackExit(Context ctx) {
+        return prefs(ctx).getBoolean(KEY_DOUBLE_BACK_EXIT, true);
+    }
+
+    public static void setDoubleBackExit(Context ctx, boolean enabled) {
+        prefs(ctx).edit().putBoolean(KEY_DOUBLE_BACK_EXIT, enabled).apply();
+    }
+
+    public static boolean isShowInfoOnZap(Context ctx) {
+        return prefs(ctx).getBoolean(KEY_SHOW_INFO_ON_ZAP, true);
+    }
+
+    public static void setShowInfoOnZap(Context ctx, boolean enabled) {
+        prefs(ctx).edit().putBoolean(KEY_SHOW_INFO_ON_ZAP, enabled).apply();
+    }
+
+    public static int getInfoTimeoutSec(Context ctx) {
+        int raw = prefs(ctx).getInt(KEY_INFO_TIMEOUT_SEC, 7);
+        return (raw == 4 || raw == 7 || raw == 10) ? raw : 7;
+    }
+
+    public static void setInfoTimeoutSec(Context ctx, int sec) {
+        int normalized = (sec == 4 || sec == 7 || sec == 10) ? sec : 7;
+        prefs(ctx).edit().putInt(KEY_INFO_TIMEOUT_SEC, normalized).apply();
+    }
+
+    public static boolean isShowFavoritesGroup(Context ctx) {
+        return prefs(ctx).getBoolean(KEY_SHOW_FAV_GROUP, true);
+    }
+
+    public static void setShowFavoritesGroup(Context ctx, boolean show) {
+        prefs(ctx).edit().putBoolean(KEY_SHOW_FAV_GROUP, show).apply();
+    }
+
+    public static boolean isShowAllGroup(Context ctx) {
+        return prefs(ctx).getBoolean(KEY_SHOW_ALL_GROUP, true);
+    }
+
+    public static void setShowAllGroup(Context ctx, boolean show) {
+        prefs(ctx).edit().putBoolean(KEY_SHOW_ALL_GROUP, show).apply();
+    }
+
+    public static boolean isAutoCheckUpdate(Context ctx) {
+        return prefs(ctx).getBoolean(KEY_AUTO_CHECK_UPDATE, true);
+    }
+
+    public static void setAutoCheckUpdate(Context ctx, boolean enabled) {
+        prefs(ctx).edit().putBoolean(KEY_AUTO_CHECK_UPDATE, enabled).apply();
+    }
+
+    public static int getEpgOffsetHours(Context ctx) {
+        int raw = prefs(ctx).getInt(KEY_EPG_OFFSET_HOURS, 0);
+        return Math.max(-12, Math.min(12, raw));
+    }
+
+    public static void setEpgOffsetHours(Context ctx, int hours) {
+        prefs(ctx).edit().putInt(KEY_EPG_OFFSET_HOURS, Math.max(-12, Math.min(12, hours))).apply();
+    }
+
+    public static String epgOffsetLabel(int hours) {
+        if (hours == 0) return "0 小时";
+        return (hours > 0 ? "+" : "") + hours + " 小时";
+    }
+
+    public static int getRemoteUpDown(Context ctx) {
+        int v = prefs(ctx).getInt(KEY_REMOTE_UPDOWN, REMOTE_UPDOWN_ZAP);
+        return v == REMOTE_UPDOWN_DRAWER ? REMOTE_UPDOWN_DRAWER : REMOTE_UPDOWN_ZAP;
+    }
+
+    public static void setRemoteUpDown(Context ctx, int mode) {
+        prefs(ctx).edit().putInt(KEY_REMOTE_UPDOWN, mode == REMOTE_UPDOWN_DRAWER ? REMOTE_UPDOWN_DRAWER : REMOTE_UPDOWN_ZAP).apply();
+    }
+
+    public static int getRemoteOk(Context ctx) {
+        int v = prefs(ctx).getInt(KEY_REMOTE_OK, REMOTE_OK_INFO);
+        return v == REMOTE_OK_DRAWER ? REMOTE_OK_DRAWER : REMOTE_OK_INFO;
+    }
+
+    public static void setRemoteOk(Context ctx, int mode) {
+        prefs(ctx).edit().putInt(KEY_REMOTE_OK, mode == REMOTE_OK_DRAWER ? REMOTE_OK_DRAWER : REMOTE_OK_INFO).apply();
+    }
+
+    public static int getRemoteDigits(Context ctx) {
+        int v = prefs(ctx).getInt(KEY_REMOTE_DIGITS, REMOTE_DIGITS_DIRECT);
+        return v == REMOTE_DIGITS_CONFIRM ? REMOTE_DIGITS_CONFIRM : REMOTE_DIGITS_DIRECT;
+    }
+
+    public static void setRemoteDigits(Context ctx, int mode) {
+        prefs(ctx).edit().putInt(KEY_REMOTE_DIGITS, mode == REMOTE_DIGITS_CONFIRM ? REMOTE_DIGITS_CONFIRM : REMOTE_DIGITS_DIRECT).apply();
+    }
+
+    public static boolean isRemoteChannelKeysEnabled(Context ctx) {
+        return prefs(ctx).getBoolean(KEY_REMOTE_CHANNEL_KEYS, true);
+    }
+
+    public static void setRemoteChannelKeysEnabled(Context ctx, boolean enabled) {
+        prefs(ctx).edit().putBoolean(KEY_REMOTE_CHANNEL_KEYS, enabled).apply();
+    }
+
+    public static void resetRemoteHabits(Context ctx) {
+        prefs(ctx).edit()
+            .remove(KEY_REMOTE_UPDOWN)
+            .remove(KEY_REMOTE_OK)
+            .remove(KEY_REMOTE_DIGITS)
+            .remove(KEY_REMOTE_CHANNEL_KEYS)
+            .apply();
+    }
+
+    public static void resetAllDefaults(Context ctx) {
+        prefs(ctx).edit()
+            .remove(KEY_ASPECT_MODE)
+            .remove(KEY_SHOW_CLOCK)
+            .remove(KEY_AUTO_START)
+            .remove(KEY_RESUME_LAST)
+            .remove(KEY_DOUBLE_BACK_EXIT)
+            .remove(KEY_SHOW_INFO_ON_ZAP)
+            .remove(KEY_INFO_TIMEOUT_SEC)
+            .remove(KEY_SHOW_FAV_GROUP)
+            .remove(KEY_SHOW_ALL_GROUP)
+            .remove(KEY_AUTO_CHECK_UPDATE)
+            .remove(KEY_EPG_OFFSET_HOURS)
+            .remove(KEY_UI_SCALE)
+            .remove(KEY_REMOTE_UPDOWN)
+            .remove(KEY_REMOTE_OK)
+            .remove(KEY_REMOTE_DIGITS)
+            .remove(KEY_REMOTE_CHANNEL_KEYS)
+            .apply();
     }
 
     public static boolean writePlaylist(Context ctx, String content) {

@@ -12,17 +12,19 @@
 
     <application
         android:allowBackup="true"
+        android:banner="@drawable/tv_banner"
         android:icon="@mipmap/ic_launcher"
         android:label="IQTV Lite Legacy"
         android:roundIcon="@mipmap/ic_launcher_round"
-        android:theme="@android:style/Theme.NoTitleBar.Fullscreen"
+        android:theme="@style/Theme.IqtvLiteLegacy"
         android:usesCleartextTraffic="true">
 
         <activity
-            android:name="tv.iqtvlite.legacy.LegacyPlayerActivity"
+            android:name="tv.iqtvlite.legacy.LegacySplashActivity"
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize"
             android:exported="true"
-            android:screenOrientation="landscape">
+            android:screenOrientation="landscape"
+            android:theme="@style/Theme.IqtvLiteLegacy.Splash">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -31,8 +33,14 @@
         </activity>
 
         <activity
+            android:name="tv.iqtvlite.legacy.LegacyPlayerActivity"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize"
+            android:exported="true"
+            android:screenOrientation="landscape" />
+
+        <activity
             android:name="tv.iqtvlite.legacy.LegacySetupActivity"
-            android:configChanges="keyboard|keyboardHidden|orientation|screenSize"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize"
             android:exported="false"
             android:screenOrientation="landscape" />
 

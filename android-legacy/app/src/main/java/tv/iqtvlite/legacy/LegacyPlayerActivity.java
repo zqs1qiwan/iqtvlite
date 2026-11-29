@@ -63,6 +63,7 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
     private static final int OVERLAY_CHANNELS = 1;
     private static final int OVERLAY_SETTINGS = 2;
     private static final int OVERLAY_SEARCH = 3;
+    private static final int OVERLAY_RECENT = 4;
 
     private static final int COL_GROUPS = 0;
     private static final int COL_CHANNELS = 1;
@@ -74,7 +75,8 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
     private static final int PAGE_EPG = 3;
     private static final int PAGE_APPEARANCE = 4;
     private static final int PAGE_PLAYBACK = 5;
-    private static final int PAGE_ABOUT = 6;
+    private static final int PAGE_REMOTE = 6;
+    private static final int PAGE_ABOUT = 7;
 
     private static final int UPDATE_IDLE = 0;
     private static final int UPDATE_CHECKING = 1;
@@ -110,6 +112,18 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
     private int aspectMode = LegacyPrefs.ASPECT_AUTO;
     private boolean showClock = true;
     private boolean autoStartOnBoot = false;
+    private boolean resumeLastChannel = true;
+    private boolean doubleBackExit = true;
+    private boolean showInfoOnZap = true;
+    private int infoTimeoutSec = 7;
+    private boolean showFavoritesGroup = true;
+    private boolean showAllGroup = true;
+    private boolean autoCheckUpdate = true;
+    private int epgOffsetHours = 0;
+    private int remoteUpDown = LegacyPrefs.REMOTE_UPDOWN_ZAP;
+    private int remoteOk = LegacyPrefs.REMOTE_OK_INFO;
+    private int remoteDigits = LegacyPrefs.REMOTE_DIGITS_DIRECT;
+    private boolean remoteChannelKeysEnabled = true;
     private int uiScale = LegacyPrefs.UI_SCALE_MEDIUM;
     private int videoWidth = 0;
     private int videoHeight = 0;
@@ -127,8 +141,13 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
 
     // 浮层组件
     private TextView clockHud;
+    private LinearLayout digitOsdBox;
     private TextView digitBanner;
+    private LinearLayout digitMatchList;
+    private List<LegacyChannelGroup.Entry> digitMatches = Collections.emptyList();
+    private int digitSelectedMatch = 0;
     private LinearLayout loadingBox;
+    private ProgressBar loadingSpinner;
     private TextView loadingText;
 
     // 底部贴边信息卡（1:1 对齐主线 ChannelInfoBanner）
@@ -165,20 +184,33 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
     private EpgScheduleAdapter epgAdapter;
     private List<LegacyEpgStore.Program> focusedChannelPrograms = Collections.emptyList();
 
-    // 右侧二级设置抽屉
+    // 右侧七大类二级设置抽屉
     private LinearLayout settingsDrawer;
     private TextView settingsTitleView;
+    private LinearLayout settingsAboutHeader;
+    private TextView settingsAboutVersionView;
     private ListView settingsListView;
+    private LinearLayout settingsBottomHint;
     private TextView settingsFooterView;
     private SettingsAdapter settingsAdapter;
     private final List<SettingsRow> settingsRows = new ArrayList<SettingsRow>();
 
-    // 居中搜索弹窗
+    // 居中双栏电视搜索弹窗（对齐主线 ChannelSearchDialog）
     private FrameLayout searchModalOverlay;
     private EditText searchInput;
+    private TextView searchHeaderView;
+    private View firstSearchKeyView;
     private ListView searchListView;
     private SearchAdapter searchAdapter;
     private List<LegacyChannelGroup.Entry> searchResults = Collections.emptyList();
+
+    // 居中最近观看弹窗（对齐主线 RecentChannelsDialog）
+    private FrameLayout recentModalOverlay;
+    private ListView recentListView;
+    private TextView recentEmptyView;
+    private View recentClearBtn;
+    private RecentAdapter recentAdapter;
+    private List<LegacyChannelGroup.Entry> recentModalItems = Collections.emptyList();
 
     private final StringBuilder digitBuffer = new StringBuilder();
     private long lastBackMs = 0L;
@@ -193,10 +225,23 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
         }
     };
 
-    private final Runnable commitDigitsTask = new Runnable() {
+    private final Runnable hideLoadingTask = new Runnable() {
         @Override
         public void run() {
-            commitNumericJump();
+            if (loadingBox != null && loadingSpinner != null && loadingSpinner.getVisibility() == View.VISIBLE) {
+                loadingBox.setVisibility(View.GONE);
+            }
+        }
+    };
+
+    private final Runnable digitTimeoutTask = new Runnable() {
+        @Override
+        public void run() {
+            if (remoteDigits == LegacyPrefs.REMOTE_DIGITS_DIRECT) {
+                commitNumericJump();
+            } else {
+                clearDigitOsd();
+            }
         }
     };
 
@@ -225,10 +270,7 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         logoLoader = new LegacyLogoLoader(this);
-        aspectMode = LegacyPrefs.getAspectMode(this);
-        showClock = LegacyPrefs.isShowClock(this);
-        autoStartOnBoot = LegacyPrefs.isAutoStartOnBoot(this);
-        uiScale = LegacyPrefs.getUiScale(this);
+        loadPreferencesFromDisk();
         if (!reloadPlaylistModel()) {
             startActivity(new Intent(this, LegacySetupActivity.class));
             finish();
@@ -238,6 +280,25 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
         buildUi();
         handler.post(clockTickTask);
         initEpgAndUpdates();
+    }
+
+    private void loadPreferencesFromDisk() {
+        aspectMode = LegacyPrefs.getAspectMode(this);
+        showClock = LegacyPrefs.isShowClock(this);
+        autoStartOnBoot = LegacyPrefs.isAutoStartOnBoot(this);
+        resumeLastChannel = LegacyPrefs.isResumeLastChannel(this);
+        doubleBackExit = LegacyPrefs.isDoubleBackExit(this);
+        showInfoOnZap = LegacyPrefs.isShowInfoOnZap(this);
+        infoTimeoutSec = LegacyPrefs.getInfoTimeoutSec(this);
+        showFavoritesGroup = LegacyPrefs.isShowFavoritesGroup(this);
+        showAllGroup = LegacyPrefs.isShowAllGroup(this);
+        autoCheckUpdate = LegacyPrefs.isAutoCheckUpdate(this);
+        epgOffsetHours = LegacyPrefs.getEpgOffsetHours(this);
+        remoteUpDown = LegacyPrefs.getRemoteUpDown(this);
+        remoteOk = LegacyPrefs.getRemoteOk(this);
+        remoteDigits = LegacyPrefs.getRemoteDigits(this);
+        remoteChannelKeysEnabled = LegacyPrefs.isRemoteChannelKeysEnabled(this);
+        uiScale = LegacyPrefs.getUiScale(this);
     }
 
     private void initEpgAndUpdates() {
@@ -271,7 +332,9 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
             }
         }).start();
 
-        checkForUpdates(true);
+        if (autoCheckUpdate) {
+            checkForUpdates(true);
+        }
     }
 
     private boolean reloadPlaylistModel() {
@@ -282,17 +345,23 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
         LegacyChannelGroup.Model model = LegacyChannelGroup.build(
             parsed,
             favorites,
-            LegacyPrefs.getRecentTitles(this)
+            LegacyPrefs.getRecentTitles(this),
+            showFavoritesGroup,
+            showAllGroup
         );
         allEntries = new ArrayList<LegacyChannelGroup.Entry>(model.allEntries);
         groupTabs = new ArrayList<LegacyChannelGroup.Tab>(model.tabs);
         if (allEntries.isEmpty()) return false;
 
-        int byTitle = LegacyChannelGroup.findEntryIndexByTitle(allEntries, LegacyPrefs.getLastTitle(this));
-        if (byTitle >= 0) {
-            currentEntryIndex = byTitle;
+        if (resumeLastChannel) {
+            int byTitle = LegacyChannelGroup.findEntryIndexByTitle(allEntries, LegacyPrefs.getLastTitle(this));
+            if (byTitle >= 0) {
+                currentEntryIndex = byTitle;
+            } else {
+                currentEntryIndex = Math.max(0, Math.min(LegacyPrefs.getLastIndex(this), allEntries.size() - 1));
+            }
         } else {
-            currentEntryIndex = Math.max(0, Math.min(LegacyPrefs.getLastIndex(this), allEntries.size() - 1));
+            currentEntryIndex = 0;
         }
         currentSourceIndex = 0;
         if (selectedTabIndex >= groupTabs.size()) selectedTabIndex = 0;
@@ -309,7 +378,9 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
         LegacyChannelGroup.Model model = LegacyChannelGroup.build(
             flat,
             favorites,
-            LegacyPrefs.getRecentTitles(this)
+            LegacyPrefs.getRecentTitles(this),
+            showFavoritesGroup,
+            showAllGroup
         );
         allEntries = new ArrayList<LegacyChannelGroup.Entry>(model.allEntries);
         groupTabs = new ArrayList<LegacyChannelGroup.Tab>(model.tabs);
@@ -358,39 +429,60 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
         rootContainer.addView(clockHud, clockLp);
         updateClockHud();
 
-        // 数字换台角标（置于时钟下方）
+        // 数字换台浮层（对齐主线 DigitOsdPolicy：右上角数字 + 实时匹配频道列表）
+        digitOsdBox = new LinearLayout(this);
+        digitOsdBox.setOrientation(LinearLayout.VERTICAL);
+        digitOsdBox.setBackground(LegacyUiTokens.roundedCard(
+            this,
+            LegacyUiTokens.SURFACE_SETTINGS,
+            Color.parseColor("#26FFFFFF"),
+            6
+        ));
+        digitOsdBox.setPadding(dp(16), dp(10), dp(16), dp(10));
+        digitOsdBox.setVisibility(View.GONE);
+
         digitBanner = new TextView(this);
         digitBanner.setTextColor(LegacyUiTokens.TEXT_PRIMARY);
         digitBanner.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28);
         digitBanner.setTypeface(Typeface.DEFAULT_BOLD);
-        digitBanner.setPadding(dp(18), dp(8), dp(18), dp(8));
-        digitBanner.setBackground(LegacyUiTokens.pillPanel(this, LegacyUiTokens.SURFACE_SETTINGS, 2));
-        digitBanner.setVisibility(View.GONE);
+        digitBanner.setGravity(Gravity.END);
+        digitOsdBox.addView(digitBanner);
+
+        digitMatchList = new LinearLayout(this);
+        digitMatchList.setOrientation(LinearLayout.VERTICAL);
+        digitMatchList.setPadding(0, dp(4), 0, 0);
+        digitOsdBox.addView(digitMatchList);
+
         FrameLayout.LayoutParams digLp = new FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT,
+            dp(260),
             ViewGroup.LayoutParams.WRAP_CONTENT,
             Gravity.TOP | Gravity.END
         );
         digLp.topMargin = dp(56);
         digLp.rightMargin = dp(28);
-        rootContainer.addView(digitBanner, digLp);
+        rootContainer.addView(digitOsdBox, digLp);
 
-        // 中央缓冲/异常胶囊
+        // 切台加载提示（对齐主线 ChannelSwitchOverlay：浅蓝细转圈 + 带阴影文字，出错时显示底框）
         loadingBox = new LinearLayout(this);
         loadingBox.setOrientation(LinearLayout.HORIZONTAL);
         loadingBox.setGravity(Gravity.CENTER_VERTICAL);
-        loadingBox.setPadding(dp(18), dp(12), dp(18), dp(12));
-        loadingBox.setBackground(LegacyUiTokens.pillPanel(this, LegacyUiTokens.SURFACE_DRAWER, 4));
+        loadingBox.setPadding(dp(12), dp(8), dp(12), dp(8));
         loadingBox.setVisibility(View.GONE);
 
-        ProgressBar pb = new ProgressBar(this);
-        LinearLayout.LayoutParams pbLp = new LinearLayout.LayoutParams(dp(22), dp(22));
-        pbLp.rightMargin = dp(10);
-        loadingBox.addView(pb, pbLp);
+        loadingSpinner = new ProgressBar(this);
+        if (Build.VERSION.SDK_INT >= 21) {
+            loadingSpinner.setIndeterminateTintList(
+                android.content.res.ColorStateList.valueOf(LegacyUiTokens.BRAND_LITE_BLUE)
+            );
+        }
+        LinearLayout.LayoutParams pbLp = new LinearLayout.LayoutParams(dp(20), dp(20));
+        pbLp.rightMargin = dp(8);
+        loadingBox.addView(loadingSpinner, pbLp);
 
         loadingText = new TextView(this);
         loadingText.setTextColor(LegacyUiTokens.TEXT_PRIMARY);
         loadingText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
+        loadingText.setShadowLayer(6f, 0f, 0f, Color.parseColor("#C0000000"));
         loadingBox.addView(loadingText);
 
         rootContainer.addView(loadingBox, new FrameLayout.LayoutParams(
@@ -403,6 +495,7 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
         buildChannelDrawer();
         buildSettingsDrawer();
         buildSearchModal();
+        buildRecentModal();
         setContentView(rootContainer);
     }
 
@@ -737,7 +830,7 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
         settingsDrawer = new LinearLayout(this);
         settingsDrawer.setOrientation(LinearLayout.VERTICAL);
         settingsDrawer.setBackgroundColor(LegacyUiTokens.SURFACE_SETTINGS);
-        settingsDrawer.setPadding(dp(20), dp(22), dp(20), dp(18));
+        settingsDrawer.setPadding(dp(20), dp(22), dp(20), dp(16));
         settingsDrawer.setVisibility(View.GONE);
 
         settingsTitleView = new TextView(this);
@@ -747,6 +840,37 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
         settingsTitleView.setTypeface(Typeface.DEFAULT_BOLD);
         settingsTitleView.setPadding(dp(8), 0, dp(8), dp(12));
         settingsDrawer.addView(settingsTitleView);
+
+        // 「关于与更新」顶部官方字标（对齐 SettingsAboutBrandHeader）
+        settingsAboutHeader = new LinearLayout(this);
+        settingsAboutHeader.setOrientation(LinearLayout.VERTICAL);
+        settingsAboutHeader.setGravity(Gravity.CENTER_HORIZONTAL);
+        settingsAboutHeader.setPadding(dp(8), dp(4), dp(8), dp(10));
+        settingsAboutHeader.setVisibility(View.GONE);
+
+        ImageView aboutMark = new ImageView(this);
+        aboutMark.setImageResource(R.drawable.brand_wordmark_white);
+        aboutMark.setAdjustViewBounds(true);
+        aboutMark.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        settingsAboutHeader.addView(aboutMark, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            dp(64)
+        ));
+
+        TextView aboutAppName = new TextView(this);
+        aboutAppName.setText("IQTV Lite");
+        aboutAppName.setTextColor(LegacyUiTokens.TEXT_PRIMARY);
+        aboutAppName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16.5f);
+        aboutAppName.setTypeface(Typeface.DEFAULT_BOLD);
+        aboutAppName.setPadding(0, dp(4), 0, dp(2));
+        settingsAboutHeader.addView(aboutAppName);
+
+        settingsAboutVersionView = new TextView(this);
+        settingsAboutVersionView.setText("版本 v" + BuildConfig.VERSION_NAME);
+        settingsAboutVersionView.setTextColor(LegacyUiTokens.TEXT_SECONDARY);
+        settingsAboutVersionView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        settingsAboutHeader.addView(settingsAboutVersionView);
+        settingsDrawer.addView(settingsAboutHeader);
 
         settingsListView = createStyledListView(true);
         settingsAdapter = new SettingsAdapter();
@@ -774,15 +898,16 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
             1f
         ));
 
-        settingsFooterView = new TextView(this);
-        settingsFooterView.setText(
-            "IQTV Lite Legacy v" + BuildConfig.VERSION_NAME
-                + " · Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")"
-        );
-        settingsFooterView.setTextColor(LegacyUiTokens.TEXT_MUTED);
-        settingsFooterView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-        settingsFooterView.setPadding(dp(8), dp(10), dp(8), 0);
-        settingsDrawer.addView(settingsFooterView);
+        // 根目录底部按键提示栏（对齐主线 SettingsBottomKeyHint）
+        settingsBottomHint = new LinearLayout(this);
+        settingsBottomHint.setOrientation(LinearLayout.HORIZONTAL);
+        settingsBottomHint.setGravity(Gravity.CENTER_VERTICAL);
+        settingsBottomHint.setPadding(dp(4), dp(12), dp(4), dp(2));
+
+        settingsBottomHint.addView(makeKeyHintPill("←", "频道列表"));
+        settingsBottomHint.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
+        settingsBottomHint.addView(makeKeyHintPill("→", "设置 / 收起"));
+        settingsDrawer.addView(settingsBottomHint);
 
         rootContainer.addView(settingsDrawer, new FrameLayout.LayoutParams(
             dp(360),
@@ -791,35 +916,78 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
         ));
     }
 
+    private LinearLayout makeKeyHintPill(String keyLabel, String actionText) {
+        LinearLayout group = new LinearLayout(this);
+        group.setOrientation(LinearLayout.HORIZONTAL);
+        group.setGravity(Gravity.CENTER_VERTICAL);
+
+        TextView cap = new TextView(this);
+        cap.setText(keyLabel);
+        cap.setTextColor(LegacyUiTokens.TEXT_PRIMARY);
+        cap.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+        cap.setTypeface(Typeface.DEFAULT_BOLD);
+        cap.setGravity(Gravity.CENTER);
+        cap.setBackground(LegacyUiTokens.keycapBg(this));
+        cap.setPadding(dp(10), dp(4), dp(10), dp(4));
+        group.addView(cap);
+
+        TextView label = new TextView(this);
+        label.setText(actionText);
+        label.setTextColor(Color.parseColor("#CBD4E3"));
+        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        label.setPadding(dp(8), 0, 0, 0);
+        group.addView(label);
+        return group;
+    }
+
+    /** 双栏遥控器友好搜索弹窗（1:1 对齐主线 ChannelSearchDialog）。 */
     private void buildSearchModal() {
         searchModalOverlay = new FrameLayout(this);
-        searchModalOverlay.setBackgroundColor(Color.parseColor("#8C000000"));
+        searchModalOverlay.setBackgroundColor(Color.parseColor("#B3070A10"));
         searchModalOverlay.setVisibility(View.GONE);
 
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setBackground(LegacyUiTokens.cardPanel(this));
-        box.setPadding(dp(22), dp(18), dp(22), dp(18));
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        int modalW = Math.min(dp(860), Math.round(dm.widthPixels * 0.86f));
+        int modalH = Math.min(dp(540), Math.round(dm.heightPixels * 0.78f));
+
+        LinearLayout container = new LinearLayout(this);
+        container.setOrientation(LinearLayout.HORIZONTAL);
+        container.setBackground(LegacyUiTokens.roundedCard(
+            this,
+            Color.parseColor("#F5111722"),
+            Color.parseColor("#26FFFFFF"),
+            16
+        ));
+        container.setPadding(dp(20), dp(18), dp(20), dp(18));
+
+        // 左栏：输入框 + 6x6 遥控器键盘矩阵 + 操作按钮
+        LinearLayout leftCol = new LinearLayout(this);
+        leftCol.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams leftColLp = new LinearLayout.LayoutParams(dp(356), ViewGroup.LayoutParams.MATCH_PARENT);
+        leftColLp.rightMargin = dp(18);
+        container.addView(leftCol, leftColLp);
 
         TextView title = new TextView(this);
-        title.setText("搜索频道");
+        title.setText("搜索频道（简称 / 台号 / 台名）");
         title.setTextColor(LegacyUiTokens.TEXT_PRIMARY);
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
         title.setTypeface(Typeface.DEFAULT_BOLD);
-        title.setPadding(0, 0, 0, dp(10));
-        box.addView(title);
+        title.setPadding(0, 0, 0, dp(8));
+        leftCol.addView(title);
 
         searchInput = new EditText(this);
-        searchInput.setHint("输入台名、拼音/英文简称或台号");
+        searchInput.setHint("例如：CCTV5、WS、16");
         searchInput.setSingleLine(true);
         searchInput.setTextColor(LegacyUiTokens.TEXT_PRIMARY);
         searchInput.setHintTextColor(LegacyUiTokens.TEXT_MUTED);
-        GradientDrawable inputBg = new GradientDrawable();
-        inputBg.setColor(LegacyUiTokens.SURFACE_INPUT);
-        inputBg.setCornerRadius(dp(2));
-        inputBg.setStroke(Math.max(1, dp(1)), LegacyUiTokens.DIVIDER);
-        searchInput.setBackground(inputBg);
-        searchInput.setPadding(dp(12), dp(10), dp(12), dp(10));
+        searchInput.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        searchInput.setBackground(LegacyUiTokens.roundedCard(
+            this,
+            Color.parseColor("#1A2230"),
+            Color.parseColor("#455C98FF"),
+            10
+        ));
+        searchInput.setPadding(dp(14), dp(8), dp(14), dp(8));
         searchInput.addTextChangedListener(new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
@@ -834,10 +1002,114 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
         });
         LinearLayout.LayoutParams inputLp = new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
+            dp(42)
         );
         inputLp.bottomMargin = dp(10);
-        box.addView(searchInput, inputLp);
+        leftCol.addView(searchInput, inputLp);
+
+        LinearLayout keypadWrap = new LinearLayout(this);
+        keypadWrap.setOrientation(LinearLayout.VERTICAL);
+        final String[][] keypadRows = new String[][]{
+            {"A", "B", "C", "D", "E", "F"},
+            {"G", "H", "I", "J", "K", "L"},
+            {"M", "N", "O", "P", "Q", "R"},
+            {"S", "T", "U", "V", "W", "X"},
+            {"Y", "Z", "1", "2", "3", "4"},
+            {"5", "6", "7", "8", "9", "0"}
+        };
+        firstSearchKeyView = null;
+        for (int r = 0; r < keypadRows.length; r++) {
+            LinearLayout keyRow = new LinearLayout(this);
+            keyRow.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout.LayoutParams krLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            );
+            if (r < keypadRows.length - 1) krLp.bottomMargin = dp(5);
+            for (int c = 0; c < keypadRows[r].length; c++) {
+                final String ch = keypadRows[r][c];
+                android.widget.Button keyBtn = makeSearchKeyButton(ch, new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        String cur = searchInput.getText().toString();
+                        if (cur.length() < 24) {
+                            searchInput.setText(cur + ch);
+                            searchInput.setSelection(searchInput.getText().length());
+                        }
+                    }
+                });
+                if (firstSearchKeyView == null) firstSearchKeyView = keyBtn;
+                LinearLayout.LayoutParams kbLp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f);
+                if (c < keypadRows[r].length - 1) kbLp.rightMargin = dp(5);
+                keyRow.addView(keyBtn, kbLp);
+            }
+            keypadWrap.addView(keyRow, krLp);
+        }
+        leftCol.addView(keypadWrap, new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            0,
+            1f
+        ));
+
+        LinearLayout actionRow = new LinearLayout(this);
+        actionRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams actRowLp = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            dp(38)
+        );
+        actRowLp.topMargin = dp(8);
+        leftCol.addView(actionRow, actRowLp);
+
+        android.widget.Button delBtn = makeSearchKeyButton("退格", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                String cur = searchInput.getText().toString();
+                if (!cur.isEmpty()) {
+                    searchInput.setText(cur.substring(0, cur.length() - 1));
+                    searchInput.setSelection(searchInput.getText().length());
+                }
+            }
+        });
+        LinearLayout.LayoutParams delLp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f);
+        delLp.rightMargin = dp(6);
+        actionRow.addView(delBtn, delLp);
+
+        android.widget.Button clrBtn = makeSearchKeyButton("清空", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                searchInput.setText("");
+            }
+        });
+        LinearLayout.LayoutParams clrLp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f);
+        clrLp.rightMargin = dp(6);
+        actionRow.addView(clrBtn, clrLp);
+
+        android.widget.Button closeBtn = makeSearchKeyButton("关闭", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                closeOverlays();
+            }
+        });
+        actionRow.addView(closeBtn, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
+
+        // 右栏：实时搜索结果面板
+        LinearLayout rightCol = new LinearLayout(this);
+        rightCol.setOrientation(LinearLayout.VERTICAL);
+        rightCol.setBackground(LegacyUiTokens.roundedCard(
+            this,
+            Color.parseColor("#800B1018"),
+            Color.parseColor("#14FFFFFF"),
+            12
+        ));
+        rightCol.setPadding(dp(14), dp(12), dp(14), dp(12));
+
+        searchHeaderView = new TextView(this);
+        searchHeaderView.setTextColor(LegacyUiTokens.TEXT_SECONDARY);
+        searchHeaderView.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp(13));
+        searchHeaderView.setTypeface(Typeface.DEFAULT_BOLD);
+        searchHeaderView.setPadding(dp(4), 0, dp(4), dp(8));
+        rightCol.addView(searchHeaderView);
 
         searchListView = createStyledListView(true);
         searchAdapter = new SearchAdapter();
@@ -855,17 +1127,132 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
                 }
             }
         });
-        box.addView(searchListView, new LinearLayout.LayoutParams(
+        rightCol.addView(searchListView, new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            0,
+            1f
+        ));
+        container.addView(rightCol, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
+
+        searchModalOverlay.addView(container, new FrameLayout.LayoutParams(modalW, modalH, Gravity.CENTER));
+        rootContainer.addView(searchModalOverlay, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+    }
+
+    private android.widget.Button makeSearchKeyButton(String label, View.OnClickListener onClick) {
+        android.widget.Button btn = new android.widget.Button(this);
+        btn.setText(label);
+        btn.setAllCaps(false);
+        btn.setTextColor(LegacyUiTokens.TEXT_PRIMARY);
+        btn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+        btn.setTypeface(Typeface.DEFAULT_BOLD);
+        btn.setPadding(0, 0, 0, 0);
+        btn.setBackground(LegacyUiTokens.searchKeyBg(this));
+        btn.setFocusable(true);
+        btn.setOnClickListener(onClick);
+        return btn;
+    }
+
+    /** 独立「最近观看」居中弹窗（对齐主线 RecentChannelsDialog）。 */
+    private void buildRecentModal() {
+        recentModalOverlay = new FrameLayout(this);
+        recentModalOverlay.setBackgroundColor(Color.parseColor("#8C000000"));
+        recentModalOverlay.setVisibility(View.GONE);
+
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setBackground(LegacyUiTokens.roundedCard(
+            this,
+            Color.parseColor("#F50F131A"),
+            Color.parseColor("#1FFFFFFF"),
+            2
+        ));
+        box.setPadding(dp(24), dp(20), dp(24), dp(20));
+
+        TextView title = new TextView(this);
+        title.setText("最近观看");
+        title.setTextColor(LegacyUiTokens.TEXT_PRIMARY);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp(21));
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setPadding(0, 0, 0, dp(10));
+        box.addView(title);
+
+        recentEmptyView = new TextView(this);
+        recentEmptyView.setText("暂无最近观看");
+        recentEmptyView.setTextColor(LegacyUiTokens.TEXT_MUTED);
+        recentEmptyView.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp(14));
+        recentEmptyView.setPadding(dp(4), dp(14), dp(4), dp(14));
+        recentEmptyView.setVisibility(View.GONE);
+        box.addView(recentEmptyView);
+
+        recentListView = createStyledListView(true);
+        recentAdapter = new RecentAdapter();
+        recentListView.setAdapter(recentAdapter);
+        recentListView.setOnItemClickListener(new AdapterView.OnItemClickListener() {
+            @Override
+            public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
+                if (position >= 0 && position < recentModalItems.size()) {
+                    LegacyChannelGroup.Entry picked = recentModalItems.get(position);
+                    int globalIdx = allEntries.indexOf(picked);
+                    if (globalIdx >= 0) {
+                        playChannel(globalIdx, 0);
+                        closeOverlays();
+                    }
+                }
+            }
+        });
+        box.addView(recentListView, new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             0,
             1f
         ));
 
-        searchModalOverlay.addView(box, new FrameLayout.LayoutParams(dp(520), dp(420), Gravity.CENTER));
-        rootContainer.addView(searchModalOverlay, new FrameLayout.LayoutParams(
+        TextView clearRow = makeRecentActionRow("清空最近观看", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                LegacyPrefs.clearRecentTitles(LegacyPlayerActivity.this);
+                rebuildModelKeepingCurrent();
+                recentModalItems = Collections.emptyList();
+                recentAdapter.notifyDataSetChanged();
+                recentListView.setVisibility(View.GONE);
+                recentEmptyView.setVisibility(View.VISIBLE);
+                Toast.makeText(LegacyPlayerActivity.this, "已清空最近观看", Toast.LENGTH_SHORT).show();
+            }
+        });
+        recentClearBtn = clearRow;
+        box.addView(clearRow);
+
+        TextView closeRow = makeRecentActionRow("关闭", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                closeOverlays();
+            }
+        });
+        box.addView(closeRow);
+
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        int recW = Math.min(dp(520), Math.round(dm.widthPixels * 0.72f));
+        int recH = Math.min(dp(460), Math.round(dm.heightPixels * 0.78f));
+        recentModalOverlay.addView(box, new FrameLayout.LayoutParams(recW, recH, Gravity.CENTER));
+        rootContainer.addView(recentModalOverlay, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT
         ));
+    }
+
+    private TextView makeRecentActionRow(String label, View.OnClickListener onClick) {
+        TextView tv = new TextView(this);
+        tv.setText(label);
+        tv.setTextColor(LegacyUiTokens.TEXT_PRIMARY);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp(15));
+        tv.setPadding(dp(12), dp(10), dp(12), dp(10));
+        tv.setBackground(LegacyUiTokens.focusRowBg());
+        tv.setFocusable(true);
+        tv.setClickable(true);
+        tv.setOnClickListener(onClick);
+        return tv;
     }
 
     private ListView createStyledListView(boolean roundedSelector) {
@@ -882,37 +1269,55 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
     private void rebuildSettingsRows() {
         settingsRows.clear();
         LegacyChannelGroup.Entry entry = currentEntry();
+        if (settingsAboutHeader != null) {
+            settingsAboutHeader.setVisibility(settingsPage == PAGE_ABOUT ? View.VISIBLE : View.GONE);
+        }
+        if (settingsBottomHint != null) {
+            settingsBottomHint.setVisibility(settingsPage == PAGE_ROOT ? View.VISIBLE : View.GONE);
+        }
         if (settingsPage == PAGE_ROOT) {
             settingsTitleView.setText("设置");
             String sleepSummary = sleepDeadlineMs > 0L
-                ? ("剩余 " + Math.max(1L, (sleepDeadlineMs - System.currentTimeMillis() + 59999L) / 60000L) + " 分钟")
-                : "关闭";
-            settingsRows.add(new SettingsRow(SettingsRow.ACT_OPEN_GENERAL, "通用", "休眠 " + sleepSummary));
+                ? ("休眠 " + Math.max(1L, (sleepDeadlineMs - System.currentTimeMillis() + 59999L) / 60000L) + "分")
+                : (resumeLastChannel ? "续播上次 · 休眠关" : "休眠关");
+            settingsRows.add(new SettingsRow(SettingsRow.ACT_OPEN_GENERAL, "通用", sleepSummary, null, SettingsRow.TYPE_ROOT, false));
 
             int recentCount = LegacyPrefs.getRecentTitles(this).size();
-            settingsRows.add(new SettingsRow(SettingsRow.ACT_OPEN_PLAYLISTS, "节目列表", allEntries.size() + " 台 · 最近 " + recentCount));
+            settingsRows.add(new SettingsRow(SettingsRow.ACT_OPEN_PLAYLISTS, "节目列表", allEntries.size() + " 台 · 最近 " + recentCount, null, SettingsRow.TYPE_ROOT, false));
 
             String epgSummary = epgStore.channelCount() > 0 ? (epgStore.channelCount() + " 个频道") : "未加载";
-            settingsRows.add(new SettingsRow(SettingsRow.ACT_OPEN_EPG, "节目预告", epgSummary));
+            if (epgOffsetHours != 0) epgSummary += " · " + LegacyPrefs.epgOffsetLabel(epgOffsetHours);
+            settingsRows.add(new SettingsRow(SettingsRow.ACT_OPEN_EPG, "节目预告", epgSummary, null, SettingsRow.TYPE_ROOT, false));
 
-            settingsRows.add(new SettingsRow(SettingsRow.ACT_OPEN_APPEARANCE, "外观", "缩放 " + LegacyPrefs.uiScaleLabel(uiScale)));
-            settingsRows.add(new SettingsRow(SettingsRow.ACT_OPEN_PLAYBACK, "播放", LegacyPrefs.aspectLabel(aspectMode)));
-            settingsRows.add(new SettingsRow(SettingsRow.ACT_OPEN_ABOUT, "关于与更新", formatUpdateStatus()));
+            settingsRows.add(new SettingsRow(SettingsRow.ACT_OPEN_APPEARANCE, "外观", "缩放 " + LegacyPrefs.uiScaleLabel(uiScale) + " · 信息卡 " + infoTimeoutSec + "秒", null, SettingsRow.TYPE_ROOT, false));
+            settingsRows.add(new SettingsRow(SettingsRow.ACT_OPEN_PLAYBACK, "播放", LegacyPrefs.aspectLabel(aspectMode), null, SettingsRow.TYPE_ROOT, false));
+            String remoteSummary = (remoteUpDown == LegacyPrefs.REMOTE_UPDOWN_ZAP ? "上下换台" : "上下选台")
+                + " · " + (remoteOk == LegacyPrefs.REMOTE_OK_INFO ? "OK信息卡" : "OK列表");
+            settingsRows.add(new SettingsRow(SettingsRow.ACT_OPEN_REMOTE, "遥控设置", remoteSummary, null, SettingsRow.TYPE_ROOT, false));
+            SettingsRow aboutRow = new SettingsRow(SettingsRow.ACT_OPEN_ABOUT, "关于与更新", formatUpdateStatus(), null, SettingsRow.TYPE_ROOT, false);
+            aboutRow.accentSummary = (updateState == UPDATE_AVAILABLE);
+            settingsRows.add(aboutRow);
         } else if (settingsPage == PAGE_GENERAL) {
             settingsTitleView.setText("← 通用");
-            settingsRows.add(new SettingsRow(SettingsRow.ACT_AUTO_START, "开机自启", autoStartOnBoot ? "开启" : "关闭"));
-            settingsRows.add(new SettingsRow(SettingsRow.ACT_SLEEP_TIMER, "定时休眠", formatSleepStatus()));
-            settingsRows.add(new SettingsRow(SettingsRow.ACT_SETUP, "播放源设置 / 扫码上传", "管理与导入"));
+            settingsRows.add(new SettingsRow(SettingsRow.ACT_AUTO_START, "开机自启", null, null, SettingsRow.TYPE_TOGGLE, autoStartOnBoot));
+            settingsRows.add(new SettingsRow(SettingsRow.ACT_RESUME_LAST, "启动恢复上次频道", null, null, SettingsRow.TYPE_TOGGLE, resumeLastChannel));
+            settingsRows.add(new SettingsRow(SettingsRow.ACT_SLEEP_TIMER, "定时休眠", null, formatSleepStatus(), SettingsRow.TYPE_CHOICE, false));
+            settingsRows.add(new SettingsRow(SettingsRow.ACT_DOUBLE_BACK_EXIT, "双按返回退出", null, null, SettingsRow.TYPE_TOGGLE, doubleBackExit));
+            settingsRows.add(new SettingsRow(SettingsRow.ACT_SETUP, "播放源设置 / 扫码上传", null, "管理与导入 ›", SettingsRow.TYPE_CHOICE, false));
+            settingsRows.add(new SettingsRow(SettingsRow.ACT_RESET_DEFAULTS, "恢复默认设置", null, "重置偏好的配置 ›", SettingsRow.TYPE_CHOICE, false));
         } else if (settingsPage == PAGE_PLAYLISTS) {
             settingsTitleView.setText("← 节目列表");
-            settingsRows.add(new SettingsRow(SettingsRow.ACT_SEARCH, "搜索频道", "全频道检索"));
-            settingsRows.add(new SettingsRow(SettingsRow.ACT_RECENT, "最近观看", LegacyPrefs.getRecentTitles(this).size() + " 条记录"));
+            settingsRows.add(new SettingsRow(SettingsRow.ACT_SEARCH, "搜索频道", null, "全频道检索 ›", SettingsRow.TYPE_CHOICE, false));
+            settingsRows.add(new SettingsRow(SettingsRow.ACT_RECENT, "最近观看", null, LegacyPrefs.getRecentTitles(this).size() + " 条记录 ›", SettingsRow.TYPE_CHOICE, false));
             String liveUrl = LegacyPrefs.getLiveUrl(this);
             if (liveUrl.startsWith("http://") || liveUrl.startsWith("https://")) {
                 settingsRows.add(new SettingsRow(
                     SettingsRow.ACT_REFRESH_PLAYLIST,
                     "刷新当前直播源",
-                    refreshingPlaylist ? "更新中…" : allEntries.size() + " 个频道"
+                    null,
+                    refreshingPlaylist ? "更新中…" : allEntries.size() + " 个频道",
+                    SettingsRow.TYPE_CHOICE,
+                    false
                 ));
             }
         } else if (settingsPage == PAGE_EPG) {
@@ -921,31 +1326,72 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
             String epgStatus = refreshingEpg
                 ? "更新中…"
                 : (epgStore.channelCount() > 0 ? epgStore.channelCount() + " 个频道" : (epgUrl.isEmpty() ? "未配置" : "点击刷新"));
-            settingsRows.add(new SettingsRow(SettingsRow.ACT_REFRESH_EPG, "刷新节目单 (EPG)", epgStatus));
-            settingsRows.add(new SettingsRow(SettingsRow.ACT_SETUP, "配置 EPG 地址", epgUrl.isEmpty() ? "去设置" : "已配置"));
+            settingsRows.add(new SettingsRow(SettingsRow.ACT_REFRESH_EPG, "刷新节目单 (EPG)", null, epgStatus, SettingsRow.TYPE_CHOICE, false));
+            settingsRows.add(new SettingsRow(SettingsRow.ACT_EPG_OFFSET, "EPG 时间偏移", null, LegacyPrefs.epgOffsetLabel(epgOffsetHours), SettingsRow.TYPE_CHOICE, false));
+            settingsRows.add(new SettingsRow(SettingsRow.ACT_SETUP, "配置 EPG 地址", null, epgUrl.isEmpty() ? "去设置 ›" : "已配置 ›", SettingsRow.TYPE_CHOICE, false));
         } else if (settingsPage == PAGE_APPEARANCE) {
             settingsTitleView.setText("← 外观");
-            settingsRows.add(new SettingsRow(SettingsRow.ACT_UI_SCALE, "界面缩放", LegacyPrefs.uiScaleLabel(uiScale)));
-            settingsRows.add(new SettingsRow(SettingsRow.ACT_CLOCK, "右上角时钟", showClock ? "开启" : "关闭"));
+            settingsRows.add(new SettingsRow(SettingsRow.ACT_UI_SCALE, "界面缩放", null, LegacyPrefs.uiScaleLabel(uiScale), SettingsRow.TYPE_CHOICE, false));
+            settingsRows.add(new SettingsRow(SettingsRow.ACT_INFO_TIMEOUT, "信息卡显示时长", null, infoTimeoutSec + " 秒", SettingsRow.TYPE_CHOICE, false));
+            settingsRows.add(new SettingsRow(SettingsRow.ACT_SHOW_INFO_ON_ZAP, "换台时显示信息卡", null, null, SettingsRow.TYPE_TOGGLE, showInfoOnZap));
+            settingsRows.add(new SettingsRow(SettingsRow.ACT_CLOCK, "右上角时钟", null, null, SettingsRow.TYPE_TOGGLE, showClock));
+            settingsRows.add(new SettingsRow(SettingsRow.ACT_SHOW_FAV_GROUP, "显示「收藏」分组", null, null, SettingsRow.TYPE_TOGGLE, showFavoritesGroup));
+            settingsRows.add(new SettingsRow(SettingsRow.ACT_SHOW_ALL_GROUP, "显示「全部频道」分组", null, null, SettingsRow.TYPE_TOGGLE, showAllGroup));
+            settingsRows.add(new SettingsRow(SettingsRow.ACT_CLEAR_LOGOS, "清空台标缓存", null, "立即清理", SettingsRow.TYPE_CHOICE, false));
         } else if (settingsPage == PAGE_PLAYBACK) {
             settingsTitleView.setText("← 播放");
             if (entry != null && entry.sources.size() > 1) {
                 settingsRows.add(new SettingsRow(
                     SettingsRow.ACT_SOURCE,
                     "切换频道线路",
-                    "线路 " + (currentSourceIndex + 1) + "/" + entry.sources.size()
+                    null,
+                    "线路 " + (currentSourceIndex + 1) + "/" + entry.sources.size(),
+                    SettingsRow.TYPE_CHOICE,
+                    false
                 ));
             }
             boolean isFav = entry != null && favorites != null && favorites.contains(entry.title);
-            settingsRows.add(new SettingsRow(SettingsRow.ACT_FAVORITE, "收藏当前频道", isFav ? "已收藏 ★" : "未收藏"));
-            settingsRows.add(new SettingsRow(SettingsRow.ACT_ASPECT, "画面比例", LegacyPrefs.aspectLabel(aspectMode)));
+            settingsRows.add(new SettingsRow(SettingsRow.ACT_FAVORITE, "收藏当前频道", null, null, SettingsRow.TYPE_TOGGLE, isFav));
+            settingsRows.add(new SettingsRow(SettingsRow.ACT_ASPECT, "画面比例", null, LegacyPrefs.aspectLabel(aspectMode), SettingsRow.TYPE_CHOICE, false));
+        } else if (settingsPage == PAGE_REMOTE) {
+            settingsTitleView.setText("← 遥控设置");
+            settingsRows.add(new SettingsRow(
+                SettingsRow.ACT_REMOTE_UPDOWN,
+                "方向上/下键",
+                null,
+                remoteUpDown == LegacyPrefs.REMOTE_UPDOWN_ZAP ? "换台" : "呼出频道列表",
+                SettingsRow.TYPE_CHOICE,
+                false
+            ));
+            settingsRows.add(new SettingsRow(
+                SettingsRow.ACT_REMOTE_OK,
+                "确认 (OK) 键",
+                null,
+                remoteOk == LegacyPrefs.REMOTE_OK_INFO ? "显示信息卡" : "打开频道列表",
+                SettingsRow.TYPE_CHOICE,
+                false
+            ));
+            settingsRows.add(new SettingsRow(
+                SettingsRow.ACT_REMOTE_DIGITS,
+                "数字键切台",
+                null,
+                remoteDigits == LegacyPrefs.REMOTE_DIGITS_DIRECT ? "直接跳台" : "先显示输入条需OK",
+                SettingsRow.TYPE_CHOICE,
+                false
+            ));
+            settingsRows.add(new SettingsRow(SettingsRow.ACT_REMOTE_CHANNEL_KEYS, "频道 +/- 键换台", null, null, SettingsRow.TYPE_TOGGLE, remoteChannelKeysEnabled));
+            settingsRows.add(new SettingsRow(SettingsRow.ACT_REMOTE_RESET, "恢复默认遥控设置", null, "一键重置", SettingsRow.TYPE_CHOICE, false));
         } else if (settingsPage == PAGE_ABOUT) {
             settingsTitleView.setText("← 关于与更新");
-            settingsRows.add(new SettingsRow(SettingsRow.ACT_UPDATE, "检查更新", formatUpdateStatus()));
+            settingsRows.add(new SettingsRow(SettingsRow.ACT_AUTO_CHECK_UPDATE, "启动时自动检查更新", null, null, SettingsRow.TYPE_TOGGLE, autoCheckUpdate));
+            settingsRows.add(new SettingsRow(SettingsRow.ACT_UPDATE, "检查更新", null, formatUpdateStatus(), SettingsRow.TYPE_CHOICE, false));
             settingsRows.add(new SettingsRow(
                 SettingsRow.ACT_NONE,
                 "系统环境",
-                "Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")"
+                null,
+                "Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")",
+                SettingsRow.TYPE_CHOICE,
+                false
             ));
         }
         settingsAdapter.notifyDataSetChanged();
@@ -1014,6 +1460,10 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
                 settingsRootFocus = position;
                 openSettingsSubpage(PAGE_PLAYBACK);
                 break;
+            case SettingsRow.ACT_OPEN_REMOTE:
+                settingsRootFocus = position;
+                openSettingsSubpage(PAGE_REMOTE);
+                break;
             case SettingsRow.ACT_OPEN_ABOUT:
                 settingsRootFocus = position;
                 openSettingsSubpage(PAGE_ABOUT);
@@ -1023,6 +1473,11 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
                 LegacyPrefs.setAutoStartOnBoot(this, autoStartOnBoot);
                 rebuildSettingsRows();
                 break;
+            case SettingsRow.ACT_RESUME_LAST:
+                resumeLastChannel = !resumeLastChannel;
+                LegacyPrefs.setResumeLastChannel(this, resumeLastChannel);
+                rebuildSettingsRows();
+                break;
             case SettingsRow.ACT_SLEEP_TIMER:
                 sleepPresetIndex = (sleepPresetIndex + 1) % SLEEP_PRESETS_MIN.length;
                 int mins = SLEEP_PRESETS_MIN[sleepPresetIndex];
@@ -1030,11 +1485,26 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
                 rebuildSettingsRows();
                 Toast.makeText(this, mins > 0 ? ("已设置 " + mins + " 分钟后休眠") : "定时休眠已关闭", Toast.LENGTH_SHORT).show();
                 break;
+            case SettingsRow.ACT_DOUBLE_BACK_EXIT:
+                doubleBackExit = !doubleBackExit;
+                LegacyPrefs.setDoubleBackExit(this, doubleBackExit);
+                rebuildSettingsRows();
+                break;
+            case SettingsRow.ACT_RESET_DEFAULTS:
+                LegacyPrefs.resetAllDefaults(this);
+                loadPreferencesFromDisk();
+                rebuildModelKeepingCurrent();
+                applyUiScaleChanges();
+                applyAspectRatio();
+                updateClockHud();
+                rebuildSettingsRows();
+                Toast.makeText(this, "已恢复默认设置（保留当前直播源与收藏）", Toast.LENGTH_SHORT).show();
+                break;
             case SettingsRow.ACT_SEARCH:
                 openSearchModal();
                 break;
             case SettingsRow.ACT_RECENT:
-                openRecentTabInDrawer();
+                openRecentModal();
                 break;
             case SettingsRow.ACT_SOURCE:
                 if (entry != null && entry.sources.size() > 1) {
@@ -1064,10 +1534,79 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
                 applyUiScaleChanges();
                 rebuildSettingsRows();
                 break;
+            case SettingsRow.ACT_INFO_TIMEOUT:
+                infoTimeoutSec = infoTimeoutSec == 4 ? 7 : (infoTimeoutSec == 7 ? 10 : 4);
+                LegacyPrefs.setInfoTimeoutSec(this, infoTimeoutSec);
+                rebuildSettingsRows();
+                break;
+            case SettingsRow.ACT_SHOW_INFO_ON_ZAP:
+                showInfoOnZap = !showInfoOnZap;
+                LegacyPrefs.setShowInfoOnZap(this, showInfoOnZap);
+                rebuildSettingsRows();
+                break;
             case SettingsRow.ACT_CLOCK:
                 showClock = !showClock;
                 LegacyPrefs.setShowClock(this, showClock);
                 updateClockHud();
+                rebuildSettingsRows();
+                break;
+            case SettingsRow.ACT_SHOW_FAV_GROUP:
+                showFavoritesGroup = !showFavoritesGroup;
+                LegacyPrefs.setShowFavoritesGroup(this, showFavoritesGroup);
+                rebuildModelKeepingCurrent();
+                rebuildSettingsRows();
+                break;
+            case SettingsRow.ACT_SHOW_ALL_GROUP:
+                showAllGroup = !showAllGroup;
+                LegacyPrefs.setShowAllGroup(this, showAllGroup);
+                rebuildModelKeepingCurrent();
+                rebuildSettingsRows();
+                break;
+            case SettingsRow.ACT_CLEAR_LOGOS:
+                if (logoLoader != null) logoLoader.clearCache();
+                refreshAdapters();
+                refreshInfoCardContent();
+                Toast.makeText(this, "已清空台标缓存", Toast.LENGTH_SHORT).show();
+                break;
+            case SettingsRow.ACT_EPG_OFFSET:
+                epgOffsetHours = (epgOffsetHours >= 12) ? -12 : (epgOffsetHours + 1);
+                LegacyPrefs.setEpgOffsetHours(this, epgOffsetHours);
+                refreshInfoCardContent();
+                refreshAdapters();
+                rebuildSettingsRows();
+                break;
+            case SettingsRow.ACT_REMOTE_UPDOWN:
+                remoteUpDown = (remoteUpDown == LegacyPrefs.REMOTE_UPDOWN_ZAP)
+                    ? LegacyPrefs.REMOTE_UPDOWN_DRAWER : LegacyPrefs.REMOTE_UPDOWN_ZAP;
+                LegacyPrefs.setRemoteUpDown(this, remoteUpDown);
+                rebuildSettingsRows();
+                break;
+            case SettingsRow.ACT_REMOTE_OK:
+                remoteOk = (remoteOk == LegacyPrefs.REMOTE_OK_INFO)
+                    ? LegacyPrefs.REMOTE_OK_DRAWER : LegacyPrefs.REMOTE_OK_INFO;
+                LegacyPrefs.setRemoteOk(this, remoteOk);
+                rebuildSettingsRows();
+                break;
+            case SettingsRow.ACT_REMOTE_DIGITS:
+                remoteDigits = (remoteDigits == LegacyPrefs.REMOTE_DIGITS_DIRECT)
+                    ? LegacyPrefs.REMOTE_DIGITS_CONFIRM : LegacyPrefs.REMOTE_DIGITS_DIRECT;
+                LegacyPrefs.setRemoteDigits(this, remoteDigits);
+                rebuildSettingsRows();
+                break;
+            case SettingsRow.ACT_REMOTE_CHANNEL_KEYS:
+                remoteChannelKeysEnabled = !remoteChannelKeysEnabled;
+                LegacyPrefs.setRemoteChannelKeysEnabled(this, remoteChannelKeysEnabled);
+                rebuildSettingsRows();
+                break;
+            case SettingsRow.ACT_REMOTE_RESET:
+                LegacyPrefs.resetRemoteHabits(this);
+                loadPreferencesFromDisk();
+                rebuildSettingsRows();
+                Toast.makeText(this, "已恢复默认遥控习惯", Toast.LENGTH_SHORT).show();
+                break;
+            case SettingsRow.ACT_AUTO_CHECK_UPDATE:
+                autoCheckUpdate = !autoCheckUpdate;
+                LegacyPrefs.setAutoCheckUpdate(this, autoCheckUpdate);
                 rebuildSettingsRows();
                 break;
             case SettingsRow.ACT_REFRESH_PLAYLIST:
@@ -1378,6 +1917,29 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
         return allEntries.get(currentEntryIndex);
     }
 
+    private void showLoadingMessage(String msg, boolean isError) {
+        handler.removeCallbacks(hideLoadingTask);
+        if (isError) {
+            loadingSpinner.setVisibility(View.GONE);
+            loadingBox.setBackground(LegacyUiTokens.pillPanel(this, LegacyUiTokens.SURFACE_DRAWER, 6));
+        } else {
+            loadingSpinner.setVisibility(View.VISIBLE);
+            loadingBox.setBackground(null);
+            handler.postDelayed(hideLoadingTask, 12000L);
+        }
+        loadingText.setText(msg);
+        loadingBox.setVisibility(View.VISIBLE);
+    }
+
+    private void hideLoadingIndicator() {
+        handler.removeCallbacks(hideLoadingTask);
+        if (loadingBox != null) loadingBox.setVisibility(View.GONE);
+    }
+
+    private long epgNowMs() {
+        return System.currentTimeMillis() + epgOffsetHours * 3600L * 1000L;
+    }
+
     private void playChannel(int entryIndex, final int sourceIndex) {
         if (allEntries.isEmpty() || !surfaceReady) return;
         currentEntryIndex = ((entryIndex % allEntries.size()) + allEntries.size()) % allEntries.size();
@@ -1392,9 +1954,10 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
         videoHeight = 0;
         applyAspectRatio();
         refreshAdapters();
-        showInfoCard(false);
-        loadingText.setText("正在连接 " + entry.title + "…");
-        loadingBox.setVisibility(View.VISIBLE);
+        if (showInfoOnZap) {
+            showInfoCard(false);
+        }
+        showLoadingMessage("加载中…", false);
 
         releasePlayer();
         try {
@@ -1414,10 +1977,23 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
                     refreshInfoCardContent();
                 }
             });
+            mp.setOnInfoListener(new MediaPlayer.OnInfoListener() {
+                @Override
+                public boolean onInfo(MediaPlayer mp, int what, int extra) {
+                    if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) {
+                        hideLoadingIndicator();
+                    } else if (what == MediaPlayer.MEDIA_INFO_BUFFERING_START) {
+                        showLoadingMessage("缓冲中…", false);
+                    } else if (what == MediaPlayer.MEDIA_INFO_BUFFERING_END) {
+                        hideLoadingIndicator();
+                    }
+                    return false;
+                }
+            });
             mp.setOnPreparedListener(new MediaPlayer.OnPreparedListener() {
                 @Override
                 public void onPrepared(MediaPlayer player) {
-                    loadingBox.setVisibility(View.GONE);
+                    hideLoadingIndicator();
                     player.start();
                     applyAspectRatio();
                 }
@@ -1427,18 +2003,18 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
                 public boolean onError(MediaPlayer player, int what, int extra) {
                     int nextSrc = currentSourceIndex + 1;
                     if (nextSrc < entry.sources.size()) {
-                        loadingText.setText("主线路不可用，切换线路 " + (nextSrc + 1) + "…");
+                        showLoadingMessage("主线路不可用，切换线路 " + (nextSrc + 1) + "…", false);
                         playChannel(currentEntryIndex, nextSrc);
                         return true;
                     }
-                    loadingText.setText("无法播放：" + entry.title);
+                    showLoadingMessage("无法播放：" + entry.title, true);
                     return true;
                 }
             });
             mp.prepareAsync();
             mediaPlayer = mp;
         } catch (Exception e) {
-            loadingText.setText("播放异常：" + entry.title);
+            showLoadingMessage("播放异常：" + entry.title, true);
         }
     }
 
@@ -1470,7 +2046,10 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
 
     private void updateClockHud() {
         if (clockHud == null) return;
-        if (!showClock) {
+        boolean hiddenByOverlay = overlayState == OVERLAY_SETTINGS
+            || overlayState == OVERLAY_SEARCH
+            || overlayState == OVERLAY_RECENT;
+        if (!showClock || hiddenByOverlay) {
             clockHud.setVisibility(View.GONE);
             return;
         }
@@ -1517,7 +2096,7 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
             addCompactBadge("线路 " + (currentSourceIndex + 1) + "/" + entry.sources.size());
         }
 
-        long now = System.currentTimeMillis();
+        long now = epgNowMs();
         LegacyEpgStore.NowNext nn = epgStore.lookup(entry.tvgId, entry.tvgName, entry.title, now);
         if (nn != null && nn.current != null) {
             infoCurProgramView.setText(nn.current.title);
@@ -1558,7 +2137,8 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
         infoCard.setBackgroundColor(manual ? LegacyUiTokens.SURFACE_BANNER_MANUAL : LegacyUiTokens.SURFACE_BANNER_ZAP);
         refreshInfoCardContent();
         infoCard.setVisibility(View.VISIBLE);
-        handler.postDelayed(hideInfoTask, 4000L);
+        long delayMs = manual ? (infoTimeoutSec * 1000L) : Math.min(4000L, infoTimeoutSec * 1000L);
+        handler.postDelayed(hideInfoTask, delayMs);
     }
 
     private List<LegacyChannelGroup.Entry> currentTabEntries() {
@@ -1602,7 +2182,7 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
             programsEmptyView.setVisibility(View.GONE);
             epgListView.setVisibility(View.VISIBLE);
             epgAdapter.notifyDataSetChanged();
-            long now = System.currentTimeMillis();
+            long now = epgNowMs();
             int curPos = 0;
             for (int i = 0; i < progs.size(); i++) {
                 LegacyEpgStore.Program p = progs.get(i);
@@ -1674,6 +2254,7 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
     private void openSettingsDrawer() {
         closeOverlays();
         overlayState = OVERLAY_SETTINGS;
+        updateClockHud();
         settingsPage = PAGE_ROOT;
         rebuildSettingsRows();
         settingsDrawer.setVisibility(View.VISIBLE);
@@ -1684,14 +2265,51 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
     private void openSearchModal() {
         closeOverlays();
         overlayState = OVERLAY_SEARCH;
+        updateClockHud();
         searchInput.setText("");
         updateSearchResults("");
         searchModalOverlay.setVisibility(View.VISIBLE);
-        searchInput.requestFocus();
+        if (firstSearchKeyView != null) {
+            firstSearchKeyView.requestFocus();
+        } else {
+            searchInput.requestFocus();
+        }
+    }
+
+    private void openRecentModal() {
+        closeOverlays();
+        rebuildModelKeepingCurrent();
+        overlayState = OVERLAY_RECENT;
+        updateClockHud();
+        List<LegacyChannelGroup.Entry> items = new ArrayList<LegacyChannelGroup.Entry>();
+        List<String> titles = LegacyPrefs.getRecentTitles(this);
+        for (String t : titles) {
+            int idx = LegacyChannelGroup.findEntryIndexByTitle(allEntries, t);
+            if (idx >= 0) items.add(allEntries.get(idx));
+        }
+        recentModalItems = items;
+        recentAdapter.notifyDataSetChanged();
+        recentModalOverlay.setVisibility(View.VISIBLE);
+        if (items.isEmpty()) {
+            recentListView.setVisibility(View.GONE);
+            recentEmptyView.setVisibility(View.VISIBLE);
+            if (recentClearBtn != null) recentClearBtn.requestFocus();
+        } else {
+            recentEmptyView.setVisibility(View.GONE);
+            recentListView.setVisibility(View.VISIBLE);
+            recentListView.setSelection(0);
+            recentListView.requestFocus();
+        }
     }
 
     private void updateSearchResults(String query) {
-        searchResults = LegacyChannelGroup.search(allEntries, query);
+        String q = query == null ? "" : query.trim();
+        searchResults = LegacyChannelGroup.search(allEntries, q);
+        if (searchHeaderView != null) {
+            searchHeaderView.setText(q.isEmpty()
+                ? ("全部频道快捷直达（共 " + allEntries.size() + " 台）")
+                : ("匹配结果（" + searchResults.size() + "）"));
+        }
         searchAdapter.notifyDataSetChanged();
     }
 
@@ -1699,6 +2317,7 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
         overlayState = OVERLAY_NONE;
         if (channelDrawer != null) channelDrawer.setVisibility(View.GONE);
         if (settingsDrawer != null) settingsDrawer.setVisibility(View.GONE);
+        if (recentModalOverlay != null) recentModalOverlay.setVisibility(View.GONE);
         if (searchModalOverlay != null) {
             searchModalOverlay.setVisibility(View.GONE);
             InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
@@ -1706,18 +2325,82 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
                 imm.hideSoftInputFromWindow(searchInput.getWindowToken(), 0);
             }
         }
+        updateClockHud();
+    }
+
+    private void clearDigitOsd() {
+        handler.removeCallbacks(digitTimeoutTask);
+        digitBuffer.setLength(0);
+        digitMatches = Collections.emptyList();
+        digitSelectedMatch = 0;
+        if (digitMatchList != null) digitMatchList.removeAllViews();
+        if (digitOsdBox != null) digitOsdBox.setVisibility(View.GONE);
+    }
+
+    private void updateDigitOsd() {
+        String digits = digitBuffer.toString();
+        if (digits.isEmpty()) {
+            clearDigitOsd();
+            return;
+        }
+        digitBanner.setText(digits);
+        digitMatches = LegacyChannelGroup.matchDigits(allEntries, digits, 5);
+        digitSelectedMatch = 0;
+        renderDigitMatches();
+        digitOsdBox.setVisibility(View.VISIBLE);
+        handler.removeCallbacks(digitTimeoutTask);
+        handler.postDelayed(digitTimeoutTask, 3000L);
+    }
+
+    private void renderDigitMatches() {
+        if (digitMatchList == null) return;
+        digitMatchList.removeAllViews();
+        for (int i = 0; i < digitMatches.size(); i++) {
+            final LegacyChannelGroup.Entry match = digitMatches.get(i);
+            final boolean sel = (i == digitSelectedMatch);
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(8), dp(5), dp(8), dp(5));
+            if (sel) {
+                row.setBackground(LegacyUiTokens.roundedCard(this, LegacyUiTokens.FOCUS_SURFACE, Color.TRANSPARENT, 4));
+            }
+            TextView numTv = new TextView(this);
+            numTv.setText(Integer.toString(match.number));
+            numTv.setTextColor(LegacyUiTokens.BRAND_LITE_BLUE);
+            numTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp(13));
+            numTv.setTypeface(Typeface.DEFAULT_BOLD);
+            numTv.setPadding(0, 0, dp(8), 0);
+            row.addView(numTv);
+
+            TextView nameTv = new TextView(this);
+            nameTv.setText(match.title);
+            nameTv.setTextColor(sel ? LegacyUiTokens.TEXT_PRIMARY : LegacyUiTokens.TEXT_SECONDARY);
+            nameTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp(13.5f));
+            nameTv.setSingleLine(true);
+            nameTv.setEllipsize(TextUtils.TruncateAt.END);
+            row.addView(nameTv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            digitMatchList.addView(row);
+        }
     }
 
     private void commitNumericJump() {
-        if (digitBuffer.length() == 0) return;
+        if (!digitMatches.isEmpty()) {
+            int sel = Math.max(0, Math.min(digitSelectedMatch, digitMatches.size() - 1));
+            int globalIdx = allEntries.indexOf(digitMatches.get(sel));
+            clearDigitOsd();
+            if (globalIdx >= 0) {
+                playChannel(globalIdx, 0);
+            }
+            return;
+        }
         int num;
         try {
             num = Integer.parseInt(digitBuffer.toString());
         } catch (NumberFormatException e) {
             num = -1;
         }
-        digitBuffer.setLength(0);
-        digitBanner.setVisibility(View.GONE);
+        clearDigitOsd();
         if (num >= 1 && num <= allEntries.size()) {
             playChannel(num - 1, 0);
         }
@@ -1731,22 +2414,42 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
         int code = event.getKeyCode();
 
         if (code == KeyEvent.KEYCODE_SEARCH && overlayState == OVERLAY_NONE) {
+            clearDigitOsd();
             openSearchModal();
             return true;
         }
 
         if (code >= KeyEvent.KEYCODE_0 && code <= KeyEvent.KEYCODE_9 && overlayState == OVERLAY_NONE) {
-            if (digitBuffer.length() < 4) {
+            if (digitBuffer.length() < 6) {
                 digitBuffer.append(code - KeyEvent.KEYCODE_0);
-                digitBanner.setText(digitBuffer.toString());
-                digitBanner.setVisibility(View.VISIBLE);
-                handler.removeCallbacks(commitDigitsTask);
-                handler.postDelayed(commitDigitsTask, 1400L);
+                updateDigitOsd();
             }
             return true;
         }
 
+        if (overlayState == OVERLAY_NONE && digitOsdBox.getVisibility() == View.VISIBLE) {
+            if (code == KeyEvent.KEYCODE_DPAD_UP && !digitMatches.isEmpty()) {
+                digitSelectedMatch = (digitSelectedMatch - 1 + digitMatches.size()) % digitMatches.size();
+                renderDigitMatches();
+                handler.removeCallbacks(digitTimeoutTask);
+                handler.postDelayed(digitTimeoutTask, 3000L);
+                return true;
+            }
+            if (code == KeyEvent.KEYCODE_DPAD_DOWN && !digitMatches.isEmpty()) {
+                digitSelectedMatch = (digitSelectedMatch + 1) % digitMatches.size();
+                renderDigitMatches();
+                handler.removeCallbacks(digitTimeoutTask);
+                handler.postDelayed(digitTimeoutTask, 3000L);
+                return true;
+            }
+            if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER) {
+                commitNumericJump();
+                return true;
+            }
+        }
+
         if (code == KeyEvent.KEYCODE_MENU || code == KeyEvent.KEYCODE_SETTINGS) {
+            clearDigitOsd();
             if (overlayState == OVERLAY_SETTINGS) {
                 closeOverlays();
             } else {
@@ -1755,11 +2458,14 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
             return true;
         }
 
+        // 与主线 BackKeyPolicy 一致的分层返回裁决
         if (code == KeyEvent.KEYCODE_BACK) {
             if (digitBuffer.length() > 0) {
-                handler.removeCallbacks(commitDigitsTask);
-                digitBuffer.setLength(0);
-                digitBanner.setVisibility(View.GONE);
+                clearDigitOsd();
+                return true;
+            }
+            if (overlayState == OVERLAY_SEARCH || overlayState == OVERLAY_RECENT || overlayState == OVERLAY_CHANNELS) {
+                closeOverlays();
                 return true;
             }
             if (overlayState == OVERLAY_SETTINGS) {
@@ -1770,8 +2476,13 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
                 }
                 return true;
             }
-            if (overlayState != OVERLAY_NONE) {
-                closeOverlays();
+            if (infoCard.getVisibility() == View.VISIBLE) {
+                infoCard.setVisibility(View.GONE);
+                handler.removeCallbacks(hideInfoTask);
+                return true;
+            }
+            if (!doubleBackExit) {
+                finish();
                 return true;
             }
             long now = System.currentTimeMillis();
@@ -1785,15 +2496,43 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
         }
 
         if (overlayState == OVERLAY_SEARCH) {
-            if (code == KeyEvent.KEYCODE_DPAD_DOWN && searchInput.hasFocus() && !searchResults.isEmpty()) {
-                searchListView.requestFocus();
-                searchListView.setSelection(0);
+            if (code == KeyEvent.KEYCODE_DPAD_DOWN && searchInput.hasFocus() && firstSearchKeyView != null) {
+                firstSearchKeyView.requestFocus();
                 return true;
             }
-            if (code == KeyEvent.KEYCODE_DPAD_UP && searchListView.hasFocus() && searchListView.getSelectedItemPosition() == 0) {
-                searchInput.requestFocus();
+            if (code == KeyEvent.KEYCODE_DPAD_LEFT && searchListView.hasFocus() && firstSearchKeyView != null) {
+                firstSearchKeyView.requestFocus();
                 return true;
             }
+            if (code >= KeyEvent.KEYCODE_0 && code <= KeyEvent.KEYCODE_9) {
+                String cur = searchInput.getText().toString();
+                if (cur.length() < 24) {
+                    searchInput.setText(cur + (code - KeyEvent.KEYCODE_0));
+                    searchInput.setSelection(searchInput.getText().length());
+                }
+                return true;
+            }
+            if (code >= KeyEvent.KEYCODE_A && code <= KeyEvent.KEYCODE_Z) {
+                char letter = (char) ('A' + (code - KeyEvent.KEYCODE_A));
+                String cur = searchInput.getText().toString();
+                if (cur.length() < 24) {
+                    searchInput.setText(cur + letter);
+                    searchInput.setSelection(searchInput.getText().length());
+                }
+                return true;
+            }
+            if (code == KeyEvent.KEYCODE_DEL) {
+                String cur = searchInput.getText().toString();
+                if (!cur.isEmpty()) {
+                    searchInput.setText(cur.substring(0, cur.length() - 1));
+                    searchInput.setSelection(searchInput.getText().length());
+                }
+                return true;
+            }
+            return super.dispatchKeyEvent(event);
+        }
+
+        if (overlayState == OVERLAY_RECENT) {
             return super.dispatchKeyEvent(event);
         }
 
@@ -1848,12 +2587,28 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
             return super.dispatchKeyEvent(event);
         }
 
-        if (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_CHANNEL_UP) {
-            playChannel(currentEntryIndex - 1, 0);
+        if (code == KeyEvent.KEYCODE_CHANNEL_UP) {
+            if (remoteChannelKeysEnabled) playChannel(currentEntryIndex - 1, 0);
             return true;
         }
-        if (code == KeyEvent.KEYCODE_DPAD_DOWN || code == KeyEvent.KEYCODE_CHANNEL_DOWN) {
-            playChannel(currentEntryIndex + 1, 0);
+        if (code == KeyEvent.KEYCODE_CHANNEL_DOWN) {
+            if (remoteChannelKeysEnabled) playChannel(currentEntryIndex + 1, 0);
+            return true;
+        }
+        if (code == KeyEvent.KEYCODE_DPAD_UP) {
+            if (remoteUpDown == LegacyPrefs.REMOTE_UPDOWN_DRAWER) {
+                openChannelDrawer(true);
+            } else {
+                playChannel(currentEntryIndex - 1, 0);
+            }
+            return true;
+        }
+        if (code == KeyEvent.KEYCODE_DPAD_DOWN) {
+            if (remoteUpDown == LegacyPrefs.REMOTE_UPDOWN_DRAWER) {
+                openChannelDrawer(true);
+            } else {
+                playChannel(currentEntryIndex + 1, 0);
+            }
             return true;
         }
         if (code == KeyEvent.KEYCODE_DPAD_LEFT) {
@@ -1864,8 +2619,10 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
             openSettingsDrawer();
             return true;
         }
-        if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER) {
-            if (infoCard.getVisibility() == View.VISIBLE) {
+        if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER) {
+            if (remoteOk == LegacyPrefs.REMOTE_OK_DRAWER) {
+                openChannelDrawer(true);
+            } else if (infoCard.getVisibility() == View.VISIBLE) {
                 infoCard.setVisibility(View.GONE);
                 handler.removeCallbacks(hideInfoTask);
             } else {
@@ -2038,7 +2795,7 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
             titleView.setTextColor(playing ? LegacyUiTokens.ACCENT_PLAYING : LegacyUiTokens.TEXT_PRIMARY);
             titleView.setTypeface(playing ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
 
-            LegacyEpgStore.NowNext nn = epgStore.lookup(entry.tvgId, entry.tvgName, entry.title, System.currentTimeMillis());
+            LegacyEpgStore.NowNext nn = epgStore.lookup(entry.tvgId, entry.tvgName, entry.title, epgNowMs());
             subView.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp(11.5f));
             if (nn != null && nn.current != null) {
                 subView.setText(nn.current.title);
@@ -2111,7 +2868,7 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
                 row.setTag(new TextView[]{timeView, titleView});
             }
             LegacyEpgStore.Program p = focusedChannelPrograms.get(position);
-            long now = System.currentTimeMillis();
+            long now = epgNowMs();
             boolean live = p.startMs <= now && p.stopMs > now;
             timeView.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp(11.5f));
             titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp(13.5f));
@@ -2124,7 +2881,7 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
         }
     }
 
-    // ── 适配器：搜索弹窗列表 ─────────────────────────────────────────────
+    // ── 适配器：搜索弹窗列表（固定 48dp×30dp 台标槽）──────────────────────
     private final class SearchAdapter extends BaseAdapter {
         @Override
         public int getCount() {
@@ -2144,24 +2901,44 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
         @Override
         public View getView(int position, View convertView, ViewGroup parent) {
             LinearLayout row;
+            TextView monoView;
+            ImageView logoView;
             TextView numView;
             TextView titleView;
             TextView groupView;
-            if (convertView instanceof LinearLayout && convertView.getTag() instanceof TextView[]) {
+            if (convertView instanceof LinearLayout && convertView.getTag() instanceof Object[]) {
                 row = (LinearLayout) convertView;
-                TextView[] holder = (TextView[]) row.getTag();
-                numView = holder[0];
-                titleView = holder[1];
-                groupView = holder[2];
+                Object[] holder = (Object[]) row.getTag();
+                monoView = (TextView) holder[0];
+                logoView = (ImageView) holder[1];
+                numView = (TextView) holder[2];
+                titleView = (TextView) holder[3];
+                groupView = (TextView) holder[4];
             } else {
                 row = new LinearLayout(LegacyPlayerActivity.this);
                 row.setOrientation(LinearLayout.HORIZONTAL);
                 row.setGravity(Gravity.CENTER_VERTICAL);
-                row.setPadding(dp(14), dp(10), dp(14), dp(10));
+                row.setPadding(dp(10), dp(8), dp(10), dp(8));
+
+                FrameLayout slot = new FrameLayout(LegacyPlayerActivity.this);
+                LinearLayout.LayoutParams slotLp = new LinearLayout.LayoutParams(dp(48), dp(30));
+                slotLp.rightMargin = dp(10);
+                row.addView(slot, slotLp);
+
+                monoView = new TextView(LegacyPlayerActivity.this);
+                monoView.setGravity(Gravity.CENTER);
+                monoView.setTextColor(LegacyUiTokens.TEXT_SECONDARY);
+                monoView.setTypeface(Typeface.DEFAULT_BOLD);
+                monoView.setBackground(LegacyUiTokens.pillPanel(LegacyPlayerActivity.this, LegacyUiTokens.SURFACE_INPUT, 3));
+                slot.addView(monoView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+                logoView = new ImageView(LegacyPlayerActivity.this);
+                logoView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                slot.addView(logoView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
                 numView = new TextView(LegacyPlayerActivity.this);
                 numView.setTextColor(LegacyUiTokens.BRAND_LITE_BLUE);
-                numView.setPadding(0, 0, dp(10), 0);
+                numView.setPadding(0, 0, dp(8), 0);
                 row.addView(numView);
 
                 titleView = new TextView(LegacyPlayerActivity.this);
@@ -2175,51 +2952,153 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
                 groupView.setPadding(dp(8), 0, 0, 0);
                 row.addView(groupView);
 
-                row.setTag(new TextView[]{numView, titleView, groupView});
+                row.setTag(new Object[]{monoView, logoView, numView, titleView, groupView});
             }
-            numView.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp(13f));
-            titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp(14.5f));
-            groupView.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp(12f));
+            monoView.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp(10.5f));
+            numView.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp(12.5f));
+            titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp(14f));
+            groupView.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp(11.5f));
+
             LegacyChannelGroup.Entry e = searchResults.get(position);
-            numView.setText(String.format(Locale.US, "%03d", e.number));
+            monoView.setText(monogramFor(e.title));
+            logoLoader.load(logoView, e.logo, monoView);
+            numView.setText(Integer.toString(e.number));
             titleView.setText(e.title);
             groupView.setText(e.group);
             return row;
         }
     }
 
-    // ── 适配器：右侧二级设置列表 ──────────────────────────────────────────
+    // ── 适配器：最近观看弹窗列表（对齐主线 RecentChannelsDialog 56dp×36dp）───
+    private final class RecentAdapter extends BaseAdapter {
+        @Override
+        public int getCount() {
+            return recentModalItems.size();
+        }
+
+        @Override
+        public Object getItem(int position) {
+            return recentModalItems.get(position);
+        }
+
+        @Override
+        public long getItemId(int position) {
+            return position;
+        }
+
+        @Override
+        public View getView(int position, View convertView, ViewGroup parent) {
+            LinearLayout row;
+            TextView monoView;
+            ImageView logoView;
+            TextView titleView;
+            if (convertView instanceof LinearLayout && convertView.getTag() instanceof Object[]) {
+                row = (LinearLayout) convertView;
+                Object[] holder = (Object[]) row.getTag();
+                monoView = (TextView) holder[0];
+                logoView = (ImageView) holder[1];
+                titleView = (TextView) holder[2];
+            } else {
+                row = new LinearLayout(LegacyPlayerActivity.this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setPadding(dp(12), dp(8), dp(12), dp(8));
+
+                FrameLayout slot = new FrameLayout(LegacyPlayerActivity.this);
+                LinearLayout.LayoutParams slotLp = new LinearLayout.LayoutParams(dp(56), dp(36));
+                slotLp.rightMargin = dp(12);
+                row.addView(slot, slotLp);
+
+                monoView = new TextView(LegacyPlayerActivity.this);
+                monoView.setGravity(Gravity.CENTER);
+                monoView.setTextColor(LegacyUiTokens.TEXT_SECONDARY);
+                monoView.setTypeface(Typeface.DEFAULT_BOLD);
+                monoView.setBackground(LegacyUiTokens.pillPanel(LegacyPlayerActivity.this, LegacyUiTokens.SURFACE_INPUT, 3));
+                slot.addView(monoView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+                logoView = new ImageView(LegacyPlayerActivity.this);
+                logoView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                slot.addView(logoView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+                titleView = new TextView(LegacyPlayerActivity.this);
+                titleView.setSingleLine(true);
+                titleView.setEllipsize(TextUtils.TruncateAt.END);
+                row.addView(titleView, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+                row.setTag(new Object[]{monoView, logoView, titleView});
+            }
+            LegacyChannelGroup.Entry e = recentModalItems.get(position);
+            boolean playing = currentEntry() == e;
+            monoView.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp(11.5f));
+            monoView.setText(monogramFor(e.title));
+            logoLoader.load(logoView, e.logo, monoView);
+            titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp(15.5f));
+            titleView.setText(e.number + ". " + e.title);
+            titleView.setTextColor(playing ? LegacyUiTokens.ACCENT_PLAYING : LegacyUiTokens.TEXT_PRIMARY);
+            titleView.setTypeface(playing ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+            return row;
+        }
+    }
+
+    // ── 适配器：右侧七大类二级设置列表（含胶囊开关与摘要两行风格）─────────
     private static final class SettingsRow {
+        static final int TYPE_ROOT = 0;
+        static final int TYPE_TOGGLE = 1;
+        static final int TYPE_CHOICE = 2;
+
         static final int ACT_NONE = 0;
         static final int ACT_OPEN_GENERAL = 1;
         static final int ACT_OPEN_PLAYLISTS = 2;
         static final int ACT_OPEN_EPG = 3;
         static final int ACT_OPEN_APPEARANCE = 4;
         static final int ACT_OPEN_PLAYBACK = 5;
-        static final int ACT_OPEN_ABOUT = 6;
+        static final int ACT_OPEN_REMOTE = 6;
+        static final int ACT_OPEN_ABOUT = 7;
 
         static final int ACT_AUTO_START = 10;
-        static final int ACT_SLEEP_TIMER = 11;
-        static final int ACT_SETUP = 12;
-        static final int ACT_SEARCH = 13;
-        static final int ACT_RECENT = 14;
-        static final int ACT_REFRESH_PLAYLIST = 15;
-        static final int ACT_REFRESH_EPG = 16;
-        static final int ACT_UI_SCALE = 17;
-        static final int ACT_CLOCK = 18;
-        static final int ACT_SOURCE = 19;
-        static final int ACT_FAVORITE = 20;
-        static final int ACT_ASPECT = 21;
-        static final int ACT_UPDATE = 22;
+        static final int ACT_RESUME_LAST = 11;
+        static final int ACT_SLEEP_TIMER = 12;
+        static final int ACT_DOUBLE_BACK_EXIT = 13;
+        static final int ACT_SETUP = 14;
+        static final int ACT_RESET_DEFAULTS = 15;
+        static final int ACT_SEARCH = 16;
+        static final int ACT_RECENT = 17;
+        static final int ACT_REFRESH_PLAYLIST = 18;
+        static final int ACT_REFRESH_EPG = 19;
+        static final int ACT_EPG_OFFSET = 20;
+        static final int ACT_UI_SCALE = 21;
+        static final int ACT_INFO_TIMEOUT = 22;
+        static final int ACT_SHOW_INFO_ON_ZAP = 23;
+        static final int ACT_CLOCK = 24;
+        static final int ACT_SHOW_FAV_GROUP = 25;
+        static final int ACT_SHOW_ALL_GROUP = 26;
+        static final int ACT_CLEAR_LOGOS = 27;
+        static final int ACT_SOURCE = 28;
+        static final int ACT_FAVORITE = 29;
+        static final int ACT_ASPECT = 30;
+        static final int ACT_REMOTE_UPDOWN = 31;
+        static final int ACT_REMOTE_OK = 32;
+        static final int ACT_REMOTE_DIGITS = 33;
+        static final int ACT_REMOTE_CHANNEL_KEYS = 34;
+        static final int ACT_REMOTE_RESET = 35;
+        static final int ACT_AUTO_CHECK_UPDATE = 36;
+        static final int ACT_UPDATE = 37;
 
         final int id;
         final String title;
+        final String summary;
         final String value;
+        final int type;
+        final boolean checked;
+        boolean accentSummary = false;
 
-        SettingsRow(int id, String title, String value) {
+        SettingsRow(int id, String title, String summary, String value, int type, boolean checked) {
             this.id = id;
             this.title = title;
+            this.summary = summary;
             this.value = value;
+            this.type = type;
+            this.checked = checked;
         }
     }
 
@@ -2243,33 +3122,91 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
         public View getView(int position, View convertView, ViewGroup parent) {
             LinearLayout row;
             TextView titleView;
+            TextView summaryView;
             TextView valueView;
-            if (convertView instanceof LinearLayout && convertView.getTag() instanceof TextView[]) {
+            View switchView;
+            TextView chevronView;
+            if (convertView instanceof LinearLayout && convertView.getTag() instanceof Object[]) {
                 row = (LinearLayout) convertView;
-                TextView[] holder = (TextView[]) row.getTag();
-                titleView = holder[0];
-                valueView = holder[1];
+                Object[] holder = (Object[]) row.getTag();
+                titleView = (TextView) holder[0];
+                summaryView = (TextView) holder[1];
+                valueView = (TextView) holder[2];
+                switchView = (View) holder[3];
+                chevronView = (TextView) holder[4];
             } else {
                 row = new LinearLayout(LegacyPlayerActivity.this);
                 row.setOrientation(LinearLayout.HORIZONTAL);
                 row.setGravity(Gravity.CENTER_VERTICAL);
-                row.setPadding(dp(14), dp(12), dp(14), dp(12));
+                row.setPadding(dp(14), dp(11), dp(14), dp(11));
+
+                LinearLayout leftCol = new LinearLayout(LegacyPlayerActivity.this);
+                leftCol.setOrientation(LinearLayout.VERTICAL);
 
                 titleView = new TextView(LegacyPlayerActivity.this);
                 titleView.setTextColor(LegacyUiTokens.TEXT_PRIMARY);
-                row.addView(titleView, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                titleView.setSingleLine(true);
+                titleView.setEllipsize(TextUtils.TruncateAt.END);
+                leftCol.addView(titleView);
+
+                summaryView = new TextView(LegacyPlayerActivity.this);
+                summaryView.setSingleLine(true);
+                summaryView.setEllipsize(TextUtils.TruncateAt.END);
+                summaryView.setPadding(0, dp(2), 0, 0);
+                leftCol.addView(summaryView);
+
+                row.addView(leftCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
                 valueView = new TextView(LegacyPlayerActivity.this);
                 valueView.setTextColor(LegacyUiTokens.BRAND_LITE_BLUE);
+                valueView.setPadding(dp(8), 0, 0, 0);
                 row.addView(valueView);
 
-                row.setTag(new TextView[]{titleView, valueView});
+                switchView = new View(LegacyPlayerActivity.this);
+                LinearLayout.LayoutParams swLp = new LinearLayout.LayoutParams(dp(38), dp(20));
+                swLp.leftMargin = dp(8);
+                row.addView(switchView, swLp);
+
+                chevronView = new TextView(LegacyPlayerActivity.this);
+                chevronView.setText("›");
+                chevronView.setTextColor(LegacyUiTokens.TEXT_MUTED);
+                chevronView.setPadding(dp(8), 0, 0, 0);
+                row.addView(chevronView);
+
+                row.setTag(new Object[]{titleView, summaryView, valueView, switchView, chevronView});
             }
+
             SettingsRow item = settingsRows.get(position);
-            titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp(14.5f));
-            valueView.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp(13f));
             titleView.setText(item.title);
-            valueView.setText(item.value);
+            titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp(item.type == SettingsRow.TYPE_ROOT ? 15.5f : 14.5f));
+            titleView.setTypeface(item.type == SettingsRow.TYPE_ROOT ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+
+            if (item.summary != null && !item.summary.isEmpty()) {
+                summaryView.setText(item.summary);
+                summaryView.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp(11.5f));
+                summaryView.setTextColor(item.accentSummary ? LegacyUiTokens.BRAND_LITE_BLUE : LegacyUiTokens.TEXT_MUTED);
+                summaryView.setVisibility(View.VISIBLE);
+            } else {
+                summaryView.setVisibility(View.GONE);
+            }
+
+            if (item.type == SettingsRow.TYPE_ROOT) {
+                valueView.setVisibility(View.GONE);
+                switchView.setVisibility(View.GONE);
+                chevronView.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp(18f));
+                chevronView.setVisibility(View.VISIBLE);
+            } else if (item.type == SettingsRow.TYPE_TOGGLE) {
+                valueView.setVisibility(View.GONE);
+                chevronView.setVisibility(View.GONE);
+                switchView.setBackground(LegacyUiTokens.toggleCapsule(LegacyPlayerActivity.this, item.checked));
+                switchView.setVisibility(View.VISIBLE);
+            } else {
+                switchView.setVisibility(View.GONE);
+                chevronView.setVisibility(View.GONE);
+                valueView.setText(item.value == null ? "" : item.value);
+                valueView.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp(13f));
+                valueView.setVisibility(View.VISIBLE);
+            }
             return row;
         }
     }

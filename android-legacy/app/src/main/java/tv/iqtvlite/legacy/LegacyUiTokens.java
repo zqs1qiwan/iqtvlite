@@ -5,6 +5,7 @@ import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.InsetDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.util.TypedValue;
 
@@ -95,6 +96,87 @@ public final class LegacyUiTokens {
         StateListDrawable states = new StateListDrawable();
         states.addState(new int[]{android.R.attr.state_focused}, focused);
         states.addState(new int[]{android.R.attr.state_pressed}, focused);
+        states.addState(new int[]{}, normal);
+        return states;
+    }
+
+    /** 主线 Setup 页纵向深空渐变底（#0A0E14 -> #0E141E）。 */
+    public static GradientDrawable setupPageBg() {
+        return new GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[]{Color.parseColor("#0A0E14"), Color.parseColor("#0E141E")}
+        );
+    }
+
+    /** 通用圆角卡片背景（配源页 16dp、搜索框 16dp/12dp、LAN 地址胶囊 8dp 等）。 */
+    public static GradientDrawable roundedCard(Context ctx, int fillColor, int borderColor, float radiusDp) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(fillColor);
+        d.setCornerRadius(dp(ctx, radiusDp));
+        if (borderColor != Color.TRANSPARENT) {
+            d.setStroke(Math.max(1, dp(ctx, 1)), borderColor);
+        }
+        return d;
+    }
+
+    /** 搜索虚拟键盘按键：聚焦主蓝高亮 / 常态深灰蓝，8dp 圆角。 */
+    public static StateListDrawable searchKeyBg(Context ctx) {
+        GradientDrawable focused = new GradientDrawable();
+        focused.setColor(ACCENT_PLAYING);
+        focused.setCornerRadius(dp(ctx, 6));
+        focused.setStroke(Math.max(1, dp(ctx, 1.5f)), BRAND_LITE_BLUE);
+
+        GradientDrawable normal = new GradientDrawable();
+        normal.setColor(Color.parseColor("#1D2534"));
+        normal.setCornerRadius(dp(ctx, 6));
+        normal.setStroke(Math.max(1, dp(ctx, 1)), Color.parseColor("#18FFFFFF"));
+
+        StateListDrawable states = new StateListDrawable();
+        states.addState(new int[]{android.R.attr.state_focused}, focused);
+        states.addState(new int[]{android.R.attr.state_pressed}, focused);
+        states.addState(new int[]{}, normal);
+        return states;
+    }
+
+    /** 设置底栏按键提示徽章（6dp 圆角 16% 透明白底）。 */
+    public static GradientDrawable keycapBg(Context ctx) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(Color.parseColor("#28FFFFFF"));
+        d.setCornerRadius(dp(ctx, 6));
+        return d;
+    }
+
+    /** 主线极简胶囊开关指示器（38dp x 20dp，开启为品牌浅蓝 #7AA7FF + 右侧白圆点）。 */
+    public static LayerDrawable toggleCapsule(Context ctx, boolean checked) {
+        GradientDrawable track = new GradientDrawable();
+        track.setCornerRadius(dp(ctx, 10));
+        track.setColor(checked ? BRAND_LITE_BLUE : Color.parseColor("#38FFFFFF"));
+
+        GradientDrawable thumb = new GradientDrawable();
+        thumb.setShape(GradientDrawable.OVAL);
+        thumb.setColor(checked ? Color.WHITE : Color.parseColor("#D6DCE6"));
+
+        int padY = dp(ctx, 3);
+        int leftInset = checked ? dp(ctx, 20) : dp(ctx, 3);
+        int rightInset = checked ? dp(ctx, 3) : dp(ctx, 20);
+        InsetDrawable thumbInset = new InsetDrawable(thumb, leftInset, padY, rightInset, padY);
+        return new LayerDrawable(new android.graphics.drawable.Drawable[]{track, thumbInset});
+    }
+
+    /** 输入框焦点态背景（聚焦浅蓝 2dp 描边，非聚焦暗灰边框）。 */
+    public static StateListDrawable inputFieldBg(Context ctx) {
+        GradientDrawable focused = new GradientDrawable();
+        focused.setColor(SURFACE_INPUT);
+        focused.setCornerRadius(dp(ctx, 4));
+        focused.setStroke(dp(ctx, 2), BRAND_LITE_BLUE);
+
+        GradientDrawable normal = new GradientDrawable();
+        normal.setColor(SURFACE_INPUT);
+        normal.setCornerRadius(dp(ctx, 4));
+        normal.setStroke(Math.max(1, dp(ctx, 1)), DIVIDER);
+
+        StateListDrawable states = new StateListDrawable();
+        states.addState(new int[]{android.R.attr.state_focused}, focused);
         states.addState(new int[]{}, normal);
         return states;
     }
