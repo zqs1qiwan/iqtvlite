@@ -6,7 +6,7 @@ import org.junit.Test;
 
 public class LegacyUpdaterTest {
 
-    private static JSONArray releases() {
+    private static JSONArray releases() throws Exception {
         return new JSONArray("["
             + "{\"tag_name\":\"v0.3.4\",\"draft\":false,\"prerelease\":false,\"assets\":["
             + "{\"name\":\"IQTV-Lite-v0.3.4.apk\",\"browser_download_url\":\"https://x/main.apk\"},"
@@ -20,7 +20,7 @@ public class LegacyUpdaterTest {
     }
 
     @Test
-    public void selectsOnlyLegacyChannelReleases() {
+    public void selectsOnlyLegacyChannelReleases() throws Exception {
         LegacyUpdater.ReleaseInfo info = LegacyUpdater.selectLegacyRelease(releases(), "0.3.3-legacy");
         Assert.assertNotNull(info);
         Assert.assertEquals("v0.3.4-legacy", info.tag);
@@ -28,13 +28,13 @@ public class LegacyUpdaterTest {
     }
 
     @Test
-    public void reportsNoUpdateWhenLocalIsCurrent() {
+    public void reportsNoUpdateWhenLocalIsCurrent() throws Exception {
         Assert.assertNull(LegacyUpdater.selectLegacyRelease(releases(), "0.3.4-legacy"));
         Assert.assertNull(LegacyUpdater.selectLegacyRelease(releases(), "0.5.0-legacy"));
     }
 
     @Test
-    public void ignoresMainlineOnlyReleaseSets() {
+    public void ignoresMainlineOnlyReleaseSets() throws Exception {
         JSONArray mainlineOnly = new JSONArray("["
             + "{\"tag_name\":\"v0.3.4\",\"draft\":false,\"prerelease\":false,\"assets\":["
             + "{\"name\":\"IQTV-Lite-android4-legacy-latest.apk\",\"browser_download_url\":\"https://x/buried.apk\"}]}"
@@ -43,7 +43,7 @@ public class LegacyUpdaterTest {
     }
 
     @Test
-    public void skipsDraftAndPrereleaseLegacyReleases() {
+    public void skipsDraftAndPrereleaseLegacyReleases() throws Exception {
         JSONArray data = new JSONArray("["
             + "{\"tag_name\":\"v0.4.0-legacy\",\"draft\":true,\"prerelease\":false,\"assets\":[]},"
             + "{\"tag_name\":\"v0.3.9-legacy\",\"draft\":false,\"prerelease\":true,\"assets\":[]},"
