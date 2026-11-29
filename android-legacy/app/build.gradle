@@ -64,4 +64,7 @@ dependencies {
     implementation 'org.nanohttpd:nanohttpd:2.3.1'
     implementation 'com.google.zxing:core:3.3.3'
     testImplementation 'junit:junit:4.13.2'
+    // 单元测试里用真实 org.json（Android 上的 stub 会抛 "not mocked"），
+    // 以便覆盖 release 列表 → legacy 资产的选择逻辑
+    testImplementation 'org.json:json:20240303'
 }

@@ -91,6 +91,19 @@ object UpdateChecker {
     private val APK_DOWNLOAD_URL_REGEX =
         Regex(""""browser_download_url"\s*:\s*"([^"\\]+\.apk)"""", RegexOption.IGNORE_CASE)
 
+    /** 主线安装包命名前缀。 */
+    private const val MAINLINE_APK_PREFIX = "IQTV-Lite-"
+
+    /**
+     * 不属于主线通道的资产标记（小写匹配）：
+     * - legacy / android4：老安卓版 tv.iqtvlite.legacy（装进主线设备只会因包名不符失败）
+     * - armeabi / arm64-v8a / x86：ABI 拆分包（装错架构即 INSTALL_FAILED_NO_MATCHING_ABIS）
+     * - androidtest / validation / debug：验证包，不是给用户装的
+     */
+    private val NON_MAINLINE_APK_MARKERS = listOf(
+        "android4", "legacy", "armeabi", "arm64-v8a", "x86", "androidtest", "validation", "debug",
+    )
+
     internal fun parseReleaseJson(json: String, currentVersion: String): UpdateInfo? {
         if (json.isBlank()) return null
         if (DRAFT_TRUE_REGEX.containsMatchIn(json) || PRERELEASE_TRUE_REGEX.containsMatchIn(json)) {
@@ -103,24 +116,10 @@ object UpdateChecker {
             .mapNotNull { match ->
                 val url = match.groupValues[1].replace("\\/", "/").trim()
                 val name = url.substringAfterLast('/').substringBefore('?')
-                if (url.isBlank() ||
-                    !name.endsWith(".apk", ignoreCase = true) ||
-                    name.contains("androidTest", ignoreCase = true)
-                ) {
-                    null
-                } else {
-                    name to url
-                }
+                if (isMainlineApkName(name)) name to url else null
             }
             .toList()
-        val preferredUrl = apkUrls.firstOrNull { (name, _) ->
-            name.startsWith("IQTV-Lite-", ignoreCase = true) && !name.contains("latest", ignoreCase = true)
-        }?.second
-            ?: apkUrls.firstOrNull { (name, _) ->
-                name.startsWith("IQTV-Lite-", ignoreCase = true)
-            }?.second
-            ?: apkUrls.firstOrNull()?.second
-            ?: defaultApkDownloadUrl(tag)
+        val preferredUrl = selectApkUrl(tag, apkUrls)
 
         return UpdateInfo(
             latestTag = tag,
@@ -128,6 +127,30 @@ object UpdateChecker {
             hasUpdate = compareVersions(currentVersion, tag) < 0,
             downloadUrl = preferredUrl,
         )
+    }
+
+    internal fun isMainlineApkName(name: String): Boolean {
+        val lower = name.lowercase()
+        return lower.startsWith(MAINLINE_APK_PREFIX.lowercase()) &&
+            lower.endsWith(".apk") &&
+            NON_MAINLINE_APK_MARKERS.none { lower.contains(it) }
+    }
+
+    /**
+     * 主线通道选包顺序：`IQTV-Lite-<tag>.apk` → `IQTV-Lite-latest.apk` → 其余主线资产
+     * → 默认通用版 URL。绝不回退到 legacy / ABI 拆分包。
+     */
+    internal fun selectApkUrl(tag: String, apks: List<Pair<String, String>>): String {
+        val bare = tag.removePrefix("v").removePrefix("V")
+        return apks.firstOrNull { (name, _) ->
+            name.equals("$MAINLINE_APK_PREFIX$tag.apk", ignoreCase = true) ||
+                name.equals("$MAINLINE_APK_PREFIX$bare.apk", ignoreCase = true)
+        }?.second
+            ?: apks.firstOrNull { (name, _) ->
+                name.equals("${MAINLINE_APK_PREFIX}latest.apk", ignoreCase = true)
+            }?.second
+            ?: apks.firstOrNull()?.second
+            ?: defaultApkDownloadUrl(tag)
     }
 
     internal fun extractTagFromRedirectOrHtml(finalUrl: String, html: String): String? {

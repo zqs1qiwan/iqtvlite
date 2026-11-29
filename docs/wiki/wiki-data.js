@@ -52,7 +52,7 @@ window.WIKI_DATA = {
                 <a href="https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-latest.apk" target="_blank" rel="noopener"><strong>通用版（推荐）</strong><span>Android 7.0+ · 64 位 + 32 位</span></a>
                 <a href="https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-arm64-v8a-latest.apk" target="_blank" rel="noopener"><strong>64 位 (arm64-v8a)</strong><span>Android 7.0+</span></a>
                 <a href="https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-armeabi-v7a-latest.apk" target="_blank" rel="noopener"><strong>32 位 (armeabi-v7a)</strong><span>Android 7.0+</span></a>
-                <a href="https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-android4-legacy-latest.apk" target="_blank" rel="noopener"><strong>老安卓 32 位</strong><span>Android 4.2 ~ 6.0</span></a>
+                <a href="https://github.com/zqs1qiwan/iqtvlite/releases/download/legacy-latest/IQTV-Lite-android4-legacy-latest.apk" target="_blank" rel="noopener"><strong>老安卓 32 位</strong><span>Android 4.2 ~ 6.0</span></a>
               </div>
             </div>
             <a class="hero-btn secondary" href="#zh/getting-started">🚀 快速开始</a>
@@ -393,7 +393,7 @@ rtp://239.3.1.240:8000</code></pre>
                 <a href="https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-latest.apk" target="_blank" rel="noopener"><strong>Universal (Recommended)</strong><span>Android 7.0+ · 64-bit + 32-bit</span></a>
                 <a href="https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-arm64-v8a-latest.apk" target="_blank" rel="noopener"><strong>64-bit (arm64-v8a)</strong><span>Android 7.0+</span></a>
                 <a href="https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-armeabi-v7a-latest.apk" target="_blank" rel="noopener"><strong>32-bit (armeabi-v7a)</strong><span>Android 7.0+</span></a>
-                <a href="https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-android4-legacy-latest.apk" target="_blank" rel="noopener"><strong>Legacy Android 32-bit</strong><span>Android 4.2 ~ 6.0</span></a>
+                <a href="https://github.com/zqs1qiwan/iqtvlite/releases/download/legacy-latest/IQTV-Lite-android4-legacy-latest.apk" target="_blank" rel="noopener"><strong>Legacy Android 32-bit</strong><span>Android 4.2 ~ 6.0</span></a>
               </div>
             </div>
             <a class="hero-btn secondary" href="#en/getting-started">🚀 Quick Start</a>

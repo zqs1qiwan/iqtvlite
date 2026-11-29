@@ -51,3 +51,37 @@ keytool -genkeypair -v -keystore iqtvlite-release.jks -keyalg RSA -keysize 2048 
 - **`publish_github_release`**：
   - 不勾选：仅运行单测、静态检查并生成工作流内可下载的正式签名 APK，适合发版前验证。
   - 勾选：自动创建/更新 GitHub Release **`v<release_version>`**（设为 `Latest`）并同步更新 **`latest`** 滚动 Release 与对应 Tag，供应用内「设置 → 关于 → 检查更新」拉取。
+
+---
+
+## 4. 老安卓（Legacy）通道发布
+
+老安卓版（Android 4.2 ~ 6.0）是**独立通道**，包名 `tv.iqtvlite.legacy`，与主线 `tv.iqtvlite.app` 不是同一个应用：
+
+| 项目 | 主线通道 | Legacy 通道 |
+| --- | --- | --- |
+| workflow | `apk.yml`（`IQTV Lite Build & Release`） | `apk-legacy.yml`（`IQTV Lite Legacy ...`） |
+| 包名 | `tv.iqtvlite.app` | `tv.iqtvlite.legacy` |
+| 版本号 | `0.3.4` | `0.3.4-legacy` |
+| Release tag | `v0.3.4` + 滚动 `latest` | `v0.3.4-legacy` + 滚动 `legacy-latest` |
+| 资产前缀 | `IQTV-Lite-v0.3.4.apk` / `-arm64-v8a` / `-armeabi-v7a` / `-latest.apk` | `IQTV-Lite-android4-legacy-*.apk` |
+
+发版步骤：**Actions** → **`IQTV Lite Legacy (Android 4.2+) Build & Release`** → **`Run workflow`**：
+
+- `release_version`：`0.3.4-legacy`（不带 `-legacy` 会自动补上，带 `v` 会自动去掉）。
+- `release_version_code`：留空即按版本号推导（`0.3.4` → `304`），需要自定义再填。
+- `publish_github_release`：勾选后只写入 legacy 通道的 `v<ver>-legacy` 与 `legacy-latest` 两个 Release，`make_latest=false`，不会抢主线的 `/releases/latest` 指针。
+
+**铁律**：legacy 资产不得挂到主线 `v*` / `latest` Release 上，主线资产也不得挂到 legacy Release 上。两边应用内更新各自只认自己通道的 tag 与资产名（主线 `UpdateChecker` 会拒绝含 `legacy` / `android4` / ABI 拆分标记的资产；legacy `LegacyUpdater` 只扫 `-legacy` 结尾的 tag）。发布后用下面的命令确认没有串道：
+
+```bash
+# 主线 latest：不应出现 android4-legacy 资产（输出为空即干净）
+curl -s https://api.github.com/repos/zqs1qiwan/iqtvlite/releases/latest \
+  | grep -o '"name": "[^"]*android4-legacy[^"]*"' || echo "mainline clean"
+
+# legacy 通道：只应有两个 android4-legacy 资产
+curl -s https://api.github.com/repos/zqs1qiwan/iqtvlite/releases/tags/legacy-latest \
+  | grep -o '"name": "[^"]*\.apk"' | sort -u
+```
+
+老安卓滚动下载直链：`https://github.com/zqs1qiwan/iqtvlite/releases/download/legacy-latest/IQTV-Lite-android4-legacy-latest.apk`。

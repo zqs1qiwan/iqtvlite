@@ -1,0 +1,66 @@
+package tv.iqtvlite.legacy;
+
+import org.json.JSONArray;
+import org.junit.Assert;
+import org.junit.Test;
+
+public class LegacyUpdaterTest {
+
+    private static JSONArray releases() {
+        return new JSONArray("["
+            + "{\"tag_name\":\"v0.3.4\",\"draft\":false,\"prerelease\":false,\"assets\":["
+            + "{\"name\":\"IQTV-Lite-v0.3.4.apk\",\"browser_download_url\":\"https://x/main.apk\"},"
+            + "{\"name\":\"IQTV-Lite-android4-legacy-latest.apk\",\"browser_download_url\":\"https://x/polluted.apk\"}]},"
+            + "{\"tag_name\":\"v0.3.4-legacy\",\"draft\":false,\"prerelease\":false,\"assets\":["
+            + "{\"name\":\"IQTV-Lite-android4-legacy-v0.3.4-legacy.apk\",\"browser_download_url\":\"https://x/ver.apk\"},"
+            + "{\"name\":\"IQTV-Lite-android4-legacy-latest.apk\",\"browser_download_url\":\"https://x/latest.apk\"}]},"
+            + "{\"tag_name\":\"latest\",\"draft\":false,\"prerelease\":false,\"assets\":["
+            + "{\"name\":\"IQTV-Lite-android4-legacy-latest.apk\",\"browser_download_url\":\"https://x/rolling.apk\"}]}"
+            + "]");
+    }
+
+    @Test
+    public void selectsOnlyLegacyChannelReleases() {
+        LegacyUpdater.ReleaseInfo info = LegacyUpdater.selectLegacyRelease(releases(), "0.3.3-legacy");
+        Assert.assertNotNull(info);
+        Assert.assertEquals("v0.3.4-legacy", info.tag);
+        Assert.assertEquals("https://x/latest.apk", info.downloadUrl);
+    }
+
+    @Test
+    public void reportsNoUpdateWhenLocalIsCurrent() {
+        Assert.assertNull(LegacyUpdater.selectLegacyRelease(releases(), "0.3.4-legacy"));
+        Assert.assertNull(LegacyUpdater.selectLegacyRelease(releases(), "0.5.0-legacy"));
+    }
+
+    @Test
+    public void ignoresMainlineOnlyReleaseSets() {
+        JSONArray mainlineOnly = new JSONArray("["
+            + "{\"tag_name\":\"v0.3.4\",\"draft\":false,\"prerelease\":false,\"assets\":["
+            + "{\"name\":\"IQTV-Lite-android4-legacy-latest.apk\",\"browser_download_url\":\"https://x/buried.apk\"}]}"
+            + "]");
+        Assert.assertNull(LegacyUpdater.selectLegacyRelease(mainlineOnly, "0.3.3-legacy"));
+    }
+
+    @Test
+    public void skipsDraftAndPrereleaseLegacyReleases() {
+        JSONArray data = new JSONArray("["
+            + "{\"tag_name\":\"v0.4.0-legacy\",\"draft\":true,\"prerelease\":false,\"assets\":[]},"
+            + "{\"tag_name\":\"v0.3.9-legacy\",\"draft\":false,\"prerelease\":true,\"assets\":[]},"
+            + "{\"tag_name\":\"v0.3.4-legacy\",\"draft\":false,\"prerelease\":false,\"assets\":[]}"
+            + "]");
+        LegacyUpdater.ReleaseInfo info = LegacyUpdater.selectLegacyRelease(data, "0.3.3-legacy");
+        Assert.assertNotNull(info);
+        Assert.assertEquals("v0.3.4-legacy", info.tag);
+        Assert.assertEquals(
+            "https://github.com/zqs1qiwan/iqtvlite/releases/download/v0.3.4-legacy/IQTV-Lite-android4-legacy-latest.apk",
+            info.downloadUrl);
+    }
+
+    @Test
+    public void comparesVersionsIgnoringLegacySuffix() {
+        Assert.assertTrue(LegacyUpdater.isNewer("v0.3.5-legacy", "0.3.4-legacy"));
+        Assert.assertFalse(LegacyUpdater.isNewer("v0.3.4-legacy", "0.3.4-legacy"));
+        Assert.assertFalse(LegacyUpdater.isNewer("v0.3.4-legacy", "0.3.5-legacy"));
+    }
+}

@@ -134,7 +134,7 @@
    - **Universal (Recommended)**: [**`IQTV-Lite-latest.apk`**](https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-latest.apk) (Android 7.0+ · 64-bit + 32-bit)
    - **64-bit (`arm64-v8a`)**: [**`IQTV-Lite-arm64-v8a-latest.apk`**](https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-arm64-v8a-latest.apk) (Android 7.0+)
    - **32-bit (`armeabi-v7a`)**: [**`IQTV-Lite-armeabi-v7a-latest.apk`**](https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-armeabi-v7a-latest.apk) (Android 7.0+)
-   - **Legacy Android 32-bit**: [**`IQTV-Lite-android4-legacy-latest.apk`**](https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-android4-legacy-latest.apk) (Android 4.2 ~ 6.0)
+   - **Legacy Android 32-bit**: [**`IQTV-Lite-android4-legacy-latest.apk`**](https://github.com/zqs1qiwan/iqtvlite/releases/download/legacy-latest/IQTV-Lite-android4-legacy-latest.apk) (Android 4.2 ~ 6.0)
 2. Sideload onto your Android TV or box via USB drive or `adb install -r IQTV-Lite-latest.apk`.
 3. **2-Step First-Run Setup**: On first launch, choose **English / 简体中文**, then on the streamlined **First-Time Setup** screen either **scan the QR code with your phone** on the same Wi-Fi (playback starts automatically once pushed) or **manually enter your Playlist URL (`M3U` / `TXT`) and optional EPG URL** and press **Save &amp; Start Watching**.
 4. Once inside the player, open **Settings → General → Phone QR Setup &amp; Backup** anytime to manage multiple sources, custom headers, DoH, AFR, `/api/diag`, and full JSON backups, or browse the [**Interactive User Wiki**](https://zqs1qiwan.github.io/iqtvlite/#en/getting-started).

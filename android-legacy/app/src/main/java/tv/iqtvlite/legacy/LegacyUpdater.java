@@ -17,11 +17,19 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * GitHub Releases 自更新检查与 APK 下载安装器（对齐主线 UpdateChecker，含 Web 302 跳转回退）。
+ * GitHub Releases 自更新检查与 APK 下载安装器。
+ *
+ * 老安卓（Android 4.2~6.0）是独立通道：`applicationId=tv.iqtvlite.legacy`、
+ * versionName 带 `-legacy` 后缀、release tag 也是独立的（`v0.3.4-legacy`，
+ * 滚动 tag `legacy-latest`，`make_latest=false` 不抢主线的 latest 指针）。
+ * 因此这里只扫 legacy 通道自己的 release，绝不去主线 release 里挑 APK；
+ * 反过来主线 UpdateChecker 也拒绝 legacy 资产，两个通道互不越界。
  */
 public final class LegacyUpdater {
-    private static final String LATEST_RELEASE_API = "https://api.github.com/repos/zqs1qiwan/iqtvlite/releases/latest";
-    private static final String LATEST_RELEASE_WEB = "https://github.com/zqs1qiwan/iqtvlite/releases/latest";
+    private static final String REPO_RELEASES_API = "https://api.github.com/repos/zqs1qiwan/iqtvlite/releases?per_page=30";
+    private static final String LEGACY_TAG_SUFFIX = "-legacy";
+    private static final String LEGACY_APK_LATEST_NAME = "IQTV-Lite-android4-legacy-latest.apk";
+    private static final String LEGACY_APK_PREFIX = "IQTV-Lite-android4-legacy-";
     private static final Pattern TAG_IN_HTML = Pattern.compile("/releases/tag/([^\\s\"'/?#]+)");
 
     public static final class ReleaseInfo {
@@ -42,61 +50,48 @@ public final class LegacyUpdater {
 
     public static ReleaseInfo checkLatest(String localVersion) throws Exception {
         OkHttpClient client = Tls12SocketFactory.createHttpClient();
-        String ua = "IQTV-Lite-Legacy/" + (localVersion == null ? "0.3.4" : localVersion) + " (Android)";
+        String ua = "IQTV-Lite-Legacy/" + (localVersion == null ? "0.3.4-legacy" : localVersion) + " (Android)";
 
-        Exception apiError = null;
-        try {
-            Request apiReq = new Request.Builder()
-                .url(LATEST_RELEASE_API)
-                .header("Accept", "application/vnd.github+json")
-                .header("User-Agent", ua)
-                .build();
-            Response apiResp = client.newCall(apiReq).execute();
-            try {
-                if (apiResp.isSuccessful() && apiResp.body() != null) {
-                    JSONObject obj = new JSONObject(apiResp.body().string());
-                    String tag = obj.optString("tag_name", "").trim();
-                    if (!tag.isEmpty()) {
-                        if (!isNewer(tag, localVersion)) return null;
-                        String chosen = pickLegacyApkUrl(obj.optJSONArray("assets"));
-                        if (chosen.isEmpty()) {
-                            chosen = defaultLegacyUrlForTag(tag);
-                        }
-                        return new ReleaseInfo(tag, chosen);
-                    }
-                } else {
-                    apiError = new RuntimeException("API HTTP " + apiResp.code());
-                }
-            } finally {
-                apiResp.close();
-            }
-        } catch (Exception e) {
-            apiError = e;
-        }
-
-        // 回退：跟随 GitHub /releases/latest 302 跳转解析正式 Tag（避免 API 403 限流报错）
-        Request webReq = new Request.Builder()
-            .url(LATEST_RELEASE_WEB)
+        Request listReq = new Request.Builder()
+            .url(REPO_RELEASES_API)
+            .header("Accept", "application/vnd.github+json")
             .header("User-Agent", ua)
             .build();
-        Response webResp = client.newCall(webReq).execute();
+        Response listResp = client.newCall(listReq).execute();
         try {
-            if (!webResp.isSuccessful()) {
-                throw apiError != null ? apiError : new RuntimeException("HTTP " + webResp.code());
+            if (!listResp.isSuccessful() || listResp.body() == null) {
+                throw new RuntimeException("GitHub API HTTP " + listResp.code());
             }
-            String finalUrl = webResp.request().url().toString();
-            String body = webResp.body() != null ? webResp.body().string() : "";
-            String tag = extractTagFromRedirectOrHtml(finalUrl, body);
-            if (tag == null || tag.isEmpty()) {
-                throw apiError != null ? apiError : new RuntimeException("未找到最新版本标签");
-            }
-            if (!isNewer(tag, localVersion)) {
-                return null;
-            }
-            return new ReleaseInfo(tag, defaultLegacyUrlForTag(tag));
+            JSONArray releases = new JSONArray(listResp.body().string());
+            return selectLegacyRelease(releases, localVersion);
         } finally {
-            webResp.close();
+            listResp.close();
         }
+    }
+
+    /**
+     * 从 release 列表里挑出最新的 legacy 通道版本；没更新时返回 null。
+     * 只接受 tag 以 `-legacy` 结尾、非 draft / 非 prerelease 的 release。
+     */
+    static ReleaseInfo selectLegacyRelease(JSONArray releases, String localVersion) {
+        if (releases == null) return null;
+        String bestTag = "";
+        String bestUrl = "";
+        for (int i = 0; i < releases.length(); i++) {
+            JSONObject rel = releases.optJSONObject(i);
+            if (rel == null) continue;
+            if (rel.optBoolean("draft", false) || rel.optBoolean("prerelease", false)) continue;
+            String tag = rel.optString("tag_name", "").trim();
+            if (!tag.toLowerCase(Locale.US).endsWith(LEGACY_TAG_SUFFIX)) continue;
+            if (!bestTag.isEmpty() && !isNewer(tag, bestTag)) continue;
+            String url = pickLegacyApkUrl(rel.optJSONArray("assets"));
+            if (url.isEmpty()) url = defaultLegacyUrlForTag(tag);
+            bestTag = tag;
+            bestUrl = url;
+        }
+        if (bestTag.isEmpty()) return null;
+        if (!isNewer(bestTag, localVersion)) return null;
+        return new ReleaseInfo(bestTag, bestUrl);
     }
 
     private static String pickLegacyApkUrl(JSONArray assets) {
@@ -107,10 +102,10 @@ public final class LegacyUpdater {
             if (a == null) continue;
             String name = a.optString("name", "");
             String url = a.optString("browser_download_url", "");
-            if ("IQTV-Lite-android4-legacy-latest.apk".equals(name) && !url.isEmpty()) {
+            if (LEGACY_APK_LATEST_NAME.equals(name) && !url.isEmpty()) {
                 return url;
             }
-            if (name.startsWith("IQTV-Lite-android4-legacy-") && name.endsWith(".apk") && fallbackUrl.isEmpty()) {
+            if (name.startsWith(LEGACY_APK_PREFIX) && name.endsWith(".apk") && fallbackUrl.isEmpty()) {
                 fallbackUrl = url;
             }
         }
@@ -118,9 +113,7 @@ public final class LegacyUpdater {
     }
 
     static String defaultLegacyUrlForTag(String tag) {
-        return "https://github.com/zqs1qiwan/iqtvlite/releases/download/"
-            + tag
-            + "/IQTV-Lite-android4-legacy-latest.apk";
+        return "https://github.com/zqs1qiwan/iqtvlite/releases/download/" + tag + "/" + LEGACY_APK_LATEST_NAME;
     }
 
     static String extractTagFromRedirectOrHtml(String finalUrl, String html) {

@@ -16,21 +16,17 @@ on:
   workflow_dispatch:
     inputs:
       release_version:
-        description: Legacy versionName (e.g. 0.3.4-legacy)
+        description: Legacy versionName, `-legacy` suffix is enforced (e.g. 0.3.4-legacy)
         type: string
         default: '0.3.4-legacy'
       release_version_code:
-        description: Legacy versionCode integer
-        type: string
-        default: '100'
-      publish_github_release:
-        description: Upload legacy APKs onto GitHub Releases (latest & matching tag)
-        type: boolean
-        default: false
-      target_release_tag:
-        description: Optional versioned Release tag (e.g. v0.3.4) to also attach legacy APKs
+        description: Legacy versionCode integer (empty = derived from versionName, 0.3.4 -> 304)
         type: string
         default: ''
+      publish_github_release:
+        description: Publish to the legacy channel only (tag v<version>-legacy + rolling tag legacy-latest)
+        type: boolean
+        default: false
 
 jobs:
   build-legacy:
@@ -66,6 +62,7 @@ jobs:
           fi
 
       - name: Unit tests, Lint & Assemble Legacy APK
+        id: build
         env:
           VALIDATION_KEYSTORE_FILE: ${{ steps.signing.outputs.keystore_file }}
           VALIDATION_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
@@ -74,7 +71,29 @@ jobs:
         run: |
           set -eu
           VER_NAME="${{ inputs.release_version || '0.3.4-legacy' }}"
-          VER_CODE="${{ inputs.release_version_code || '100' }}"
+          VER_NAME="${VER_NAME#v}"
+          case "$VER_NAME" in
+            *-legacy) ;;
+            *) VER_NAME="${VER_NAME}-legacy" ;;
+          esac
+          VER_CODE="${{ inputs.release_version_code }}"
+          if [ -z "$VER_CODE" ]; then
+            BASE="${VER_NAME%-legacy}"
+            MAJOR="${BASE%%.*}"
+            REST="${BASE#*.}"
+            if [ "$REST" = "$BASE" ]; then
+              MINOR=0
+              PATCH=0
+            else
+              MINOR="${REST%%.*}"
+              PATCH="${REST#*.}"
+              if [ "$PATCH" = "$REST" ]; then PATCH=0; fi
+            fi
+            VER_CODE=$(( MAJOR * 10000 + MINOR * 100 + PATCH ))
+            if [ "$VER_CODE" -le 0 ]; then VER_CODE=1; fi
+          fi
+          echo "ver_name=$VER_NAME" >> "$GITHUB_OUTPUT"
+          echo "ver_code=$VER_CODE" >> "$GITHUB_OUTPUT"
           cd android-legacy
           ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleRelease -PAPP_VERSION_NAME="$VER_NAME" -PAPP_VERSION_CODE="$VER_CODE" --stacktrace
           APK="app/build/outputs/apk/release/app-release.apk"
@@ -94,26 +113,40 @@ jobs:
           retention-days: 90
           if-no-files-found: error
 
-      - name: Publish Legacy APK to latest GitHub Release
+      - name: Publish legacy channel release (tag v<version>-legacy)
         if: github.event_name == 'workflow_dispatch' && inputs.publish_github_release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: latest
+          tag_name: v${{ steps.build.outputs.ver_name }}
+          name: IQTV Lite Legacy v${{ steps.build.outputs.ver_name }} (Android 4.2+)
+          # 老安卓版是独立通道（tv.iqtvlite.legacy），永不抢主线的 /releases/latest 指针
           make_latest: false
+          body: |
+            ## IQTV Lite Legacy ${{ steps.build.outputs.ver_name }}
+
+            老安卓（Android 4.2 ~ 6.0）32 位独立安装包，包名 `tv.iqtvlite.legacy`，
+            与主线（`tv.iqtvlite.app`，Android 7.0+）互不干扰，可同机共存。
+
+            - 滚动下载直链：`releases/download/legacy-latest/IQTV-Lite-android4-legacy-latest.apk`
+            - 主线版本请前往主 release 页下载，本 release 只提供老安卓版。
           files: |
             ${{ runner.temp }}/legacy-assets/IQTV-Lite-android4-legacy-latest.apk
-            ${{ runner.temp }}/legacy-assets/IQTV-Lite-android4-legacy-v${{ inputs.release_version || '0.3.4-legacy' }}.apk
+            ${{ runner.temp }}/legacy-assets/IQTV-Lite-android4-legacy-v${{ steps.build.outputs.ver_name }}.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Publish Legacy APK to versioned GitHub Release
-        if: github.event_name == 'workflow_dispatch' && inputs.publish_github_release && inputs.target_release_tag != ''
+      - name: Refresh rolling legacy-latest release
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_github_release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: legacy-latest
+          name: IQTV Lite Legacy Latest (${{ steps.build.outputs.ver_name }})
+          make_latest: false
+          body: |
+            老安卓（Android 4.2 ~ 6.0）滚动下载入口，内容永远指向最新 legacy 构建。
+            主线（Android 7.0+）请用 `releases/latest` 下的 `IQTV-Lite-latest.apk`。
+          files: |
+            ${{ runner.temp }}/legacy-assets/IQTV-Lite-android4-legacy-latest.apk
+            ${{ runner.temp }}/legacy-assets/IQTV-Lite-android4-legacy-v${{ steps.build.outputs.ver_name }}.apk
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ inputs.target_release_tag }}
-          VER_NAME: ${{ inputs.release_version || '0.3.4-legacy' }}
-        run: |
-          gh release upload "$TAG" \
-            "$RUNNER_TEMP/legacy-assets/IQTV-Lite-android4-legacy-latest.apk" \
-            "$RUNNER_TEMP/legacy-assets/IQTV-Lite-android4-legacy-v${VER_NAME}.apk" \
-            --clobber
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
