@@ -1,0 +1,6 @@
+-keep class tv.iqtvlite.legacy.** { *; }
+-keep class fi.iki.elonen.** { *; }
+-dontwarn org.codehaus.mojo.animal_sniffer.IgnoreJRERequirement
+-dontwarn javax.annotation.**
+-dontwarn okio.**
+-dontwarn okhttp3.**

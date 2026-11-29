@@ -7,6 +7,9 @@
 /android/.gradle
 /android/local.properties
 /android/**/build/
+/android-legacy/.gradle
+/android-legacy/local.properties
+/android-legacy/**/build/
 *.apk
 *.aab
 *.keystore

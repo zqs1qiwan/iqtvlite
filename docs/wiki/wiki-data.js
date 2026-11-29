@@ -52,7 +52,7 @@ window.WIKI_DATA = {
                 <a href="https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-latest.apk" target="_blank" rel="noopener"><strong>通用版 APK（推荐 · 不确定选这个）</strong><span>内置 arm64-v8a + armeabi-v7a · Android 7.0+</span></a>
                 <a href="https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-arm64-v8a-latest.apk" target="_blank" rel="noopener"><strong>电视 / 盒子 64 位（arm64-v8a）</strong><span>体积更轻，适配现代电视与高端盒子</span></a>
                 <a href="https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-armeabi-v7a-latest.apk" target="_blank" rel="noopener"><strong>老盒子 32 位（armeabi-v7a）</strong><span>适配入门级老盒子与广电运营商盒子</span></a>
-                <a href="https://github.com/zqs1qiwan/iqtvlite/releases" target="_blank" rel="noopener"><strong>Android 4.2 老设备 / 三星 Tizen</strong><span>专用兼容架构独立分支（Releases 查看）</span></a>
+                <a href="https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-android4-legacy-latest.apk" target="_blank" rel="noopener"><strong>Android 4.2+ 老设备极简版</strong><span>API 17+ 专用 APK（三星 Tizen 计划中）</span></a>
               </div>
             </div>
             <a class="hero-btn secondary" href="#zh/getting-started">🚀 快速开始</a>
@@ -393,7 +393,7 @@ rtp://239.3.1.240:8000</code></pre>
                 <a href="https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-latest.apk" target="_blank" rel="noopener"><strong>Universal APK (Recommended)</strong><span>Includes arm64-v8a + armeabi-v7a · Android 7.0+</span></a>
                 <a href="https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-arm64-v8a-latest.apk" target="_blank" rel="noopener"><strong>TV / Box 64-bit (arm64-v8a)</strong><span>Smaller APK for modern 64-bit Android TVs</span></a>
                 <a href="https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-armeabi-v7a-latest.apk" target="_blank" rel="noopener"><strong>Legacy Box 32-bit (armeabi-v7a)</strong><span>For classic 32-bit Android TV boxes</span></a>
-                <a href="https://github.com/zqs1qiwan/iqtvlite/releases" target="_blank" rel="noopener"><strong>Android 4.2 Legacy / Samsung Tizen</strong><span>Dedicated compatibility branches (see Releases)</span></a>
+                <a href="https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-android4-legacy-latest.apk" target="_blank" rel="noopener"><strong>Android 4.2+ Legacy APK</strong><span>Minimal API 17+ build (Tizen planned)</span></a>
               </div>
             </div>
             <a class="hero-btn secondary" href="#en/getting-started">🚀 Quick Start</a>

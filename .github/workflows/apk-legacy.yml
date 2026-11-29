@@ -1,0 +1,103 @@
+name: IQTV Lite Legacy (Android 4.2+) Build & Release
+
+permissions:
+  contents: write
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'android-legacy/**'
+      - '.github/workflows/apk-legacy.yml'
+  pull_request:
+    paths:
+      - 'android-legacy/**'
+      - '.github/workflows/apk-legacy.yml'
+  workflow_dispatch:
+    inputs:
+      release_version:
+        description: Legacy versionName (e.g. 0.3.4-legacy)
+        type: string
+        default: '0.3.4-legacy'
+      release_version_code:
+        description: Legacy versionCode integer
+        type: string
+        default: '100'
+      publish_github_release:
+        description: Upload legacy APKs onto GitHub Releases (latest & matching tag)
+        type: boolean
+        default: false
+
+jobs:
+  build-legacy:
+    name: Build IQTV Lite Legacy APK (minSdk 17)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Make gradlew executable
+        run: chmod +x android-legacy/gradlew
+
+      - name: Prepare signing keystore (if configured)
+        id: signing
+        env:
+          B64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          SPW: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          KPW: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          if [ -n "$B64" ] && [ -n "$SPW" ] && [ -n "$ALIAS" ] && [ -n "$KPW" ]; then
+            echo "$B64" | base64 -d > "$RUNNER_TEMP/legacy-release.keystore"
+            echo "keystore_file=$RUNNER_TEMP/legacy-release.keystore" >> "$GITHUB_OUTPUT"
+            echo "has_signing=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_signing=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Unit tests, Lint & Assemble Legacy APK
+        env:
+          VALIDATION_KEYSTORE_FILE: ${{ steps.signing.outputs.keystore_file }}
+          VALIDATION_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          VALIDATION_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          VALIDATION_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          set -eu
+          VER_NAME="${{ inputs.release_version || '0.3.4-legacy' }}"
+          VER_CODE="${{ inputs.release_version_code || '100' }}"
+          cd android-legacy
+          ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleRelease -PAPP_VERSION_NAME="$VER_NAME" -PAPP_VERSION_CODE="$VER_CODE" --stacktrace
+          APK="app/build/outputs/apk/release/app-release.apk"
+          if [ ! -s "$APK" ]; then
+            APK="app/build/outputs/apk/release/app-release-unsigned.apk"
+          fi
+          test -s "$APK"
+          mkdir -p "$RUNNER_TEMP/legacy-assets"
+          cp "$APK" "$RUNNER_TEMP/legacy-assets/IQTV-Lite-android4-legacy-v${VER_NAME}.apk"
+          cp "$APK" "$RUNNER_TEMP/legacy-assets/IQTV-Lite-android4-legacy-latest.apk"
+          ls -lh "$RUNNER_TEMP/legacy-assets/"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iqtvlite-android4-legacy-apk
+          path: ${{ runner.temp }}/legacy-assets/IQTV-Lite-android4-legacy-*.apk
+          retention-days: 90
+          if-no-files-found: error
+
+      - name: Publish Legacy APK to latest GitHub Release
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_github_release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          make_latest: false
+          files: |
+            ${{ runner.temp }}/legacy-assets/IQTV-Lite-android4-legacy-latest.apk
+            ${{ runner.temp }}/legacy-assets/IQTV-Lite-android4-legacy-v${{ inputs.release_version || '0.3.4-legacy' }}.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

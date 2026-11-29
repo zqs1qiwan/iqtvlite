@@ -71,8 +71,8 @@
     if (topV8D) topV8D.textContent = isEn ? "Modern Android TV & 64-bit boxes" : "新款智能电视与主流机顶盒";
     if (topV7T) topV7T.textContent = isEn ? "Legacy Box 32-bit (armeabi-v7a)" : "老盒子 32 位 (armeabi-v7a)";
     if (topV7D) topV7D.textContent = isEn ? "Classic 32-bit carrier TV boxes" : "经典广电 / 运营商 32 位机顶盒";
-    if (topLegT) topLegT.textContent = isEn ? "Android 4.2 Legacy / Samsung Tizen" : "Android 4.2 老设备 / 三星 Tizen";
-    if (topLegD) topLegD.textContent = isEn ? "Dedicated builds in Releases" : "专用兼容版（前往 Releases 查看）";
+    if (topLegT) topLegT.textContent = isEn ? "Android 4.2+ Legacy APK" : "Android 4.2+ 老设备兼容版";
+    if (topLegD) topLegD.textContent = isEn ? "Pure Java lightweight APK (API 17+)" : "API 17+ 极简兼容包 · 三星 Tizen 计划中";
     applyLatestVersion();
   }
 

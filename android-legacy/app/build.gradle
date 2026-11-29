@@ -1,0 +1,67 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'tv.iqtvlite.legacy'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'tv.iqtvlite.legacy'
+        minSdk 17
+        targetSdk 33
+        versionCode = providers.gradleProperty('APP_VERSION_CODE').orNull?.toInteger() ?: 100
+        versionName = providers.gradleProperty('APP_VERSION_NAME').orNull ?: '0.3.4-legacy'
+    }
+
+    def signingFile = System.getenv('VALIDATION_KEYSTORE_FILE') ?: System.getenv('ANDROID_SIGNING_KEYSTORE_FILE')
+    def signingPassword = System.getenv('VALIDATION_KEYSTORE_PASSWORD') ?: System.getenv('ANDROID_SIGNING_STORE_PASSWORD')
+    def signingAlias = System.getenv('VALIDATION_KEY_ALIAS') ?: System.getenv('ANDROID_SIGNING_KEY_ALIAS')
+    def signingKeyPassword = System.getenv('VALIDATION_KEY_PASSWORD') ?: System.getenv('ANDROID_SIGNING_KEY_PASSWORD')
+    def stableSigning = signingFile && signingPassword && signingAlias && signingKeyPassword && file(signingFile).isFile()
+
+    if (stableSigning) {
+        signingConfigs {
+            ciStable {
+                storeFile file(signingFile)
+                storePassword signingPassword
+                keyAlias signingAlias
+                keyPassword signingKeyPassword
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            minifyEnabled false
+            if (stableSigning) signingConfig signingConfigs.ciStable
+        }
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (stableSigning) signingConfig signingConfigs.ciStable
+        }
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
+
+dependencies {
+    implementation 'com.squareup.okhttp3:okhttp:3.12.13'
+    implementation 'org.nanohttpd:nanohttpd:2.3.1'
+    implementation 'com.google.zxing:core:3.3.3'
+    testImplementation 'junit:junit:4.13.2'
+}
