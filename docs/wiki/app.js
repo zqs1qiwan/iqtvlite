@@ -65,14 +65,14 @@
     var topV7D = document.getElementById("topDlV7D");
     var topLegT = document.getElementById("topDlLegacyT");
     var topLegD = document.getElementById("topDlLegacyD");
-    if (topUniT) topUniT.textContent = isEn ? "Universal APK (Recommended)" : "通用版 APK（推荐）";
-    if (topUniD) topUniD.textContent = isEn ? "Android 7.0+ · arm64-v8a & armeabi-v7a" : "Android 7.0+ · 兼容 64 位与 32 位设备";
-    if (topV8T) topV8T.textContent = isEn ? "TV / Box 64-bit (arm64-v8a)" : "电视 / 盒子 64 位 (arm64-v8a)";
-    if (topV8D) topV8D.textContent = isEn ? "Android 7.0+ · Modern 64-bit TV & boxes" : "Android 7.0+ · 新款智能电视与主流 64 位盒子";
-    if (topV7T) topV7T.textContent = isEn ? "Legacy Box 32-bit (armeabi-v7a)" : "老盒子 32 位 (armeabi-v7a)";
-    if (topV7D) topV7D.textContent = isEn ? "Android 7.0+ · Classic 32-bit TV boxes" : "Android 7.0+ · 经典 32 位广电 / 运营商机顶盒";
-    if (topLegT) topLegT.textContent = isEn ? "Android 4.2–6.0 Legacy APK" : "Android 4.2 ~ 6.0 老设备兼容版";
-    if (topLegD) topLegD.textContent = isEn ? "Lightweight APK for Android 4.2–6.0 (API 17+)" : "轻量兼容包 · 适用于 Android 4.2 ~ 6.0 老盒子";
+    if (topUniT) topUniT.textContent = isEn ? "Universal (Recommended)" : "通用版（推荐）";
+    if (topUniD) topUniD.textContent = isEn ? "Android 7.0+ · 64-bit + 32-bit" : "Android 7.0+ · 64 位 + 32 位";
+    if (topV8T) topV8T.textContent = isEn ? "64-bit (arm64-v8a)" : "64 位 (arm64-v8a)";
+    if (topV8D) topV8D.textContent = "Android 7.0+";
+    if (topV7T) topV7T.textContent = isEn ? "32-bit (armeabi-v7a)" : "32 位 (armeabi-v7a)";
+    if (topV7D) topV7D.textContent = "Android 7.0+";
+    if (topLegT) topLegT.textContent = isEn ? "Legacy Android 32-bit" : "老安卓 32 位";
+    if (topLegD) topLegD.textContent = "Android 4.2 ~ 6.0";
     applyLatestVersion();
   }
 

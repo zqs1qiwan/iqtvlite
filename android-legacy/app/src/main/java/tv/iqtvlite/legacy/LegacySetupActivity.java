@@ -4,13 +4,14 @@ import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.StateListDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
@@ -24,7 +25,7 @@ import okhttp3.Request;
 import okhttp3.Response;
 
 /**
- * Android 4.2+ 极简首次/重新配源页面（扫码直连 + 手动输入 M3U/TXT URL）。
+ * Android 4.2 ~ 6.0 首次使用 / 播放源设置页面（与主线首次引导视觉风格对齐）。
  */
 public final class LegacySetupActivity extends Activity {
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -34,95 +35,138 @@ public final class LegacySetupActivity extends Activity {
     private TextView statusView;
     private Button playBtn;
     private volatile boolean loading = false;
+    private boolean hasExistingPlaylist = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
+        String existing = LegacyPrefs.readPlaylist(this);
+        hasExistingPlaylist = existing != null && !LegacyM3uParser.parse(existing).isEmpty();
+
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Color.parseColor("#0A0E14"));
-        int pad = dp(36);
-        root.setPadding(pad, dp(28), pad, dp(28));
+        root.setBackgroundColor(LegacyUiTokens.BG_DEEP);
+        root.setPadding(dp(40), dp(28), dp(40), dp(28));
 
+        // 顶部品牌标题行（Logo + IQTV Lite + 页面标题）
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams headerLp = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        headerLp.bottomMargin = dp(20);
+        header.setLayoutParams(headerLp);
+
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.mipmap.ic_launcher);
+        LinearLayout.LayoutParams logoLp = new LinearLayout.LayoutParams(dp(42), dp(42));
+        logoLp.rightMargin = dp(14);
+        logo.setLayoutParams(logoLp);
+        header.addView(logo);
+
+        LinearLayout titleCol = new LinearLayout(this);
+        titleCol.setOrientation(LinearLayout.VERTICAL);
         TextView title = new TextView(this);
-        title.setText("IQTV Lite Legacy · 播放源设置");
-        title.setTextColor(Color.WHITE);
+        title.setText(hasExistingPlaylist ? "IQTV Lite · 播放源设置" : "IQTV Lite · 首次使用设置");
+        title.setTextColor(LegacyUiTokens.TEXT_PRIMARY);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 21);
-        root.addView(title);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        titleCol.addView(title);
 
         TextView sub = new TextView(this);
-        sub.setText("Android 4.2+ 老旧机顶盒轻量兼容版 · 手机扫码或手动输入 M3U/TXT 即可播放");
-        sub.setTextColor(Color.parseColor("#9AA9BF"));
+        sub.setText("手机扫码推送直播源或上传本地 M3U / TXT，推送后自动开播");
+        sub.setTextColor(LegacyUiTokens.TEXT_SECONDARY);
         sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-        sub.setPadding(0, dp(4), 0, dp(20));
-        root.addView(sub);
+        sub.setPadding(0, dp(2), 0, 0);
+        titleCol.addView(sub);
+        header.addView(titleCol);
+        root.addView(header);
 
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
+        row.setLayoutParams(new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.MATCH_PARENT
-        );
-        rowLp.weight = 1f;
-        row.setLayoutParams(rowLp);
+            0,
+            1f
+        ));
 
-        // 左栏：扫码卡片
+        // 左栏：手机扫码配源卡片
         LinearLayout left = cardBox();
-        LinearLayout.LayoutParams leftLp = new LinearLayout.LayoutParams(dp(300), LinearLayout.LayoutParams.MATCH_PARENT);
+        LinearLayout.LayoutParams leftLp = new LinearLayout.LayoutParams(dp(320), LinearLayout.LayoutParams.MATCH_PARENT);
         leftLp.rightMargin = dp(20);
         left.setLayoutParams(leftLp);
         left.setGravity(Gravity.CENTER_HORIZONTAL);
 
         TextView qrTitle = new TextView(this);
-        qrTitle.setText("手机扫码配源 / 上传文件");
-        qrTitle.setTextColor(Color.WHITE);
-        qrTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f);
-        qrTitle.setPadding(0, 0, 0, dp(12));
+        qrTitle.setText("手机扫码配源");
+        qrTitle.setTextColor(LegacyUiTokens.TEXT_PRIMARY);
+        qrTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        qrTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        qrTitle.setPadding(0, 0, 0, dp(10));
         left.addView(qrTitle);
 
         final ImageView qrImg = new ImageView(this);
-        LinearLayout.LayoutParams qrLp = new LinearLayout.LayoutParams(dp(190), dp(190));
-        qrImg.setLayoutParams(qrLp);
+        qrImg.setLayoutParams(new LinearLayout.LayoutParams(dp(184), dp(184)));
         qrImg.setBackgroundColor(Color.WHITE);
         qrImg.setPadding(dp(8), dp(8), dp(8), dp(8));
         left.addView(qrImg);
 
         lanUrlView = new TextView(this);
         lanUrlView.setText("正在启动局域网服务…");
-        lanUrlView.setTextColor(Color.parseColor("#9AC2FF"));
+        lanUrlView.setTextColor(LegacyUiTokens.BRAND_LITE_BLUE);
         lanUrlView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
         lanUrlView.setGravity(Gravity.CENTER);
-        lanUrlView.setPadding(0, dp(12), 0, 0);
+        lanUrlView.setPadding(0, dp(10), 0, dp(8));
         left.addView(lanUrlView);
 
-        // 右栏：手动 URL
+        TextView qrSteps = new TextView(this);
+        qrSteps.setText("1. 手机与设备连接同一 Wi-Fi\n2. 扫码输入网址或上传本地文件\n3. 推送完成后自动保存并开播");
+        qrSteps.setTextColor(LegacyUiTokens.TEXT_SECONDARY);
+        qrSteps.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+        qrSteps.setLineSpacing(dp(3), 1f);
+        left.addView(qrSteps);
+
+        // 右栏：手动 URL 配置卡片
         LinearLayout right = cardBox();
-        LinearLayout.LayoutParams rightLp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f);
-        right.setLayoutParams(rightLp);
+        right.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
 
         TextView manualTitle = new TextView(this);
-        manualTitle.setText("手动输入播放源 URL");
-        manualTitle.setTextColor(Color.WHITE);
-        manualTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        manualTitle.setText("手动输入播放源");
+        manualTitle.setTextColor(LegacyUiTokens.TEXT_PRIMARY);
+        manualTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16.5f);
+        manualTitle.setTypeface(Typeface.DEFAULT_BOLD);
         right.addView(manualTitle);
 
-        statusView = new TextView(this);
-        statusView.setTextColor(Color.parseColor("#7CB0FF"));
-        statusView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        statusView.setPadding(0, dp(6), 0, dp(14));
-        right.addView(statusView);
+        TextView manualDesc = new TextView(this);
+        manualDesc.setText("输入 M3U / M3U8 / TXT 播放列表地址即可开始观看");
+        manualDesc.setTextColor(LegacyUiTokens.TEXT_SECONDARY);
+        manualDesc.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        manualDesc.setPadding(0, dp(4), 0, dp(14));
+        right.addView(manualDesc);
 
         urlInput = new EditText(this);
         urlInput.setHint("http://.../playlist.m3u");
         urlInput.setSingleLine(true);
-        urlInput.setTextColor(Color.WHITE);
-        urlInput.setHintTextColor(Color.parseColor("#6D7D94"));
-        urlInput.setBackgroundColor(Color.parseColor("#1B2433"));
-        urlInput.setPadding(dp(12), dp(12), dp(12), dp(12));
+        urlInput.setTextColor(LegacyUiTokens.TEXT_PRIMARY);
+        urlInput.setHintTextColor(LegacyUiTokens.TEXT_MUTED);
+        GradientDrawable inputBg = new GradientDrawable();
+        inputBg.setColor(LegacyUiTokens.SURFACE_INPUT);
+        inputBg.setCornerRadius(dp(2));
+        inputBg.setStroke(Math.max(1, dp(1)), LegacyUiTokens.DIVIDER);
+        urlInput.setBackground(inputBg);
+        urlInput.setPadding(dp(14), dp(12), dp(14), dp(12));
         String savedUrl = LegacyPrefs.getLiveUrl(this);
         if (!"local://legacy".equals(savedUrl)) urlInput.setText(savedUrl);
         right.addView(urlInput);
+
+        statusView = new TextView(this);
+        statusView.setTextColor(LegacyUiTokens.BRAND_LITE_BLUE);
+        statusView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        statusView.setPadding(0, dp(12), 0, dp(6));
+        right.addView(statusView);
 
         LinearLayout btnRow = new LinearLayout(this);
         btnRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -130,14 +174,15 @@ public final class LegacySetupActivity extends Activity {
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         );
-        btnRowLp.topMargin = dp(20);
+        btnRowLp.topMargin = dp(14);
         btnRow.setLayoutParams(btnRowLp);
 
         playBtn = new Button(this);
         playBtn.setText("保存并开始播放");
         playBtn.setTextColor(Color.WHITE);
-        playBtn.setBackground(focusButtonBg(Color.parseColor("#2F6BFF"), Color.parseColor("#548CFF")));
-        playBtn.setLayoutParams(new LinearLayout.LayoutParams(0, dp(44), 1.4f));
+        playBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        playBtn.setBackground(LegacyUiTokens.focusButtonBg(this, LegacyUiTokens.ACCENT_PLAYING, Color.parseColor("#4C82FF")));
+        playBtn.setLayoutParams(new LinearLayout.LayoutParams(0, dp(46), 1.4f));
         playBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -146,11 +191,28 @@ public final class LegacySetupActivity extends Activity {
         });
         btnRow.addView(playBtn);
 
+        if (hasExistingPlaylist) {
+            Button backBtn = new Button(this);
+            backBtn.setText("返回播放");
+            backBtn.setTextColor(LegacyUiTokens.TEXT_PRIMARY);
+            backBtn.setBackground(LegacyUiTokens.focusButtonBg(this, Color.parseColor("#242D3C"), Color.parseColor("#38475F")));
+            LinearLayout.LayoutParams backLp = new LinearLayout.LayoutParams(0, dp(46), 1f);
+            backLp.leftMargin = dp(12);
+            backBtn.setLayoutParams(backLp);
+            backBtn.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    openPlayer();
+                }
+            });
+            btnRow.addView(backBtn);
+        }
+
         Button exitBtn = new Button(this);
         exitBtn.setText("退出");
-        exitBtn.setTextColor(Color.WHITE);
-        exitBtn.setBackground(focusButtonBg(Color.parseColor("#263042"), Color.parseColor("#3B4D6B")));
-        LinearLayout.LayoutParams exitLp = new LinearLayout.LayoutParams(0, dp(44), 1f);
+        exitBtn.setTextColor(LegacyUiTokens.TEXT_PRIMARY);
+        exitBtn.setBackground(LegacyUiTokens.focusButtonBg(this, Color.parseColor("#202835"), Color.parseColor("#364359")));
+        LinearLayout.LayoutParams exitLp = new LinearLayout.LayoutParams(0, dp(46), 0.9f);
         exitLp.leftMargin = dp(12);
         exitBtn.setLayoutParams(exitLp);
         exitBtn.setOnClickListener(new View.OnClickListener() {
@@ -170,32 +232,20 @@ public final class LegacySetupActivity extends Activity {
         startLanServer(qrImg);
     }
 
-    private StateListDrawable focusButtonBg(int normalColor, int focusedColor) {
-        GradientDrawable focused = new GradientDrawable();
-        focused.setColor(focusedColor);
-        focused.setCornerRadius(dp(8));
-        focused.setStroke(dp(2), Color.WHITE);
-
-        GradientDrawable normal = new GradientDrawable();
-        normal.setColor(normalColor);
-        normal.setCornerRadius(dp(8));
-
-        StateListDrawable states = new StateListDrawable();
-        states.addState(new int[]{android.R.attr.state_focused}, focused);
-        states.addState(new int[]{android.R.attr.state_pressed}, focused);
-        states.addState(new int[]{}, normal);
-        return states;
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (event.getAction() == KeyEvent.ACTION_DOWN && event.getKeyCode() == KeyEvent.KEYCODE_BACK && hasExistingPlaylist) {
+            openPlayer();
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
     }
 
     private LinearLayout cardBox() {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(Color.parseColor("#121822"));
-        bg.setCornerRadius(dp(12));
-        bg.setStroke(dp(1), Color.parseColor("#253042"));
-        box.setBackground(bg);
-        box.setPadding(dp(20), dp(20), dp(20), dp(20));
+        box.setBackground(LegacyUiTokens.cardPanel(this));
+        box.setPadding(dp(22), dp(20), dp(22), dp(20));
         return box;
     }
 
@@ -281,6 +331,7 @@ public final class LegacySetupActivity extends Activity {
                     LegacyPrefs.writePlaylist(LegacySetupActivity.this, body);
                     LegacyPrefs.setLiveUrl(LegacySetupActivity.this, url);
                     LegacyPrefs.setLastIndex(LegacySetupActivity.this, 0);
+                    LegacyPrefs.setLastTitle(LegacySetupActivity.this, parsed.get(0).title);
                     mainHandler.post(new Runnable() {
                         @Override
                         public void run() {
@@ -312,12 +363,12 @@ public final class LegacySetupActivity extends Activity {
     protected void onDestroy() {
         super.onDestroy();
         if (lanServer != null) {
-            lanServer.stop();
+            try { lanServer.stop(); } catch (Exception ignored) {}
             lanServer = null;
         }
     }
 
-    private int dp(int v) {
-        return Math.round(v * getResources().getDisplayMetrics().density);
+    private int dp(float dp) {
+        return LegacyUiTokens.dp(this, dp);
     }
 }
