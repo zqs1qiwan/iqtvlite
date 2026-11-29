@@ -604,6 +604,43 @@ object SourceConfigWebPage {
       <div class="card">
         <div class="card-hd">
           <div>
+            <h2 class="card-title" id="uploadTitle">上传本地 M3U / TXT 文件</h2>
+            <p class="card-hint" id="uploadHint">无需搭设链接，直接选手机本地文件推送至电视离线保存并开播。</p>
+          </div>
+        </div>
+        <div class="field">
+          <label for="uploadName" id="lblUploadName">自定义名称（可选，默认文件名）</label>
+          <input id="uploadName" type="text" placeholder="例如：本地运营商组播源" />
+        </div>
+        <div class="field">
+          <label for="uploadEpg" id="lblUploadEpg">EPG 地址（可选）</label>
+          <input id="uploadEpg" type="url" placeholder="可选，留空自动识别文件内 x-tvg-url" />
+        </div>
+        <div class="field">
+          <label for="localFileInput" id="lblLocalFile">选择本地 .m3u / .m3u8 / .txt 文件</label>
+          <input id="localFileInput" type="file" accept=".m3u,.m3u8,.txt,text/plain" />
+        </div>
+        <div class="btn-row" style="margin-top:4px">
+          <button class="btn" id="btnUploadLocal">上传并推送开播</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-hd">
+          <div>
+            <h2 class="card-title" id="searchTitle">手机搜台推送播放</h2>
+            <p class="card-hint" id="searchHint">支持关键词、频道号、中文拼音首字母（如 bjws / cctv5）检索当前频道。</p>
+          </div>
+        </div>
+        <div class="field" style="margin-bottom:8px">
+          <input id="chanSearchInput" type="search" placeholder="输入台名 / 拼音首字母 / 台号…" />
+        </div>
+        <div id="chanSearchList" class="src-list"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-hd">
+          <div>
             <h2 class="card-title" id="syncTitle">手动同步数据</h2>
             <p class="card-hint" id="syncHint">立即通知电视后台重新拉取当前播放列表或节目单。</p>
           </div>
@@ -898,6 +935,22 @@ object SourceConfigWebPage {
         phSrcUa: "例如：VLC/3.0.20 LibVLC/3.0.20 或 aliplayer",
         btnSaveSource: "保存播放源",
         btnSaveAndPlay: "保存并切换播放",
+        uploadTitle: "上传本地 M3U / TXT 文件",
+        uploadHint: "无需搭设链接，直接选手机本地文件推送至电视离线保存并开播。",
+        lblUploadName: "自定义名称（可选，默认文件名）",
+        phUploadName: "例如：本地运营商组播源",
+        lblUploadEpg: "EPG 地址（可选）",
+        phUploadEpg: "可选，留空自动识别文件内 x-tvg-url",
+        lblLocalFile: "选择本地 .m3u / .m3u8 / .txt 文件",
+        btnUploadLocal: "上传并推送开播",
+        searchTitle: "手机搜台推送播放",
+        searchHint: "支持关键词、频道号、中文拼音首字母（如 bjws / cctv5）检索当前频道。",
+        phChanSearch: "输入台名 / 拼音首字母 / 台号…",
+        btnPlayChan: "播放",
+        tPickFile: "请先选择本地 M3U / TXT 文件",
+        tUploaded: "上传成功，正在电视端开播",
+        tChanEmpty: "未找到匹配频道",
+        tPlayingChan: "已通知电视切换至 ",
         syncTitle: "手动同步数据",
         syncHint: "立即通知电视后台重新拉取当前播放列表或节目单。",
         btnRefreshPl: "刷新当前播放列表",
@@ -1008,6 +1061,22 @@ object SourceConfigWebPage {
         phSrcUa: "e.g. VLC/3.0.20 LibVLC/3.0.20 or aliplayer",
         btnSaveSource: "Save Source",
         btnSaveAndPlay: "Save & Play",
+        uploadTitle: "Upload Local M3U / TXT File",
+        uploadHint: "Push a local playlist file straight to TV offline storage without hosting a URL.",
+        lblUploadName: "Custom Name (optional, defaults to filename)",
+        phUploadName: "e.g. Home Multicast List",
+        lblUploadEpg: "EPG URL (optional)",
+        phUploadEpg: "Optional, auto-detects x-tvg-url if empty",
+        lblLocalFile: "Choose .m3u / .m3u8 / .txt file",
+        btnUploadLocal: "Upload & Play on TV",
+        searchTitle: "Quick Channel Search",
+        searchHint: "Filter channels by name, channel number, or Pinyin initials and tap to play on TV.",
+        phChanSearch: "Type name, number, or initials…",
+        btnPlayChan: "Play",
+        tPickFile: "Please choose a local M3U / TXT file first",
+        tUploaded: "Uploaded and playing on TV",
+        tChanEmpty: "No matching channels",
+        tPlayingChan: "Tuning TV to ",
         syncTitle: "Manual Sync",
         syncHint: "Trigger TV background refresh immediately.",
         btnRefreshPl: "Refresh Playlist",
@@ -1113,6 +1182,17 @@ object SourceConfigWebPage {
       byId("srcUa").placeholder = L.phSrcUa;
       byId("btnSaveSource").textContent = L.btnSaveSource;
       byId("btnSaveAndPlay").textContent = L.btnSaveAndPlay;
+      byId("uploadTitle").textContent = L.uploadTitle;
+      byId("uploadHint").textContent = L.uploadHint;
+      byId("lblUploadName").textContent = L.lblUploadName;
+      byId("uploadName").placeholder = L.phUploadName;
+      byId("lblUploadEpg").textContent = L.lblUploadEpg;
+      byId("uploadEpg").placeholder = L.phUploadEpg;
+      byId("lblLocalFile").textContent = L.lblLocalFile;
+      byId("btnUploadLocal").textContent = L.btnUploadLocal;
+      byId("searchTitle").textContent = L.searchTitle;
+      byId("searchHint").textContent = L.searchHint;
+      byId("chanSearchInput").placeholder = L.phChanSearch;
       byId("syncTitle").textContent = L.syncTitle;
       byId("syncHint").textContent = L.syncHint;
       byId("btnRefreshPlaylist").textContent = L.btnRefreshPl;
@@ -1399,6 +1479,70 @@ object SourceConfigWebPage {
     byId("btnSaveSource").addEventListener("click", function() { submitSource(false); });
     byId("btnSaveAndPlay").addEventListener("click", function() { submitSource(true); });
 
+    byId("btnUploadLocal").addEventListener("click", function() {
+      var input = byId("localFileInput");
+      var file = input.files && input.files[0];
+      if (!file) { toast(tr().tPickFile, true); return; }
+      var reader = new FileReader();
+      reader.onload = async function() {
+        try {
+          var customName = byId("uploadName").value.trim() || file.name.replace(/\.(m3u8?|txt)$/i, "");
+          var res = await api("/api/sources/upload", {
+            name: customName,
+            epgUrl: byId("uploadEpg").value.trim(),
+            content: String(reader.result || "")
+          });
+          renderAll(res.state);
+          byId("uploadName").value = "";
+          byId("uploadEpg").value = "";
+          input.value = "";
+          loadChannels();
+          toast(tr().tUploaded + " (" + (res.channelCount || 0) + ")");
+        } catch (e) { toast(e.message, true); }
+      };
+      reader.readAsText(file);
+    });
+
+    var chanSearchTimer = null;
+    async function loadChannels() {
+      var listEl = byId("chanSearchList");
+      var q = byId("chanSearchInput").value.trim();
+      try {
+        var r = await fetch("/api/channels?q=" + encodeURIComponent(q), { cache: "no-store" });
+        var data = await r.json();
+        var items = (data && data.channels) || [];
+        if (!items.length) {
+          listEl.innerHTML = '<div class="empty">' + esc(tr().tChanEmpty) + '</div>';
+          return;
+        }
+        listEl.innerHTML = items.slice(0, 40).map(function(ch) {
+          return '<div class="src-item" style="padding:8px 10px">' +
+            '<div class="src-top" style="margin-bottom:0">' +
+              '<div class="src-main">' +
+                '<div class="src-name-row"><span class="badge badge-blue">' + esc(ch.number) + '</span><span class="src-name">' + esc(ch.title) + '</span></div>' +
+                (ch.group ? '<div class="src-meta">' + esc(ch.group) + '</div>' : '') +
+              '</div>' +
+              '<button type="button" class="btn btn-sm chan-play-btn" data-url="' + esc(ch.url) + '" data-title="' + esc(ch.title) + '">' + esc(tr().btnPlayChan) + '</button>' +
+            '</div>' +
+          '</div>';
+        }).join("");
+        listEl.querySelectorAll(".chan-play-btn").forEach(function(btn) {
+          btn.addEventListener("click", async function() {
+            var u = btn.getAttribute("data-url");
+            var title = btn.getAttribute("data-title");
+            try {
+              await api("/api/play", { url: u });
+              toast(tr().tPlayingChan + title);
+            } catch (e) { toast(e.message, true); }
+          });
+        });
+      } catch (e) {}
+    }
+    byId("chanSearchInput").addEventListener("input", function() {
+      clearTimeout(chanSearchTimer);
+      chanSearchTimer = setTimeout(loadChannels, 220);
+    });
+
     byId("btnRefreshPlaylist").addEventListener("click", async function() {
       try { await api("/api/refresh", { playlist: true, epg: false }); toast(tr().tReqPl); }
       catch (e) { toast(e.message, true); }
@@ -1589,7 +1733,7 @@ object SourceConfigWebPage {
 
     // Initial load
     applyStaticI18n();
-    api("/api/state").then(renderAll).catch(function(e) {
+    api("/api/state").then(function(s) { renderAll(s); loadChannels(); }).catch(function(e) {
       byId("connText").textContent = tr().connErr;
       toast(tr().tLoadErr + e.message, true);
     });

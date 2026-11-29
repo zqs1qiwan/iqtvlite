@@ -42,6 +42,13 @@ object BackgroundSourceUpdater {
 
 
     suspend fun refreshPlaylist(context: Context, liveSource: String): Boolean {
+        if (PlaylistSources.isLocalSourceUrl(liveSource)) {
+            val fileName = PlaylistCache.fileNameForSource(liveSource)
+            val content = withContext(Dispatchers.IO) { PlaylistCache.read(context, fileName) }
+            if (content.isNullOrBlank()) return false
+            _playlistUpdated.tryEmit(fileName)
+            return true
+        }
         return playlistRefreshMutex.withLock {
             withContext(Dispatchers.IO) {
                 val expectedVersion = SourceStore.currentVersion(context)

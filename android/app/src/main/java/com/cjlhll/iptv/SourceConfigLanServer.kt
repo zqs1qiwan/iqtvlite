@@ -3,6 +3,7 @@ package com.cjlhll.iptv
 import android.content.Context
 import android.os.Build
 import fi.iki.elonen.NanoHTTPD
+import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
 import tv.iqtvlite.app.BuildConfig
@@ -17,6 +18,7 @@ class SourceConfigLanServer(
     private val onPush: (liveSource: String, epgSource: String) -> Unit,
     private val onStateChanged: () -> Unit = {},
     private val onSwitchAndPlay: ((PlaylistSource) -> Unit)? = null,
+    private val onPlayChannelUrl: ((String) -> Unit)? = null,
 ) {
     data class Info(
         val ip: String,
@@ -40,6 +42,7 @@ class SourceConfigLanServer(
                 onPush = onPush,
                 onStateChanged = onStateChanged,
                 onSwitchAndPlay = onSwitchAndPlay,
+                onPlayChannelUrl = onPlayChannelUrl,
             )
             try {
                 // 优先复用固定主端口，关闭后立即重开不至于被迫回退到下一个端口
@@ -84,6 +87,7 @@ class SourceConfigLanServer(
         private val onPush: (liveSource: String, epgSource: String) -> Unit,
         private val onStateChanged: () -> Unit,
         private val onSwitchAndPlay: ((PlaylistSource) -> Unit)?,
+        private val onPlayChannelUrl: ((String) -> Unit)?,
     ) : NanoHTTPD(port) {
 
         override fun serve(session: IHTTPSession): Response {
@@ -139,8 +143,29 @@ class SourceConfigLanServer(
                     handleSourcesSave(parsePayload(session))
                 }
 
+                session.method == Method.POST && path == "/api/sources/upload" -> {
+                    handleSourceUpload(parsePayload(session))
+                }
+
                 session.method == Method.POST && path == "/api/sources/delete" -> {
                     handleSourcesDelete(parsePayload(session))
+                }
+
+                session.method == Method.GET && path == "/api/channels" -> {
+                    handleChannelsSearch(session)
+                }
+
+                session.method == Method.POST && path == "/api/play" -> {
+                    val payload = parsePayload(session)
+                    val channelUrl = payload.optString("url", "").trim()
+                    if (channelUrl.isBlank()) {
+                        jsonError("缺少频道地址")
+                    } else if (onPlayChannelUrl == null) {
+                        jsonError("电视端尚未进入播放界面，请先完成开播")
+                    } else {
+                        onPlayChannelUrl.invoke(channelUrl)
+                        jsonOk(JSONObject().put("ok", true).toString())
+                    }
                 }
 
                 session.method == Method.POST && path == "/api/headers" -> {
@@ -394,6 +419,96 @@ class SourceConfigLanServer(
             return jsonOk(JSONObject().put("ok", true).put("state", buildStateJson()).toString())
         }
 
+        private fun handleSourceUpload(payload: JSONObject): Response {
+            val content = payload.optString("content", "")
+            if (content.isBlank()) return jsonError("上传文件内容为空")
+            if (content.length > 8 * 1024 * 1024) return jsonError("播放列表文件过大（超过 8MB）")
+
+            val rawName = payload.optString("name", "").trim()
+            val cleanBaseName = rawName
+                .substringAfterLast('/')
+                .substringAfterLast('\\')
+                .substringBeforeLast('.', rawName)
+                .trim()
+            val requestedEpg = payload.optString("epgUrl", "").trim()
+            val id = PlaylistSources.newId("local:${System.currentTimeMillis()}:$cleanBaseName")
+            val localUrl = "${PlaylistSources.LOCAL_SOURCE_PREFIX}${id}.m3u"
+
+            val parsed = runCatching { M3uParser.parse(content, localUrl) }.getOrNull().orEmpty()
+            if (parsed.isEmpty()) return jsonError("未在上传文件中解析到有效频道（请检查 M3U / TXT 格式）")
+
+            val detectedEpg = HttpStreamAddress.extractM3uExtras(content).headerEpgUrl.orEmpty()
+            val effectiveEpg = requestedEpg.ifBlank { detectedEpg }.ifBlank { Prefs.getEpgSource(appContext) }
+
+            val committed = runBlocking {
+                SourceStore.commitSource(appContext, localUrl, effectiveEpg, content)
+            }
+            if (!committed) return jsonError("电视端保存本地播放列表失败")
+
+            val current = Prefs.getSources(appContext)
+            val item = PlaylistSource(
+                id = id,
+                name = rawName.ifBlank { cleanBaseName.ifBlank { "本地上传" } },
+                url = localUrl,
+                epgUrl = effectiveEpg,
+                enabled = true,
+                userAgent = "",
+            )
+            Prefs.saveSources(appContext, PlaylistSources.upsert(current, item), item.id)
+            AutoUpdateScheduler.onSourceChanged(appContext, playlistAlreadyFresh = true)
+            onStateChanged()
+
+            if (onSwitchAndPlay != null) {
+                onSwitchAndPlay.invoke(item)
+            } else {
+                onPush(item.url, item.epgUrl)
+            }
+            return jsonOk(
+                JSONObject()
+                    .put("ok", true)
+                    .put("channelCount", parsed.size)
+                    .put("state", buildStateJson())
+                    .toString()
+            )
+        }
+
+        private fun handleChannelsSearch(session: IHTTPSession): Response {
+            val query = session.parameters["q"]?.firstOrNull().orEmpty().trim()
+            val active = Prefs.getActiveSource(appContext)
+            val liveSource = active?.url ?: Prefs.getLiveSource(appContext)
+            val fileName = Prefs.getPlaylistFileName(appContext)
+                ?: liveSource.takeIf { it.isNotBlank() }?.let { PlaylistCache.fileNameForSource(it) }
+            val content = fileName?.let { PlaylistCache.read(appContext, it) }.orEmpty()
+            if (content.isBlank()) {
+                return jsonOk(JSONObject().put("ok", true).put("channels", JSONArray()).toString())
+            }
+            val groups = runCatching {
+                ChannelGrouper.group(M3uParser.parse(content, liveSource))
+            }.getOrDefault(emptyList())
+            val numbers = ChannelGrouper.globalNumberByUrl(groups)
+            val results = if (query.isEmpty()) {
+                groups.take(50).mapIndexed { idx, g ->
+                    val ch = g.defaultChannel
+                    ChannelSearchResult(idx, ch, numbers[ch.url] ?: (idx + 1))
+                }
+            } else {
+                ChannelSearchEngine.search(groups, numbers, query, limit = 60)
+            }
+            val arr = JSONArray().apply {
+                results.forEach { item ->
+                    put(
+                        JSONObject().apply {
+                            put("number", item.channelNumber)
+                            put("title", item.channel.title)
+                            put("group", item.channel.group ?: groups[item.groupIndex].group.orEmpty())
+                            put("url", item.channel.url)
+                        }
+                    )
+                }
+            }
+            return jsonOk(JSONObject().put("ok", true).put("channels", arr).toString())
+        }
+
         private fun buildStateJson(): JSONObject {
             val sources = Prefs.getSources(appContext)
             val activeSourceId = Prefs.getActiveSourceId(appContext)
@@ -476,7 +591,7 @@ class SourceConfigLanServer(
                 // NanoHTTPD 默认按 ISO-8859-1 解析无 charset 的 JSON body，会导致中文每次提交都被二次乱码；
                 // 这里直接按 Content-Length 读取原始字节并以 UTF-8 解码。
                 val contentLength = session.headers["content-length"]?.trim()?.toIntOrNull() ?: 0
-                if (contentLength in 1..(4 * 1024 * 1024)) {
+                if (contentLength in 1..(8 * 1024 * 1024)) {
                     val buf = ByteArray(contentLength)
                     var read = 0
                     val input = session.inputStream

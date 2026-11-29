@@ -46,7 +46,15 @@ window.WIKI_DATA = {
             <span class="hero-badge">GPLv3 开源</span>
           </div>
           <div class="hero-actions">
-            <a class="hero-btn primary" href="https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-latest.apk" target="_blank" rel="noopener">⬇ 下载最新 APK <span data-latest-version="paren"></span></a>
+            <div class="dl-dropdown">
+              <button type="button" class="hero-btn primary dl-toggle">⬇ 下载最新 APK <span data-latest-version="paren"></span> ▾</button>
+              <div class="dl-menu">
+                <a href="https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-latest.apk" target="_blank" rel="noopener"><strong>通用版 APK（推荐 · 不确定选这个）</strong><span>内置 arm64-v8a + armeabi-v7a · Android 7.0+</span></a>
+                <a href="https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-arm64-v8a-latest.apk" target="_blank" rel="noopener"><strong>电视 / 盒子 64 位（arm64-v8a）</strong><span>体积更轻，适配现代电视与高端盒子</span></a>
+                <a href="https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-armeabi-v7a-latest.apk" target="_blank" rel="noopener"><strong>老盒子 32 位（armeabi-v7a）</strong><span>适配入门级老盒子与广电运营商盒子</span></a>
+                <a href="https://github.com/zqs1qiwan/iqtvlite/releases" target="_blank" rel="noopener"><strong>Android 4.2 老设备 / 三星 Tizen</strong><span>专用兼容架构独立分支（Releases 查看）</span></a>
+              </div>
+            </div>
             <a class="hero-btn secondary" href="#zh/getting-started">🚀 快速开始</a>
             <a class="hero-btn" href="https://github.com/zqs1qiwan/iqtvlite/releases" target="_blank" rel="noopener">📦 全部版本 Releases</a>
             <a class="hero-btn" href="https://github.com/zqs1qiwan/iqtvlite" target="_blank" rel="noopener">⭐ GitHub 仓库</a>
@@ -61,18 +69,18 @@ window.WIKI_DATA = {
         <div class="quickstart-strip">
           <div class="qs-step">
             <div class="qs-num">1</div>
-            <h3>下载并安装 APK</h3>
-            <p>下载 <code>IQTV-Lite-latest.apk</code>（单包内置 <code>arm64-v8a</code> 与 <code>armeabi-v7a</code>），通过 U 盘或 ADB 安装至电视盒子。</p>
+            <h3>选择版本并安装</h3>
+            <p>按设备选用通用版 / <code>arm64-v8a</code> / <code>armeabi-v7a</code> 安装包，通过 U 盘或 ADB 安装至电视盒子。</p>
           </div>
           <div class="qs-step">
             <div class="qs-num">2</div>
             <h3>选择语言与导入直播源</h3>
-            <p>首次开机选好中/英界面后，可用手机扫码推送（推送后自动开播）或遥控器手动输入 M3U / TXT 订阅地址。</p>
+            <p>首次开机选好中/英界面后，可用手机扫码推送、直接上传本地 <code>.m3u/.txt</code> 文件或遥控器手动输入订阅。</p>
           </div>
           <div class="qs-step">
             <div class="qs-num">3</div>
-            <h3>开机直达与全遥控畅看</h3>
-            <p>之后每次冷启直进全屏播放上次频道；支持 <code>↑/↓</code> 秒换台、<code>OK</code> 双段控制台、<code>←</code> 分栏与数字键直达。</p>
+            <h3>搜台、休眠与全遥控畅看</h3>
+            <p>冷启直入直播；支持拼音首字母极速搜台、<code>↑/↓</code> 秒换台、<code>OK</code> 双段控制台与定时休眠关闭。</p>
           </div>
         </div>
 
@@ -89,24 +97,24 @@ window.WIKI_DATA = {
             <p>内置非阻塞套接字与 4MB 环形缓冲区直接收包，同时全面支持 HTTP / HLS / udpxy 单播与多源自动备选故障转移。</p>
           </div>
           <div class="feature-card">
-            <div class="feature-icon">🌐</div>
-            <h3>双栈 IPv6/IPv4 与加密 DoH</h3>
-            <p>可配双栈优先级并自动回退；内置系统默认、阿里 DoH、腾讯 DNSPod DoH 与 Cloudflare DoH 对抗域名劫持。</p>
+            <div class="feature-icon">🔎</div>
+            <h3>拼音搜台与本地文件直传</h3>
+            <p>支持中文拼音首字母（如 <code>bjws</code>）及台号关键词搜台；手机扫码支持直接上传本地 <code>M3U/TXT</code> 文件离线保存。</p>
           </div>
           <div class="feature-card">
             <div class="feature-icon">📱</div>
             <h3>免密扫码控制台与备份</h3>
-            <p>同 Wi-Fi 手机扫码即可管理多播放源、全局 UA/Header、网络与 EPG 选项，支持完整 JSON 配置导入导出与诊断下载。</p>
+            <p>同 Wi-Fi 手机扫码即可管理多播放源、搜台点播、全局 UA/Header、网络与 EPG 选项，支持 JSON 备份与诊断导出。</p>
           </div>
           <div class="feature-card">
-            <div class="feature-icon">🔊</div>
-            <h3>分设备音画延迟与音量增益</h3>
-            <p>按本机扬声器、蓝牙音频、HDMI 功放分别记忆 ±500ms 延迟；最高 150% 软限幅响度增强，一键支持纯音频听电视。</p>
+            <div class="feature-icon">⏰</div>
+            <h3>音频 DSP、休眠定时与自启</h3>
+            <p>分设备 ±500ms 延迟与 150% 响度增益、纯音频听电视；支持 15–120 分钟定时休眠关闭与开机自动启动。</p>
           </div>
           <div class="feature-card">
-            <div class="feature-icon">🗓️</div>
-            <h3>SQLite 节目单与低占用内核</h3>
-            <p>XMLTV 后台建库实现毫秒级 EPG 查询与 ±12h 时区纠偏；针对 512MB–1GB 入门老盒子严控内存与主线程零阻塞。</p>
+            <div class="feature-icon">⚡</div>
+            <h3>Baseline Profile 与低占用</h3>
+            <p>内置 ART AOT 启动预编译与 SQLite EPG（±12h 偏移），针对 512MB–1GB 入门老盒子严控内存与流畅度。</p>
           </div>
         </div>
 
@@ -379,7 +387,15 @@ rtp://239.3.1.240:8000</code></pre>
             <span class="hero-badge">GPLv3 Open Source</span>
           </div>
           <div class="hero-actions">
-            <a class="hero-btn primary" href="https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-latest.apk" target="_blank" rel="noopener">⬇ Download Latest APK <span data-latest-version="paren"></span></a>
+            <div class="dl-dropdown">
+              <button type="button" class="hero-btn primary dl-toggle">⬇ Download Latest APK <span data-latest-version="paren"></span> ▾</button>
+              <div class="dl-menu">
+                <a href="https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-latest.apk" target="_blank" rel="noopener"><strong>Universal APK (Recommended)</strong><span>Includes arm64-v8a + armeabi-v7a · Android 7.0+</span></a>
+                <a href="https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-arm64-v8a-latest.apk" target="_blank" rel="noopener"><strong>TV / Box 64-bit (arm64-v8a)</strong><span>Smaller APK for modern 64-bit Android TVs</span></a>
+                <a href="https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-armeabi-v7a-latest.apk" target="_blank" rel="noopener"><strong>Legacy Box 32-bit (armeabi-v7a)</strong><span>For classic 32-bit Android TV boxes</span></a>
+                <a href="https://github.com/zqs1qiwan/iqtvlite/releases" target="_blank" rel="noopener"><strong>Android 4.2 Legacy / Samsung Tizen</strong><span>Dedicated compatibility branches (see Releases)</span></a>
+              </div>
+            </div>
             <a class="hero-btn secondary" href="#en/getting-started">🚀 Quick Start</a>
             <a class="hero-btn" href="https://github.com/zqs1qiwan/iqtvlite/releases" target="_blank" rel="noopener">📦 All Releases</a>
             <a class="hero-btn" href="https://github.com/zqs1qiwan/iqtvlite" target="_blank" rel="noopener">⭐ GitHub Repo</a>
@@ -394,18 +410,18 @@ rtp://239.3.1.240:8000</code></pre>
         <div class="quickstart-strip">
           <div class="qs-step">
             <div class="qs-num">1</div>
-            <h3>Download &amp; Install</h3>
-            <p>Grab <code>IQTV-Lite-latest.apk</code> (universal <code>arm64-v8a</code> + <code>armeabi-v7a</code>) and sideload via USB drive or <code>adb install -r</code>.</p>
+            <h3>Choose Build &amp; Install</h3>
+            <p>Pick Universal, <code>arm64-v8a</code>, or <code>armeabi-v7a</code> APK and sideload via USB drive or <code>adb install -r</code>.</p>
           </div>
           <div class="qs-step">
             <div class="qs-num">2</div>
             <h3>Pick Language &amp; Add Source</h3>
-            <p>Choose English/Chinese on first boot, then scan the QR code from your phone (auto-starts playback) or enter your M3U/TXT URL directly.</p>
+            <p>Choose English/Chinese on first boot, then push a URL, upload a local <code>.m3u/.txt</code> file from phone, or type one on TV.</p>
           </div>
           <div class="qs-step">
             <div class="qs-num">3</div>
-            <h3>Launch Straight to Live TV</h3>
-            <p>Every subsequent launch boots directly into your last channel with instant <code>↑/↓</code> zapping, two-step <code>OK</code> console, and numeric tuning.</p>
+            <h3>Search, Sleep Timer &amp; Zap</h3>
+            <p>Launch straight into live TV with instant <code>↑/↓</code> zapping, Pinyin/keyword channel search, and sleep countdown.</p>
           </div>
         </div>
 
@@ -422,24 +438,24 @@ rtp://239.3.1.240:8000</code></pre>
             <p>Dedicated non-blocking multicast socket reader with a 4 MB ring buffer, plus HTTP/HLS/udpxy playback and automatic variant failover.</p>
           </div>
           <div class="feature-card">
-            <div class="feature-icon">🌐</div>
-            <h3>Dual-Stack &amp; Built-In DoH</h3>
-            <p>Configurable IPv6/IPv4 preference with automatic fallback, plus System, AliDNS, Tencent DNSPod, and Cloudflare encrypted DNS.</p>
+            <div class="feature-icon">🔎</div>
+            <h3>Pinyin Search &amp; Local Upload</h3>
+            <p>Search by channel number, name, or Chinese Pinyin initials (e.g. <code>bjws</code>), plus offline local M3U/TXT file upload from WebUI.</p>
           </div>
           <div class="feature-card">
             <div class="feature-icon">📱</div>
             <h3>Zero-PIN LAN WebUI &amp; Backup</h3>
-            <p>Scan the QR code from your phone to manage multiple playlists, global headers, settings, full JSON backups, and <code>/api/diag</code> exports.</p>
+            <p>Scan the QR code from your phone to upload files, search &amp; play channels, manage headers, JSON backups, and <code>/api/diag</code> exports.</p>
           </div>
           <div class="feature-card">
-            <div class="feature-icon">🔊</div>
-            <h3>Audio DSP &amp; Audio-Only Mode</h3>
-            <p>Per-output ±500 ms lip-sync delay (Speaker / Bluetooth / HDMI), 150% soft-clipped loudness boost, and screen-saving Audio-Only radio mode.</p>
+            <div class="feature-icon">⏰</div>
+            <h3>Audio DSP, Sleep Timer &amp; Boot</h3>
+            <p>Per-output ±500 ms delay, 150% boost, Audio-Only radio mode, 15–120 min auto sleep shutdown, and boot auto-start.</p>
           </div>
           <div class="feature-card">
-            <div class="feature-icon">🗓️</div>
-            <h3>SQLite EPG &amp; Low-RAM Engine</h3>
-            <p>Off-thread XMLTV indexing with instant ±12h timezone offset, tailored for low-RAM TV hardware with zero main-thread jank.</p>
+            <div class="feature-icon">⚡</div>
+            <h3>Baseline Profile &amp; Low-RAM</h3>
+            <p>ART AOT startup profile + off-thread SQLite EPG (±12h offset) tailored for smooth playback even on 512 MB TV boxes.</p>
           </div>
         </div>
 

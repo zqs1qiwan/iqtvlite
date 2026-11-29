@@ -18,12 +18,17 @@ data class PlaylistSource(
 )
 
 object PlaylistSources {
+    const val LOCAL_SOURCE_PREFIX = "local://uploaded/"
     private const val RECORD_SEP = "\n"
     private const val FIELD_SEP = "\t"
+
+    fun isLocalSourceUrl(url: String): Boolean =
+        url.trim().startsWith(LOCAL_SOURCE_PREFIX, ignoreCase = true)
 
     fun defaultNameForUrl(url: String, fallbackIndex: Int = 1): String {
         val clean = url.trim()
         if (clean.isEmpty()) return "播放源 $fallbackIndex"
+        if (isLocalSourceUrl(clean)) return "本地上传"
         val host = clean
             .removePrefix("https://")
             .removePrefix("http://")

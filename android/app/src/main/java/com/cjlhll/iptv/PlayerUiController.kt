@@ -48,6 +48,9 @@ sealed interface PlayerOverlay {
     /** 居中字幕选择弹窗。 */
     data object SubtitleDialog : PlayerOverlay
 
+    /** 频道搜索弹窗（拼音首字母 / 关键词 / 台号）。 */
+    data object SearchDialog : PlayerOverlay
+
     /** 居中最近观看弹窗。 */
     data object RecentDialog : PlayerOverlay
 
@@ -104,6 +107,7 @@ class PlayerUiController(
     val isQualityDialogOpen: Boolean get() = _overlay.value is PlayerOverlay.QualityDialog
     val isAudioDialogOpen: Boolean get() = _overlay.value is PlayerOverlay.AudioDialog
     val isSubtitleDialogOpen: Boolean get() = _overlay.value is PlayerOverlay.SubtitleDialog
+    val isSearchDialogOpen: Boolean get() = _overlay.value is PlayerOverlay.SearchDialog
     val isRecentDialogOpen: Boolean get() = _overlay.value is PlayerOverlay.RecentDialog
     val isUpdateDialogOpen: Boolean get() = _overlay.value is PlayerOverlay.UpdateDialog
     val isInfoCardVisible: Boolean get() = _overlay.value is PlayerOverlay.InfoCard
@@ -237,6 +241,18 @@ class PlayerUiController(
 
     fun closeSubtitleDialog() {
         if (_overlay.value is PlayerOverlay.SubtitleDialog) {
+            _overlay.value = PlayerOverlay.None
+        }
+    }
+
+    fun openSearchDialog() {
+        clearDigits()
+        _captureRequest.value = null
+        _overlay.value = PlayerOverlay.SearchDialog
+    }
+
+    fun closeSearchDialog() {
+        if (_overlay.value is PlayerOverlay.SearchDialog) {
             _overlay.value = PlayerOverlay.None
         }
     }
@@ -382,6 +398,7 @@ class PlayerUiController(
             updateDialogOpen = cur is PlayerOverlay.UpdateDialog,
             inAppPipActive = inAppPipActive,
             subtitleDialogOpen = cur is PlayerOverlay.SubtitleDialog,
+            searchDialogOpen = cur is PlayerOverlay.SearchDialog,
         )
     }
 }

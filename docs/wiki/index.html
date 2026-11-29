@@ -22,7 +22,15 @@
     <div class="topbar-right">
       <button id="langToggle" class="pill-btn" type="button">English</button>
       <a class="pill-btn ghost" id="repoLink" href="https://github.com/zqs1qiwan/iqtvlite" target="_blank" rel="noopener">GitHub</a>
-      <a class="pill-btn primary" id="releaseLink" href="https://github.com/zqs1qiwan/iqtvlite/releases/latest" target="_blank" rel="noopener">下载 APK</a>
+      <div class="dl-dropdown">
+        <button class="pill-btn primary dl-toggle" id="topDlToggle" type="button"><span id="releaseLink">下载 APK</span> ▾</button>
+        <div class="dl-menu" id="topDlMenu">
+          <a href="https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-latest.apk" target="_blank" rel="noopener"><strong id="topDlUniT">通用版 APK（推荐）</strong><span id="topDlUniD">兼容 64 位与 32 位盒子（Android 7.0+）</span></a>
+          <a href="https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-arm64-v8a-latest.apk" target="_blank" rel="noopener"><strong id="topDlV8T">电视 / 盒子 64 位 (arm64-v8a)</strong><span id="topDlV8D">新款智能电视与主流机顶盒</span></a>
+          <a href="https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-armeabi-v7a-latest.apk" target="_blank" rel="noopener"><strong id="topDlV7T">老盒子 32 位 (armeabi-v7a)</strong><span id="topDlV7D">经典广电 / 运营商 32 位机顶盒</span></a>
+          <a href="https://github.com/zqs1qiwan/iqtvlite/releases" target="_blank" rel="noopener"><strong id="topDlLegacyT">Android 4.2 老设备 / 三星 Tizen</strong><span id="topDlLegacyD">专用兼容分支（前往 Releases 查看）</span></a>
+        </div>
+      </div>
     </div>
   </header>
 

@@ -569,6 +569,10 @@ class PlayerActivity : ComponentActivity() {
                 openDrawerSynced()
                 true
             }
+            RemoteAction.OPEN_SEARCH -> {
+                uiController.openSearchDialog()
+                true
+            }
             RemoteAction.OPEN_SETTINGS -> {
                 uiController.openSettings()
                 true
@@ -626,6 +630,7 @@ class PlayerActivity : ComponentActivity() {
         }
         when (uiController.decideBack(catchup = isCatchupPlayback, lastBackWithin2s = within2s, inAppPipActive = isInAppPipActive)) {
             BackKeyPolicy.Action.CLOSE_UPDATE_DIALOG -> uiController.closeUpdateDialog()
+            BackKeyPolicy.Action.CLOSE_SEARCH_DIALOG -> uiController.closeSearchDialog()
             BackKeyPolicy.Action.CLOSE_AUDIO_DIALOG -> uiController.closeAudioDialog()
             BackKeyPolicy.Action.CLOSE_SUBTITLE_DIALOG -> uiController.closeSubtitleDialog()
             BackKeyPolicy.Action.CLOSE_RECENT -> uiController.closeRecentDialog()
@@ -1026,6 +1031,10 @@ fun VideoPlayerScreen(
     var subtitleOverrideGroup by remember { mutableIntStateOf(-1) }
     var subtitleOverrideTrack by remember { mutableIntStateOf(-1) }
     val subtitleDialogOpen = overlay is PlayerOverlay.SubtitleDialog
+    val searchDialogOpen = overlay is PlayerOverlay.SearchDialog
+    var sleepTimerMinutes by remember { mutableIntStateOf(0) }
+    var sleepTimerEndMs by remember { mutableLongStateOf(0L) }
+    var sleepTimerRemainingMs by remember { mutableLongStateOf(0L) }
 
     var videoAspectMode by remember { mutableStateOf(Prefs.getVideoAspectMode(context)) }
     LaunchedEffect(videoAspectMode) { playerView.resizeMode = videoAspectMode.resizeModeValue }
@@ -1134,6 +1143,39 @@ fun VideoPlayerScreen(
     LaunchedEffect(Unit) {
         delay(2500L)
         heavyWorkEnabled = true
+    }
+
+    LaunchedEffect(sleepTimerEndMs) {
+        if (sleepTimerEndMs <= 0L) {
+            sleepTimerRemainingMs = 0L
+            return@LaunchedEffect
+        }
+        var warnedOneMinute = false
+        while (true) {
+            val left = sleepTimerEndMs - System.currentTimeMillis()
+            if (left <= 0L) {
+                sleepTimerRemainingMs = 0L
+                sleepTimerMinutes = 0
+                sleepTimerEndMs = 0L
+                Toast.makeText(
+                    context,
+                    AppStrings.tr(appLanguage, "定时休眠时间到，正在退出", "Sleep timer ended"),
+                    Toast.LENGTH_SHORT,
+                ).show()
+                (context as? Activity)?.finish()
+                break
+            }
+            sleepTimerRemainingMs = left
+            if (!warnedOneMinute && left <= 60_000L && left > 45_000L) {
+                warnedOneMinute = true
+                Toast.makeText(
+                    context,
+                    AppStrings.tr(appLanguage, "将在 1 分钟后定时休眠关闭", "Sleep timer: 1 min remaining"),
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+            delay(minOf(15_000L, left))
+        }
     }
 
     LaunchedEffect(heavyWorkEnabled) {
@@ -1987,6 +2029,13 @@ fun VideoPlayerScreen(
 
     val bannerQuickActions = remember(playingGroup, playingVariantIndex, videoAspectMode, appLanguage, inAppPipActive, audioOnlyMode, favoriteUrls, currentChannel) {
         buildList {
+            add(
+                InfoCardQuickAction(
+                    id = InfoCardQuickActionId.SEARCH,
+                    label = AppStrings.tr(appLanguage, "搜台", "Search"),
+                    description = AppStrings.tr(appLanguage, "按拼音首字母 / 台名搜索频道", "Search channels"),
+                )
+            )
             val isFav = currentChannel?.url?.let { it in favoriteUrls } == true
             add(
                 InfoCardQuickAction(
@@ -2064,6 +2113,7 @@ fun VideoPlayerScreen(
 
     fun triggerQuickAction(actionId: InfoCardQuickActionId) {
         when (actionId) {
+            InfoCardQuickActionId.SEARCH -> uiController.openSearchDialog()
             InfoCardQuickActionId.FAVORITE -> {
                 val ch = currentChannel ?: return
                 Prefs.toggleFavoriteUrl(context, ch.url)
@@ -2695,6 +2745,12 @@ fun VideoPlayerScreen(
             audioOutputRoute = audioOutputRoute,
             audioBoostPct = audioBoostPct,
             audioDelayMs = audioDelayMs,
+            sleepTimerRemainingLabel = if (sleepTimerRemainingMs > 0L) {
+                SleepTimerPolicy.formatRemaining(sleepTimerRemainingMs, appLanguage)
+            } else {
+                ""
+            },
+            sleepTimerMinutes = sleepTimerMinutes,
         )
 
         val settingsActions = remember(
@@ -3320,6 +3376,32 @@ fun VideoPlayerScreen(
                     }
                     notifySettings(AppStrings.tr(appLanguage, "已接收手机推送播放源", "Received WebUI playlist"))
                 },
+                onWebPlayChannel = { targetUrl ->
+                    val targetGroupIdx = ChannelGrouper.findGroupIndexByUrl(channelGroups, targetUrl)
+                    if (targetGroupIdx != null) {
+                        playGroupAuto(targetGroupIdx)
+                        uiController.closeAll()
+                    }
+                },
+                onSelectSleepTimerMinutes = { minutes ->
+                    sleepTimerMinutes = minutes
+                    if (minutes <= 0) {
+                        sleepTimerEndMs = 0L
+                        sleepTimerRemainingMs = 0L
+                        notifySettings(AppStrings.tr(appLanguage, "已取消定时休眠", "Sleep timer off"))
+                    } else {
+                        val end = System.currentTimeMillis() + minutes * 60_000L
+                        sleepTimerEndMs = end
+                        sleepTimerRemainingMs = end - System.currentTimeMillis()
+                        notifySettings(
+                            AppStrings.tr(
+                                appLanguage,
+                                "已设置 ${minutes} 分钟后休眠关闭",
+                                "Sleep timer set for $minutes min",
+                            )
+                        )
+                    }
+                },
             )
         }
 
@@ -3388,6 +3470,19 @@ fun VideoPlayerScreen(
                 uiController.showInfoCard(focused = false, manual = true)
             },
             onClose = { uiController.closeSubtitleDialog() },
+        )
+
+        ChannelSearchDialog(
+            visible = searchDialogOpen && !playback.isInPipMode,
+            groups = channelGroups,
+            channelNumbers = channelNumbersMap,
+            lang = appLanguage,
+            textScale = uiScale.textScale,
+            onSelect = { result ->
+                uiController.closeSearchDialog()
+                playGroupAuto(result.groupIndex)
+            },
+            onClose = { uiController.closeSearchDialog() },
         )
 
         RecentChannelsDialog(

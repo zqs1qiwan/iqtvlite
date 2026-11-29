@@ -71,6 +71,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 enum class InfoCardQuickActionId {
+    SEARCH,
     SOURCE,
     FAVORITE,
     ASPECT,
@@ -889,6 +890,19 @@ private fun QuickActionGlyph(
         val h = size.height
         val stroke = Stroke(width = 1.75.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
         when (id) {
+            InfoCardQuickActionId.SEARCH -> {
+                val r = w * 0.25f
+                val cx = w * 0.42f
+                val cy = h * 0.42f
+                drawCircle(tint, radius = r, center = Offset(cx, cy), style = stroke)
+                drawLine(
+                    tint,
+                    Offset(cx + r * 0.72f, cy + r * 0.72f),
+                    Offset(w * 0.84f, h * 0.84f),
+                    strokeWidth = stroke.width,
+                    cap = StrokeCap.Round,
+                )
+            }
             InfoCardQuickActionId.SOURCE -> {
                 // 双线切换箭头
                 val y1 = h * 0.34f

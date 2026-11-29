@@ -11,6 +11,7 @@ object BackKeyPolicy {
 
     enum class Action {
         CLOSE_UPDATE_DIALOG,
+        CLOSE_SEARCH_DIALOG,
         CLOSE_SUBTITLE_DIALOG,
         CLOSE_AUDIO_DIALOG,
         CLOSE_RECENT,
@@ -51,8 +52,10 @@ object BackKeyPolicy {
         updateDialogOpen: Boolean = false,
         inAppPipActive: Boolean = false,
         subtitleDialogOpen: Boolean = false,
+        searchDialogOpen: Boolean = false,
     ): Action = when {
         updateDialogOpen -> Action.CLOSE_UPDATE_DIALOG
+        searchDialogOpen -> Action.CLOSE_SEARCH_DIALOG
         subtitleDialogOpen -> Action.CLOSE_SUBTITLE_DIALOG
         audioDialogOpen -> Action.CLOSE_AUDIO_DIALOG
         recentOpen -> Action.CLOSE_RECENT

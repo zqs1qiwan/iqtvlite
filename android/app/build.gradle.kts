@@ -12,11 +12,21 @@ android {
         minSdk = 24
         targetSdk = 35
         resValue("string", "app_name", if (providers.gradleProperty("ISOLATED_TEST_PACKAGE").orNull == "true") "IQTV Lite Validation" else "IQTV Lite")
-        versionCode = providers.gradleProperty("APP_VERSION_CODE").orNull?.toInt() ?: 303
-        versionName = (providers.gradleProperty("APP_VERSION_NAME").orNull ?: "0.3.3") +
+        versionCode = providers.gradleProperty("APP_VERSION_CODE").orNull?.toInt() ?: 304
+        versionName = (providers.gradleProperty("APP_VERSION_NAME").orNull ?: "0.3.4") +
             (if (providers.gradleProperty("ISOLATED_TEST_PACKAGE").orNull == "true") "-validation" else "")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+        if (providers.gradleProperty("ENABLE_ABI_SPLITS").orNull != "true") {
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+        }
+    }
+    splits {
+        abi {
+            isEnable = providers.gradleProperty("ENABLE_ABI_SPLITS").orNull == "true"
+            reset()
+            include("armeabi-v7a", "arm64-v8a")
+            isUniversalApk = true
+        }
     }
     // ── 正式 / Validation 稳定签名（见 docs/RELEASE_SIGNING.md） ──
     // 首选 VALIDATION_*（见 docs/CI_STABLE_SIGNING.md），兼容旧名 ANDROID_SIGNING_*。
@@ -114,6 +124,7 @@ dependencies {
     implementation("androidx.tv:tv-material:1.0.0")
     implementation("org.nanohttpd:nanohttpd:2.3.1")
     implementation("com.google.zxing:core:3.5.3")
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     testImplementation("junit:junit:4.13.2")
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")

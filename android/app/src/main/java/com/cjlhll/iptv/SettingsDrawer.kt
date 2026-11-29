@@ -168,6 +168,8 @@ data class SettingsUiState(
     val audioOutputRoute: AudioOutputRoute = AudioOutputRoute.SPEAKER,
     val audioBoostPct: Int = AudioPcmMath.DEFAULT_BOOST_PCT,
     val audioDelayMs: Int = 0,
+    val sleepTimerRemainingLabel: String = "",
+    val sleepTimerMinutes: Int = 0,
 )
 
 /** 设置抽屉动作集合。 */
@@ -233,6 +235,8 @@ data class SettingsActions(
     val onUpdateSourceGroupConfig: (String, Prefs.SourceGroupConfig) -> Unit = { _, _ -> },
     val onWebStateSynced: () -> Unit = {},
     val onWebPushSource: (String, String) -> Unit = { _, _ -> },
+    val onWebPlayChannel: (String) -> Unit = {},
+    val onSelectSleepTimerMinutes: (Int) -> Unit = {},
     val onResetAllSettings: () -> Unit = {},
     val onSelectIpStackPreference: (IpStackPreference) -> Unit = {},
     val onSelectDnsMode: (DnsMode) -> Unit = {},
@@ -515,6 +519,9 @@ fun SettingsDrawer(
                         resumeLastChannel = state.resumeLastChannel,
                         homePipEnabled = state.homePipEnabled,
                         doubleBackExitEnabled = state.doubleBackExitEnabled,
+                        sleepTimerLabel = state.sleepTimerRemainingLabel.ifBlank {
+                            SleepTimerPolicy.presetLabel(state.sleepTimerMinutes, lang)
+                        },
                         ipStackPreference = state.ipStackPreference,
                         dnsMode = state.dnsMode,
                         globalUserAgent = state.globalUserAgent,
@@ -523,6 +530,7 @@ fun SettingsDrawer(
                         onToggleResumeLast = actions.onToggleResumeLast,
                         onToggleHomePip = actions.onToggleHomePip,
                         onToggleDoubleBackExit = actions.onToggleDoubleBackExit,
+                        onOpenSleepTimerPicker = { actions.onOpenPicker(PICKER_SLEEP_TIMER) },
                         onOpenIpStackPicker = { actions.onOpenPicker(PICKER_IP_STACK) },
                         onOpenDnsModePicker = { actions.onOpenPicker(PICKER_DNS_MODE) },
                         onOpenGlobalUaPicker = { actions.onOpenPicker(PICKER_GLOBAL_UA) },
@@ -739,6 +747,7 @@ private const val PICKER_AUDIO_BOOST = "audio_boost"
 private const val PICKER_AUDIO_DELAY = "audio_delay"
 private const val PICKER_STREAM_DIAG = "stream_diag"
 private const val PICKER_ABOUT_PROJECT = "about_project"
+private const val PICKER_SLEEP_TIMER = "sleep_timer"
 private const val PICKER_RESET_DEFAULTS = "reset_defaults"
 
 private data class UaPreset(
@@ -781,6 +790,7 @@ private fun SettingsPickerRouter(
             onClose = actions.onClosePicker,
             onWebStateSynced = actions.onWebStateSynced,
             onWebPushSource = actions.onWebPushSource,
+            onWebPlayChannel = actions.onWebPlayChannel,
         )
         return
     }
@@ -1326,6 +1336,20 @@ private fun SettingsPickerRouter(
             } else baseOpts
             t("全局 User-Agent", "Global User-Agent") to allOpts
         }
+        PICKER_SLEEP_TIMER -> {
+            val curMinutes = state.sleepTimerMinutes
+            t("定时休眠关闭", "Sleep Timer") to SleepTimerPolicy.PRESETS_MINUTES.map { mins ->
+                SettingsPickerOption(
+                    id = "sleep_$mins",
+                    title = SleepTimerPolicy.presetLabel(mins, lang),
+                    selected = curMinutes == mins && (mins > 0 || state.sleepTimerRemainingLabel.isBlank()),
+                    onSelect = {
+                        actions.onSelectSleepTimerMinutes(mins)
+                        actions.onClosePicker()
+                    },
+                )
+            }
+        }
         else -> t("选项", "Options") to emptyList()
     }
 
@@ -1486,6 +1510,7 @@ private fun SettingsWebQrView(
     onClose: () -> Unit,
     onWebStateSynced: () -> Unit,
     onWebPushSource: (String, String) -> Unit,
+    onWebPlayChannel: (String) -> Unit,
 ) {
     fun t(zh: String, en: String) = if (lang == AppLang.EN) en else zh
     val context = LocalContext.current
@@ -1510,6 +1535,9 @@ private fun SettingsWebQrView(
                 },
                 onSwitchAndPlay = { src ->
                     mainHandler.post { onWebPushSource(src.url, src.epgUrl) }
+                },
+                onPlayChannelUrl = { channelUrl ->
+                    mainHandler.post { onWebPlayChannel(channelUrl) }
                 },
             )
             val started = runCatching { created.start() }
@@ -2137,6 +2165,7 @@ private fun SettingsGeneralPage(
     resumeLastChannel: Boolean,
     homePipEnabled: Boolean,
     doubleBackExitEnabled: Boolean,
+    sleepTimerLabel: String,
     ipStackPreference: IpStackPreference,
     dnsMode: DnsMode,
     globalUserAgent: String,
@@ -2145,6 +2174,7 @@ private fun SettingsGeneralPage(
     onToggleResumeLast: (Boolean) -> Unit,
     onToggleHomePip: (Boolean) -> Unit,
     onToggleDoubleBackExit: (Boolean) -> Unit,
+    onOpenSleepTimerPicker: () -> Unit,
     onOpenIpStackPicker: () -> Unit,
     onOpenDnsModePicker: () -> Unit,
     onOpenGlobalUaPicker: () -> Unit,
@@ -2214,6 +2244,16 @@ private fun SettingsGeneralPage(
                 tag = "settings_double_back_exit",
                 onFocused = onFocused,
                 onClick = { onToggleDoubleBackExit(!doubleBackExitEnabled) },
+            )
+            RowGap()
+            SettingsChoiceRow(
+                title = t("定时休眠关闭", "Sleep Timer"),
+                value = sleepTimerLabel,
+                textScale = textScale,
+                focusRequester = requesterOf("settings_sleep_timer"),
+                tag = "settings_sleep_timer",
+                onFocused = onFocused,
+                onClick = onOpenSleepTimerPicker,
             )
         SettingsGroupHeader(t("网络与备份", "Network & Backup"))
         SettingsChoiceRow(

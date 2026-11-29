@@ -54,8 +54,9 @@
 - **Zero-Dependency RFC 8484 Encrypted DNS (DoH)**: Built-in **System DNS (Default)**, **AliDNS (`223.5.5.5`)**, **Tencent DNSPod (`doh.pub`)**, and **Cloudflare (`1.1.1.1`)** with a 256-entry TTL cache, LAN/IP bypass, and automatic system fallback.
 - **SQLite EPG + `±12h` Guide Offset**: Off-thread XMLTV indexing into SQLite for millisecond channel switching, plus instant query-time timezone offset (`-12h .. +12h`).
 
-### 📱 LAN WebUI &amp; Diagnostics
-- **Zero-PIN Home LAN WebUI**: Scan the TV QR code from your phone to add multiple sources, edit global User-Agent / HTTP headers, tune network/EPG settings, and **export/restore full JSON config backups**.
+### 📱 LAN WebUI, Search, Timer &amp; Diagnostics
+- **Zero-PIN Home LAN WebUI &amp; Local Upload**: Scan the TV QR code from your phone to push URLs, **upload local `.m3u / .txt` files** offline, search &amp; trigger playback, edit global User-Agent / HTTP headers, tune network/EPG settings, and **export/restore full JSON backups**.
+- **Channel Search &amp; Sleep Timer**: Built-in Pinyin-initial / keyword / number channel search overlay (`Search` quick action) plus `15–120 min` Sleep Timer countdown and Boot Auto-Start.
 - **Live Stream Diagnostics &amp; `/api/diag`**: Real-time TV overlay (codec, FPS, decoder, AFR, audio route, DoH counters, RTP packet loss) plus one-click JSON diagnostics download from the WebUI (`GET /api/diag`).
 
 ---
@@ -129,7 +130,10 @@
 
 ## 📦 Installation &amp; Quick Start
 
-1. Download [**`IQTV-Lite-latest.apk`**](https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-latest.apk) (or check [**GitHub Releases**](https://github.com/zqs1qiwan/iqtvlite/releases/latest), ~8.7 MB universal `arm64-v8a` + `armeabi-v7a`, Android 7.0+).
+1. Pick the APK matching your device from [**GitHub Releases**](https://github.com/zqs1qiwan/iqtvlite/releases/latest) (Android 7.0+):
+   - **Universal (Recommended)**: [**`IQTV-Lite-latest.apk`**](https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-latest.apk) (`arm64-v8a` + `armeabi-v7a`)
+   - **64-bit TV / Box**: [**`IQTV-Lite-arm64-v8a-latest.apk`**](https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-arm64-v8a-latest.apk)
+   - **32-bit Legacy Box**: [**`IQTV-Lite-armeabi-v7a-latest.apk`**](https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-armeabi-v7a-latest.apk)
 2. Sideload onto your Android TV or box via USB drive or `adb install -r IQTV-Lite-latest.apk`.
 3. **2-Step First-Run Setup**: On first launch, choose **English / 简体中文**, then on the streamlined **First-Time Setup** screen either **scan the QR code with your phone** on the same Wi-Fi (playback starts automatically once pushed) or **manually enter your Playlist URL (`M3U` / `TXT`) and optional EPG URL** and press **Save &amp; Start Watching**.
 4. Once inside the player, open **Settings → General → Phone QR Setup &amp; Backup** anytime to manage multiple sources, custom headers, DoH, AFR, `/api/diag`, and full JSON backups, or browse the [**Interactive User Wiki**](https://zqs1qiwan.github.io/iqtvlite/#en/getting-started).

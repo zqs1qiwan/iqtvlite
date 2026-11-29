@@ -16,6 +16,7 @@ enum class RemoteAction(val label: String, val labelEn: String) {
     CHANNEL_UP("上一个频道", "Previous channel"),
     CHANNEL_DOWN("下一个频道", "Next channel"),
     OPEN_DRAWER("打开频道列表", "Open channel list"),
+    OPEN_SEARCH("搜索频道", "Search channels"),
     OPEN_SETTINGS("打开设置", "Open settings"),
     SHOW_INFO("显示信息卡", "Show info card"),
     RECENT_CHANNELS("最近观看", "Recent channels"),
@@ -63,6 +64,7 @@ object RemoteBindings {
     const val KEY_CHANNEL_DOWN = 167
     const val KEY_PAGE_UP = 92
     const val KEY_PAGE_DOWN = 93
+    const val KEY_SEARCH = 84
     const val KEY_LAST_CHANNEL = 229
 
     /** 设置页可配置的功能（按展示顺序）；NONE 等内部项不在 UI 列出。 */
@@ -70,6 +72,7 @@ object RemoteBindings {
         RemoteAction.CHANNEL_UP,
         RemoteAction.CHANNEL_DOWN,
         RemoteAction.OPEN_DRAWER,
+        RemoteAction.OPEN_SEARCH,
         RemoteAction.OPEN_SETTINGS,
         RemoteAction.SHOW_INFO,
         RemoteAction.RECENT_CHANNELS,
@@ -85,6 +88,7 @@ object RemoteBindings {
         KeyBinding(RemoteAction.CHANNEL_UP, setOf(KEY_DPAD_UP, KEY_CHANNEL_UP, KEY_PAGE_UP)),
         KeyBinding(RemoteAction.CHANNEL_DOWN, setOf(KEY_DPAD_DOWN, KEY_CHANNEL_DOWN, KEY_PAGE_DOWN)),
         KeyBinding(RemoteAction.OPEN_DRAWER, setOf(KEY_DPAD_LEFT)),
+        KeyBinding(RemoteAction.OPEN_SEARCH, setOf(KEY_SEARCH)),
         // 设置入口统一收敛在 OK 菜单齿轮图标；此处留空，用户可按需自定义快捷键
         KeyBinding(RemoteAction.OPEN_SETTINGS),
         KeyBinding(RemoteAction.SHOW_INFO, setOf(KEY_DPAD_CENTER, KEY_ENTER, KEY_NUMPAD_ENTER)),

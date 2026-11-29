@@ -52,10 +52,27 @@
     navHeading.textContent = meta.navHeading;
     searchInput.placeholder = meta.searchPlaceholder;
     langToggle.textContent = meta.switchToLabel;
-    releaseLink.textContent = meta.downloadLabel;
+    if (releaseLink) releaseLink.textContent = meta.downloadLabel;
     altReadmeLink.textContent = meta.readmeLabel;
     altReadmeLink.href = meta.readmeHref;
     footerDisclaimer.textContent = meta.disclaimer;
+    var isEn = state.lang === "en";
+    var topUniT = document.getElementById("topDlUniT");
+    var topUniD = document.getElementById("topDlUniD");
+    var topV8T = document.getElementById("topDlV8T");
+    var topV8D = document.getElementById("topDlV8D");
+    var topV7T = document.getElementById("topDlV7T");
+    var topV7D = document.getElementById("topDlV7D");
+    var topLegT = document.getElementById("topDlLegacyT");
+    var topLegD = document.getElementById("topDlLegacyD");
+    if (topUniT) topUniT.textContent = isEn ? "Universal APK (Recommended)" : "通用版 APK（推荐）";
+    if (topUniD) topUniD.textContent = isEn ? "Both arm64-v8a & armeabi-v7a (Android 7.0+)" : "兼容 64 位与 32 位盒子（Android 7.0+）";
+    if (topV8T) topV8T.textContent = isEn ? "TV / Box 64-bit (arm64-v8a)" : "电视 / 盒子 64 位 (arm64-v8a)";
+    if (topV8D) topV8D.textContent = isEn ? "Modern Android TV & 64-bit boxes" : "新款智能电视与主流机顶盒";
+    if (topV7T) topV7T.textContent = isEn ? "Legacy Box 32-bit (armeabi-v7a)" : "老盒子 32 位 (armeabi-v7a)";
+    if (topV7D) topV7D.textContent = isEn ? "Classic 32-bit carrier TV boxes" : "经典广电 / 运营商 32 位机顶盒";
+    if (topLegT) topLegT.textContent = isEn ? "Android 4.2 Legacy / Samsung Tizen" : "Android 4.2 老设备 / 三星 Tizen";
+    if (topLegD) topLegD.textContent = isEn ? "Dedicated builds in Releases" : "专用兼容版（前往 Releases 查看）";
     applyLatestVersion();
   }
 
@@ -194,8 +211,26 @@
   lightbox.addEventListener("click", function (ev) {
     if (ev.target === lightbox) lightbox.classList.add("hidden");
   });
+  document.addEventListener("click", function (ev) {
+    var toggle = ev.target && ev.target.closest ? ev.target.closest(".dl-toggle") : null;
+    if (toggle) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      var parent = toggle.closest(".dl-dropdown");
+      var wasOpen = parent && parent.classList.contains("open");
+      document.querySelectorAll(".dl-dropdown.open").forEach(function (d) { d.classList.remove("open"); });
+      if (parent && !wasOpen) parent.classList.add("open");
+      return;
+    }
+    if (!ev.target || !ev.target.closest || !ev.target.closest(".dl-menu")) {
+      document.querySelectorAll(".dl-dropdown.open").forEach(function (d) { d.classList.remove("open"); });
+    }
+  });
   document.addEventListener("keydown", function (ev) {
-    if (ev.key === "Escape") lightbox.classList.add("hidden");
+    if (ev.key === "Escape") {
+      lightbox.classList.add("hidden");
+      document.querySelectorAll(".dl-dropdown.open").forEach(function (d) { d.classList.remove("open"); });
+    }
   });
 
   parseHash();

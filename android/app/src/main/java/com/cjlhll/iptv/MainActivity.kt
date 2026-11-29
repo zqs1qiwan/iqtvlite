@@ -165,16 +165,23 @@ fun MainScreen() {
                 val expectedVersion = SourceStore.beginChange(context)
                 if (generation != requestGeneration) return@launch
                 if (save) Toast.makeText(context, AppStrings.tr("正在加载直播源...", "Loading playlist..."), Toast.LENGTH_SHORT).show()
-                val client = NetUtil.okHttpClient.newBuilder()
-                    .callTimeout(30, TimeUnit.SECONDS)
-                    .build()
-                val ua = sourceUa.ifBlank { Prefs.getGlobalUserAgent(context) }.ifBlank { HttpStreamAddress.DEFAULT_USER_AGENT }
-                val call = client.newCall(Request.Builder().url(trimmedUrl).header("User-Agent", ua).build())
-                sourceCall = call
-                val content = withContext(Dispatchers.IO) {
-                    call.execute().use { response ->
-                        if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
-                        response.body?.string() ?: throw IOException("empty response")
+                val content = if (PlaylistSources.isLocalSourceUrl(trimmedUrl)) {
+                    withContext(Dispatchers.IO) {
+                        PlaylistCache.read(context, PlaylistCache.fileNameForSource(trimmedUrl))
+                            ?: throw IOException("Local playlist not found")
+                    }
+                } else {
+                    val client = NetUtil.okHttpClient.newBuilder()
+                        .callTimeout(30, TimeUnit.SECONDS)
+                        .build()
+                    val ua = sourceUa.ifBlank { Prefs.getGlobalUserAgent(context) }.ifBlank { HttpStreamAddress.DEFAULT_USER_AGENT }
+                    val call = client.newCall(Request.Builder().url(trimmedUrl).header("User-Agent", ua).build())
+                    sourceCall = call
+                    withContext(Dispatchers.IO) {
+                        call.execute().use { response ->
+                            if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
+                            response.body?.string() ?: throw IOException("empty response")
+                        }
                     }
                 }
                 val detectedEpg = HttpStreamAddress.extractM3uExtras(content).headerEpgUrl.orEmpty()
