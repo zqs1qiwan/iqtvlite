@@ -31,6 +31,7 @@ public final class LegacySetupActivity extends Activity {
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private LegacyLanServer lanServer;
     private EditText urlInput;
+    private EditText epgInput;
     private TextView lanUrlView;
     private TextView statusView;
     private Button playBtn;
@@ -161,6 +162,26 @@ public final class LegacySetupActivity extends Activity {
         String savedUrl = LegacyPrefs.getLiveUrl(this);
         if (!"local://legacy".equals(savedUrl)) urlInput.setText(savedUrl);
         right.addView(urlInput);
+
+        epgInput = new EditText(this);
+        epgInput.setHint("EPG 节目单 XMLTV URL（可选，支持 M3U 自动识别）");
+        epgInput.setSingleLine(true);
+        epgInput.setTextColor(LegacyUiTokens.TEXT_PRIMARY);
+        epgInput.setHintTextColor(LegacyUiTokens.TEXT_MUTED);
+        GradientDrawable epgBg = new GradientDrawable();
+        epgBg.setColor(LegacyUiTokens.SURFACE_INPUT);
+        epgBg.setCornerRadius(dp(2));
+        epgBg.setStroke(Math.max(1, dp(1)), LegacyUiTokens.DIVIDER);
+        epgInput.setBackground(epgBg);
+        epgInput.setPadding(dp(14), dp(12), dp(14), dp(12));
+        LinearLayout.LayoutParams epgLp = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        epgLp.topMargin = dp(10);
+        epgInput.setLayoutParams(epgLp);
+        epgInput.setText(LegacyPrefs.getEpgUrl(this));
+        right.addView(epgInput);
 
         statusView = new TextView(this);
         statusView.setTextColor(LegacyUiTokens.BRAND_LITE_BLUE);
@@ -330,6 +351,11 @@ public final class LegacySetupActivity extends Activity {
                     }
                     LegacyPrefs.writePlaylist(LegacySetupActivity.this, body);
                     LegacyPrefs.setLiveUrl(LegacySetupActivity.this, url);
+                    String manualEpg = epgInput != null ? epgInput.getText().toString().trim() : "";
+                    String effectiveEpg = manualEpg.isEmpty() ? LegacyM3uParser.extractEpgUrl(body) : manualEpg;
+                    if (!effectiveEpg.isEmpty()) {
+                        LegacyPrefs.setEpgUrl(LegacySetupActivity.this, effectiveEpg);
+                    }
                     LegacyPrefs.setLastIndex(LegacySetupActivity.this, 0);
                     LegacyPrefs.setLastTitle(LegacySetupActivity.this, parsed.get(0).title);
                     mainHandler.post(new Runnable() {

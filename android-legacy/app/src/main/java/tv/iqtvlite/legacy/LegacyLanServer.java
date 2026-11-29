@@ -97,8 +97,10 @@ public final class LegacyLanServer {
             if (Method.POST.equals(session.getMethod()) && "/api/push".equals(path)) {
                 JSONObject body = readJson(session);
                 String url = body.optString("liveSource", "").trim();
+                String epgUrl = body.optString("epgSource", "").trim();
                 if (url.isEmpty()) return jsonErr("请输入直播源 URL");
                 LegacyPrefs.setLiveUrl(appContext, url);
+                if (!epgUrl.isEmpty()) LegacyPrefs.setEpgUrl(appContext, epgUrl);
                 if (listener != null) listener.onSourceUrlPushed(url);
                 return jsonOk("{\"ok\":true}");
             }
@@ -111,8 +113,13 @@ public final class LegacyLanServer {
                 if (!LegacyPrefs.writePlaylist(appContext, content)) {
                     return jsonErr("保存本地播放列表失败");
                 }
+                String extractedEpg = LegacyM3uParser.extractEpgUrl(content);
+                if (!extractedEpg.isEmpty()) {
+                    LegacyPrefs.setEpgUrl(appContext, extractedEpg);
+                }
                 LegacyPrefs.setLiveUrl(appContext, "local://legacy");
                 LegacyPrefs.setLastIndex(appContext, 0);
+                LegacyPrefs.setLastTitle(appContext, parsed.get(0).title);
                 if (listener != null) listener.onPlaylistUploaded(parsed.size());
                 return jsonOk("{\"ok\":true,\"channelCount\":" + parsed.size() + "}");
             }
@@ -166,7 +173,8 @@ public final class LegacyLanServer {
                 + "input{background:#0d131f;color:#fff;border:1px solid #2e3b52}button{background:#2f6bff;color:#fff;border:0;font-weight:600}"
                 + "#msg{margin-top:10px;color:#7dd3fc;font-size:14px}</style></head><body>"
                 + "<div class='card'><h2>推送在线源 URL（M3U / TXT）</h2>"
-                + "<input id='url' type='url' placeholder='http://.../playlist.m3u' />"
+                + "<input id='url' type='url' placeholder='直播源 http://.../playlist.m3u' />"
+                + "<input id='epg' type='url' placeholder='EPG 节目单 XMLTV URL（可选）' />"
                 + "<button onclick='pushUrl()'>推送并立即播放</button></div>"
                 + "<div class='card'><h2>直接上传本地 .m3u / .txt 文件</h2>"
                 + "<input id='file' type='file' accept='.m3u,.m3u8,.txt,text/plain' />"
@@ -174,7 +182,8 @@ public final class LegacyLanServer {
                 + "<div id='msg'></div>"
                 + "<script>function show(t){document.getElementById('msg').textContent=t}"
                 + "async function pushUrl(){var u=document.getElementById('url').value.trim();if(!u)return show('请输入 URL');"
-                + "var r=await fetch('/api/push',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({liveSource:u})});"
+                + "var e=document.getElementById('epg').value.trim();"
+                + "var r=await fetch('/api/push',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({liveSource:u,epgSource:e})});"
                 + "var d=await r.json();show(d.ok?'已推送到电视正在开播':'失败: '+(d.error||''))}"
                 + "function uploadFile(){var f=document.getElementById('file').files[0];if(!f)return show('请先选择文件');"
                 + "var rd=new FileReader();rd.onload=async function(){"

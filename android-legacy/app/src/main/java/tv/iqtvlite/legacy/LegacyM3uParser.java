@@ -29,6 +29,9 @@ public final class LegacyM3uParser {
         String currentGroup = "默认频道";
         String currentUa = "";
         String currentRef = "";
+        String currentLogo = "";
+        String currentTvgId = "";
+        String currentTvgName = "";
 
         BufferedReader reader = new BufferedReader(new StringReader(content));
         String rawLine;
@@ -40,12 +43,21 @@ public final class LegacyM3uParser {
                 if (line.startsWith("#EXTINF")) {
                     currentUa = "";
                     currentRef = "";
+                    currentLogo = "";
+                    currentTvgId = "";
+                    currentTvgName = "";
                     Matcher m = ATTR_PATTERN.matcher(line);
                     while (m.find()) {
                         String k = m.group(1).toLowerCase(Locale.US);
                         String v = m.group(2).trim();
                         if ("group-title".equals(k) && !v.isEmpty()) {
                             currentGroup = v;
+                        } else if ("tvg-logo".equals(k) && !v.isEmpty()) {
+                            currentLogo = v;
+                        } else if ("tvg-id".equals(k) && !v.isEmpty()) {
+                            currentTvgId = v;
+                        } else if ("tvg-name".equals(k) && !v.isEmpty()) {
+                            currentTvgName = v;
                         } else if (("http-user-agent".equals(k) || "user-agent".equals(k)) && !v.isEmpty()) {
                             currentUa = v;
                         } else if (("http-referrer".equals(k) || "http-referer".equals(k) || "referer".equals(k)) && !v.isEmpty()) {
@@ -85,25 +97,62 @@ public final class LegacyM3uParser {
                         continue;
                     }
                     if (isStreamUrl(right)) {
-                        addStream(out, left.isEmpty() ? "未命名频道" : left, right, currentGroup, currentUa, currentRef);
+                        addStream(out, left.isEmpty() ? "未命名频道" : left, right, currentGroup, currentUa, currentRef, currentLogo, currentTvgId, currentTvgName);
                         currentTitle = null;
                         currentUa = "";
                         currentRef = "";
+                        currentLogo = "";
+                        currentTvgId = "";
+                        currentTvgName = "";
                         continue;
                     }
                 }
 
                 if (isStreamUrl(line)) {
                     String title = (currentTitle != null && !currentTitle.isEmpty()) ? currentTitle : "频道 " + (out.size() + 1);
-                    addStream(out, title, line, currentGroup, currentUa, currentRef);
+                    addStream(out, title, line, currentGroup, currentUa, currentRef, currentLogo, currentTvgId, currentTvgName);
                     currentTitle = null;
                     currentUa = "";
                     currentRef = "";
+                    currentLogo = "";
+                    currentTvgId = "";
+                    currentTvgName = "";
                 }
             }
         } catch (IOException ignored) {
         }
         return out;
+    }
+
+    /** 从 `#EXTM3U` 头部提取 `url-tvg` / `x-tvg-url` 节目单地址。 */
+    public static String extractEpgUrl(String content) {
+        if (content == null || content.isEmpty()) return "";
+        BufferedReader reader = new BufferedReader(new StringReader(content));
+        String line;
+        try {
+            int checked = 0;
+            while ((line = reader.readLine()) != null && checked < 6) {
+                String trimmed = line.trim();
+                if (trimmed.isEmpty()) continue;
+                checked++;
+                if (trimmed.startsWith("#EXTM3U")) {
+                    Matcher m = ATTR_PATTERN.matcher(trimmed);
+                    while (m.find()) {
+                        String k = m.group(1).toLowerCase(Locale.US);
+                        if ("url-tvg".equals(k) || "x-tvg-url".equals(k) || "tvg-url".equals(k)) {
+                            String raw = m.group(2).trim();
+                            if (!raw.isEmpty()) {
+                                int comma = raw.indexOf(',');
+                                return comma > 0 ? raw.substring(0, comma).trim() : raw;
+                            }
+                        }
+                    }
+                    break;
+                }
+            }
+        } catch (IOException ignored) {
+        }
+        return "";
     }
 
     private static void addStream(
@@ -112,7 +161,10 @@ public final class LegacyM3uParser {
         String rawUrl,
         String group,
         String extUa,
-        String extRef
+        String extRef,
+        String logo,
+        String tvgId,
+        String tvgName
     ) {
         String cleanUrl = rawUrl;
         String ua = extUa == null ? "" : extUa;
@@ -135,7 +187,7 @@ public final class LegacyM3uParser {
             }
         }
         if (!cleanUrl.isEmpty()) {
-            out.add(new LegacyChannel(title, cleanUrl, group, ua, ref));
+            out.add(new LegacyChannel(title, cleanUrl, group, ua, ref, logo, tvgId, tvgName));
         }
     }
 

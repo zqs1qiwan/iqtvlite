@@ -19,6 +19,9 @@ public final class LegacyChannelGroup {
         public final int number;
         public final String title;
         public final String group;
+        public final String logo;
+        public final String tvgId;
+        public final String tvgName;
         public final List<LegacyChannel> sources;
 
         public Entry(int number, String title, String group, List<LegacyChannel> sources) {
@@ -26,6 +29,17 @@ public final class LegacyChannelGroup {
             this.title = title;
             this.group = group;
             this.sources = Collections.unmodifiableList(sources);
+            String foundLogo = "";
+            String foundId = "";
+            String foundName = "";
+            for (LegacyChannel s : sources) {
+                if (foundLogo.isEmpty() && !s.logo.isEmpty()) foundLogo = s.logo;
+                if (foundId.isEmpty() && !s.tvgId.isEmpty()) foundId = s.tvgId;
+                if (foundName.isEmpty() && !s.tvgName.isEmpty()) foundName = s.tvgName;
+            }
+            this.logo = foundLogo;
+            this.tvgId = foundId;
+            this.tvgName = foundName;
         }
 
         public LegacyChannel sourceAt(int idx) {

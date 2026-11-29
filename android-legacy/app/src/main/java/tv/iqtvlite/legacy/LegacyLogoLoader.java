@@ -1,0 +1,218 @@
+package tv.iqtvlite.legacy;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.LruCache;
+import android.view.View;
+import android.widget.ImageView;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.nio.charset.Charset;
+import java.security.MessageDigest;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.Response;
+
+/**
+ * 低内存台标加载器（Android 4.2+ 友好：2MB LRU 内存缓存 + 磁盘缓存 + 96px 二次采样）。
+ */
+public final class LegacyLogoLoader {
+    private static final int MAX_DIM_PX = 96;
+    private static final Charset UTF8 = Charset.forName("UTF-8");
+
+    private final File diskDir;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private final ExecutorService executor = Executors.newFixedThreadPool(2);
+    private final OkHttpClient client = Tls12SocketFactory.createHttpClient();
+    private final Set<String> inFlight = Collections.synchronizedSet(new HashSet<String>());
+    private final LruCache<String, Bitmap> memCache = new LruCache<String, Bitmap>(2 * 1024 * 1024) {
+        @Override
+        protected int sizeOf(String key, Bitmap value) {
+            return value.getByteCount();
+        }
+    };
+
+    public LegacyLogoLoader(Context ctx) {
+        diskDir = new File(ctx.getApplicationContext().getCacheDir(), "logos");
+        if (!diskDir.exists()) {
+            diskDir.mkdirs();
+        }
+    }
+
+    public void load(final ImageView target, final String url) {
+        if (target == null) return;
+        String clean = url == null ? "" : url.trim();
+        if (clean.isEmpty()) {
+            target.setTag(null);
+            target.setImageDrawable(null);
+            target.setVisibility(View.GONE);
+            return;
+        }
+        target.setTag(clean);
+        Bitmap cached = memCache.get(clean);
+        if (cached != null) {
+            target.setImageBitmap(cached);
+            target.setVisibility(View.VISIBLE);
+            return;
+        }
+        target.setImageDrawable(null);
+        target.setVisibility(View.INVISIBLE);
+
+        if (!inFlight.add(clean)) {
+            executor.submit(new Runnable() {
+                @Override
+                public void run() {
+                    final Bitmap retry = loadFromDisk(clean);
+                    if (retry != null) {
+                        memCache.put(clean, retry);
+                        postIfMatching(target, clean, retry);
+                    }
+                }
+            });
+            return;
+        }
+
+        executor.submit(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    Bitmap bmp = loadFromDisk(clean);
+                    if (bmp == null && (clean.startsWith("http://") || clean.startsWith("https://"))) {
+                        bmp = fetchAndCache(clean);
+                    }
+                    if (bmp != null) {
+                        memCache.put(clean, bmp);
+                        postIfMatching(target, clean, bmp);
+                    } else {
+                        mainHandler.post(new Runnable() {
+                            @Override
+                            public void run() {
+                                if (clean.equals(target.getTag())) {
+                                    target.setVisibility(View.GONE);
+                                }
+                            }
+                        });
+                    }
+                } finally {
+                    inFlight.remove(clean);
+                }
+            }
+        });
+    }
+
+    private void postIfMatching(final ImageView target, final String url, final Bitmap bmp) {
+        mainHandler.post(new Runnable() {
+            @Override
+            public void run() {
+                if (url.equals(target.getTag())) {
+                    target.setImageBitmap(bmp);
+                    target.setVisibility(View.VISIBLE);
+                }
+            }
+        });
+    }
+
+    private Bitmap loadFromDisk(String url) {
+        File file = cacheFileFor(url);
+        if (!file.isFile() || file.length() <= 0 || file.length() > 2 * 1024 * 1024) return null;
+        FileInputStream fis = null;
+        try {
+            fis = new FileInputStream(file);
+            byte[] data = readBytes(fis);
+            return decodeSampled(data);
+        } catch (Exception ignored) {
+            return null;
+        } finally {
+            if (fis != null) try { fis.close(); } catch (Exception ignored) {}
+        }
+    }
+
+    private Bitmap fetchAndCache(String url) {
+        Request req = new Request.Builder()
+            .url(url)
+            .header("User-Agent", "IQTVLiteLegacy/1.0")
+            .build();
+        Response resp = null;
+        try {
+            resp = client.newCall(req).execute();
+            if (!resp.isSuccessful() || resp.body() == null) return null;
+            byte[] data = resp.body().bytes();
+            if (data.length == 0 || data.length > 2 * 1024 * 1024) return null;
+            Bitmap bmp = decodeSampled(data);
+            if (bmp == null) return null;
+            File out = cacheFileFor(url);
+            FileOutputStream fos = null;
+            try {
+                fos = new FileOutputStream(out);
+                fos.write(data);
+            } catch (Exception ignored) {
+            } finally {
+                if (fos != null) try { fos.close(); } catch (Exception ignored) {}
+            }
+            return bmp;
+        } catch (Exception ignored) {
+            return null;
+        } finally {
+            if (resp != null) resp.close();
+        }
+    }
+
+    private static Bitmap decodeSampled(byte[] data) {
+        BitmapFactory.Options bounds = new BitmapFactory.Options();
+        bounds.inJustDecodeBounds = true;
+        BitmapFactory.decodeByteArray(data, 0, data.length, bounds);
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null;
+
+        int sample = 1;
+        while ((bounds.outWidth / sample) > MAX_DIM_PX * 2 || (bounds.outHeight / sample) > MAX_DIM_PX * 2) {
+            sample *= 2;
+        }
+        BitmapFactory.Options opts = new BitmapFactory.Options();
+        opts.inSampleSize = sample;
+        opts.inPreferredConfig = Bitmap.Config.RGB_565;
+        return BitmapFactory.decodeByteArray(data, 0, data.length, opts);
+    }
+
+    private File cacheFileFor(String url) {
+        return new File(diskDir, sha1(url) + ".img");
+    }
+
+    private static String sha1(String input) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-1").digest(input.getBytes(UTF8));
+            StringBuilder sb = new StringBuilder(digest.length * 2);
+            for (byte b : digest) {
+                sb.append(Character.forDigit((b >> 4) & 0xF, 16));
+                sb.append(Character.forDigit(b & 0xF, 16));
+            }
+            return sb.toString();
+        } catch (Exception e) {
+            return Integer.toHexString(input.hashCode());
+        }
+    }
+
+    private static byte[] readBytes(InputStream is) throws Exception {
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        byte[] buf = new byte[4096];
+        int n;
+        while ((n = is.read(buf)) > 0) {
+            baos.write(buf, 0, n);
+        }
+        return baos.toByteArray();
+    }
+
+    public void shutdown() {
+        executor.shutdownNow();
+    }
+}

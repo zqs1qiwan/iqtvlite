@@ -18,12 +18,15 @@ public final class LegacyPrefs {
 
     private static final String PREF_NAME = "iqtvlite_legacy";
     private static final String KEY_LIVE_URL = "live_url";
+    private static final String KEY_EPG_URL = "epg_url";
+    private static final String KEY_EPG_UPDATED_MS = "epg_updated_ms";
     private static final String KEY_LAST_INDEX = "last_index";
     private static final String KEY_LAST_TITLE = "last_title";
     private static final String KEY_FAVORITES = "favorite_titles";
     private static final String KEY_ASPECT_MODE = "aspect_mode";
     private static final String KEY_SHOW_CLOCK = "show_clock";
     private static final String PLAYLIST_FILE = "legacy_playlist.m3u";
+    private static final String EPG_CACHE_FILE = "legacy_epg_cache.txt";
     private static final Charset UTF8 = Charset.forName("UTF-8");
 
     private LegacyPrefs() {}
@@ -38,6 +41,26 @@ public final class LegacyPrefs {
 
     public static void setLiveUrl(Context ctx, String url) {
         prefs(ctx).edit().putString(KEY_LIVE_URL, url == null ? "" : url.trim()).apply();
+    }
+
+    public static String getEpgUrl(Context ctx) {
+        return prefs(ctx).getString(KEY_EPG_URL, "");
+    }
+
+    public static void setEpgUrl(Context ctx, String url) {
+        prefs(ctx).edit().putString(KEY_EPG_URL, url == null ? "" : url.trim()).apply();
+    }
+
+    public static long getEpgUpdatedMs(Context ctx) {
+        return prefs(ctx).getLong(KEY_EPG_UPDATED_MS, 0L);
+    }
+
+    public static void setEpgUpdatedMs(Context ctx, long ms) {
+        prefs(ctx).edit().putLong(KEY_EPG_UPDATED_MS, ms).apply();
+    }
+
+    public static File getEpgCacheFile(Context ctx) {
+        return new File(ctx.getApplicationContext().getFilesDir(), EPG_CACHE_FILE);
     }
 
     public static int getLastIndex(Context ctx) {
