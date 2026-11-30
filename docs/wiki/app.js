@@ -59,18 +59,10 @@
     var isEn = state.lang === "en";
     var topUniT = document.getElementById("topDlUniT");
     var topUniD = document.getElementById("topDlUniD");
-    var topV8T = document.getElementById("topDlV8T");
-    var topV8D = document.getElementById("topDlV8D");
-    var topV7T = document.getElementById("topDlV7T");
-    var topV7D = document.getElementById("topDlV7D");
     var topLegT = document.getElementById("topDlLegacyT");
     var topLegD = document.getElementById("topDlLegacyD");
     if (topUniT) topUniT.textContent = isEn ? "Universal (Recommended)" : "通用版（推荐）";
     if (topUniD) topUniD.textContent = isEn ? "Android 7.0+ · 64-bit + 32-bit" : "Android 7.0+ · 64 位 + 32 位";
-    if (topV8T) topV8T.textContent = isEn ? "64-bit (arm64-v8a)" : "64 位 (arm64-v8a)";
-    if (topV8D) topV8D.textContent = "Android 7.0+";
-    if (topV7T) topV7T.textContent = isEn ? "32-bit (armeabi-v7a)" : "32 位 (armeabi-v7a)";
-    if (topV7D) topV7D.textContent = "Android 7.0+";
     if (topLegT) topLegT.textContent = isEn ? "Legacy Android 32-bit" : "老安卓 32 位";
     if (topLegD) topLegD.textContent = "Android 4.2 ~ 6.0";
     applyLatestVersion();

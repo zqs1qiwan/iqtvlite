@@ -50,8 +50,6 @@ window.WIKI_DATA = {
               <button type="button" class="hero-btn primary dl-toggle">⬇ 下载最新 APK <span data-latest-version="paren"></span> ▾</button>
               <div class="dl-menu">
                 <a href="https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-latest.apk" target="_blank" rel="noopener"><strong>通用版（推荐）</strong><span>Android 7.0+ · 64 位 + 32 位</span></a>
-                <a href="https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-arm64-v8a-latest.apk" target="_blank" rel="noopener"><strong>64 位 (arm64-v8a)</strong><span>Android 7.0+</span></a>
-                <a href="https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-armeabi-v7a-latest.apk" target="_blank" rel="noopener"><strong>32 位 (armeabi-v7a)</strong><span>Android 7.0+</span></a>
                 <a href="https://github.com/zqs1qiwan/iqtvlite/releases/download/legacy-latest/IQTV-Lite-android4-legacy-latest.apk" target="_blank" rel="noopener"><strong>老安卓 32 位</strong><span>Android 4.2 ~ 6.0</span></a>
               </div>
             </div>
@@ -70,7 +68,7 @@ window.WIKI_DATA = {
           <div class="qs-step">
             <div class="qs-num">1</div>
             <h3>选择版本并安装</h3>
-            <p>按设备选用通用版 / <code>arm64-v8a</code> / <code>armeabi-v7a</code> 安装包，通过 U 盘或 ADB 安装至电视盒子。</p>
+            <p>按设备系统选用<strong>通用版</strong>（Android 7.0+）或<strong>老安卓 32 位版</strong>（Android 4.2 ~ 6.0），通过 U 盘或 ADB 安装至电视盒子。</p>
           </div>
           <div class="qs-step">
             <div class="qs-num">2</div>
@@ -391,8 +389,6 @@ rtp://239.3.1.240:8000</code></pre>
               <button type="button" class="hero-btn primary dl-toggle">⬇ Download Latest APK <span data-latest-version="paren"></span> ▾</button>
               <div class="dl-menu">
                 <a href="https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-latest.apk" target="_blank" rel="noopener"><strong>Universal (Recommended)</strong><span>Android 7.0+ · 64-bit + 32-bit</span></a>
-                <a href="https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-arm64-v8a-latest.apk" target="_blank" rel="noopener"><strong>64-bit (arm64-v8a)</strong><span>Android 7.0+</span></a>
-                <a href="https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-armeabi-v7a-latest.apk" target="_blank" rel="noopener"><strong>32-bit (armeabi-v7a)</strong><span>Android 7.0+</span></a>
                 <a href="https://github.com/zqs1qiwan/iqtvlite/releases/download/legacy-latest/IQTV-Lite-android4-legacy-latest.apk" target="_blank" rel="noopener"><strong>Legacy Android 32-bit</strong><span>Android 4.2 ~ 6.0</span></a>
               </div>
             </div>
@@ -411,7 +407,7 @@ rtp://239.3.1.240:8000</code></pre>
           <div class="qs-step">
             <div class="qs-num">1</div>
             <h3>Choose Build &amp; Install</h3>
-            <p>Pick Universal, <code>arm64-v8a</code>, or <code>armeabi-v7a</code> APK and sideload via USB drive or <code>adb install -r</code>.</p>
+            <p>Pick the <strong>Universal</strong> APK (Android 7.0+) or <strong>Legacy Android 32-bit</strong> APK (Android 4.2 ~ 6.0) and sideload via USB drive or <code>adb install -r</code>.</p>
           </div>
           <div class="qs-step">
             <div class="qs-num">2</div>

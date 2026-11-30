@@ -130,10 +130,8 @@
 
 ## 📦 安装与快速开始
 
-1. 根据设备的安卓版本与架构前往 [**GitHub Releases 最新版本**](https://github.com/zqs1qiwan/iqtvlite/releases/latest) 下载：
+1. 根据设备系统版本选择对应安装包下载：
    - **通用版（推荐）**：[**`IQTV-Lite-latest.apk`**](https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-latest.apk)（Android 7.0+ · 64 位 + 32 位）
-   - **64 位 (`arm64-v8a`)**：[**`IQTV-Lite-arm64-v8a-latest.apk`**](https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-arm64-v8a-latest.apk)（Android 7.0+）
-   - **32 位 (`armeabi-v7a`)**：[**`IQTV-Lite-armeabi-v7a-latest.apk`**](https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-armeabi-v7a-latest.apk)（Android 7.0+）
    - **老安卓 32 位**：[**`IQTV-Lite-android4-legacy-latest.apk`**](https://github.com/zqs1qiwan/iqtvlite/releases/download/legacy-latest/IQTV-Lite-android4-legacy-latest.apk)（Android 4.2 ~ 6.0）
 2. 通过 U 盘安装到电视/盒子，或执行 `adb install -r IQTV-Lite-latest.apk`。
 3. **首次开机两步向导**：首次启动先选择界面语言（**简体中文 / English**），随后进入极简 **「首次使用设置」** 引导页——同一 Wi-Fi 下手机扫码推送直播源后电视将**自动加载开播**，也可直接在右侧手动填写 **直播源地址（M3U / TXT）** 与 **EPG 节目单地址（可选）** 后点击「保存并开始播放」。

@@ -275,26 +275,16 @@ jobs:
           VER_NAME="${VER_NAME#v}"
           VER_CODE="${{ inputs.release_version_code }}"
           echo "version=$VER_NAME" >> "$GITHUB_OUTPUT"
-          (cd android && ./gradlew :app:assembleRelease -PISOLATED_TEST_PACKAGE=false -PENABLE_ABI_SPLITS=true -PAPP_VERSION_NAME="$VER_NAME" -PAPP_VERSION_CODE="$VER_CODE" --stacktrace)
+          (cd android && ./gradlew :app:assembleRelease -PISOLATED_TEST_PACKAGE=false -PENABLE_ABI_SPLITS=false -PAPP_VERSION_NAME="$VER_NAME" -PAPP_VERSION_CODE="$VER_CODE" --stacktrace)
           REL_DIR="android/app/build/outputs/apk/release"
-          UNI_APK="$REL_DIR/app-universal-release.apk"
-          V8_APK="$REL_DIR/app-arm64-v8a-release.apk"
-          V7_APK="$REL_DIR/app-armeabi-v7a-release.apk"
-          test -s "$UNI_APK" && test -s "$V8_APK" && test -s "$V7_APK"
+          UNI_APK="$REL_DIR/app-release.apk"
+          test -s "$UNI_APK"
           python3 scripts/verify_apk.py "$UNI_APK"
-          python3 scripts/verify_apk.py "$V8_APK" --abi arm64-v8a
-          python3 scripts/verify_apk.py "$V7_APK" --abi armeabi-v7a
-          for apk in "$UNI_APK" "$V8_APK" "$V7_APK"; do
-            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$apk"
-            "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | grep -E 'package:|native-code:|sdkVersion|targetSdkVersion|application-label:'
-          done
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$UNI_APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$UNI_APK" | grep -E 'package:|native-code:|sdkVersion|targetSdkVersion|application-label:'
           mkdir -p "$RUNNER_TEMP/release-assets"
           cp "$UNI_APK" "$RUNNER_TEMP/release-assets/IQTV-Lite-v${VER_NAME}.apk"
           cp "$UNI_APK" "$RUNNER_TEMP/release-assets/IQTV-Lite-latest.apk"
-          cp "$V8_APK" "$RUNNER_TEMP/release-assets/IQTV-Lite-v${VER_NAME}-arm64-v8a.apk"
-          cp "$V8_APK" "$RUNNER_TEMP/release-assets/IQTV-Lite-arm64-v8a-latest.apk"
-          cp "$V7_APK" "$RUNNER_TEMP/release-assets/IQTV-Lite-v${VER_NAME}-armeabi-v7a.apk"
-          cp "$V7_APK" "$RUNNER_TEMP/release-assets/IQTV-Lite-armeabi-v7a-latest.apk"
 
       - name: Upload official release APK artifact (manual dispatch)
         if: github.event_name == 'workflow_dispatch' && inputs.build_release_apk
@@ -322,10 +312,6 @@ jobs:
           files: |
             ${{ runner.temp }}/release-assets/IQTV-Lite-v${{ steps.release_build.outputs.version }}.apk
             ${{ runner.temp }}/release-assets/IQTV-Lite-latest.apk
-            ${{ runner.temp }}/release-assets/IQTV-Lite-v${{ steps.release_build.outputs.version }}-arm64-v8a.apk
-            ${{ runner.temp }}/release-assets/IQTV-Lite-arm64-v8a-latest.apk
-            ${{ runner.temp }}/release-assets/IQTV-Lite-v${{ steps.release_build.outputs.version }}-armeabi-v7a.apk
-            ${{ runner.temp }}/release-assets/IQTV-Lite-armeabi-v7a-latest.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -339,10 +325,6 @@ jobs:
           files: |
             ${{ runner.temp }}/release-assets/IQTV-Lite-latest.apk
             ${{ runner.temp }}/release-assets/IQTV-Lite-v${{ steps.release_build.outputs.version }}.apk
-            ${{ runner.temp }}/release-assets/IQTV-Lite-arm64-v8a-latest.apk
-            ${{ runner.temp }}/release-assets/IQTV-Lite-v${{ steps.release_build.outputs.version }}-arm64-v8a.apk
-            ${{ runner.temp }}/release-assets/IQTV-Lite-armeabi-v7a-latest.apk
-            ${{ runner.temp }}/release-assets/IQTV-Lite-v${{ steps.release_build.outputs.version }}-armeabi-v7a.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
