@@ -74,25 +74,37 @@ object EpgRepository {
             val client = NetUtil.ipv4OkHttpClient.newBuilder()
                 .callTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
                 .build()
-            client.newCall(Request.Builder().url(source).build()).execute().use { response ->
-                require(response.isSuccessful) { "HTTP ${response.code}" }
-                val body = requireNotNull(response.body)
-                require(body.contentLength() <= 32L * 1024 * 1024) { "EPG response too large" }
-                body.byteStream().use { input ->
-                    candidate.outputStream().use { output ->
-                        val buffer = ByteArray(16384)
-                        var total = 0L
-                        while (true) {
-                            val count = input.read(buffer)
-                            if (count < 0) break
-                            total += count
-                            require(total <= 32L * 1024 * 1024) { "EPG response too large" }
-                            output.write(buffer, 0, count)
+            fun downloadAndParse(targetUrl: String): EpgData {
+                client.newCall(Request.Builder().url(targetUrl).build()).execute().use { response ->
+                    require(response.isSuccessful) { "HTTP ${response.code}" }
+                    val body = requireNotNull(response.body)
+                    require(body.contentLength() <= 32L * 1024 * 1024) { "EPG response too large" }
+                    body.byteStream().use { input ->
+                        candidate.outputStream().use { output ->
+                            val buffer = ByteArray(16384)
+                            var total = 0L
+                            while (true) {
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                total += count
+                                require(total <= 32L * 1024 * 1024) { "EPG response too large" }
+                                output.write(buffer, 0, count)
+                            }
                         }
                     }
                 }
+                return XmlTvParser.parseFile(candidate)
             }
-            val parsed = XmlTvParser.parseFile(candidate)
+            val parsed = try {
+                downloadAndParse(source)
+            } catch (primaryErr: Exception) {
+                val fallbackUrl = BackgroundSourceUpdater.DEFAULT_FALLBACK_EPG_URL
+                if (source.equals(fallbackUrl, ignoreCase = true) || hasSql) {
+                    throw primaryErr
+                }
+                Log.w("EPG", "primary EPG failed (${primaryErr.message}), falling back to default EPG")
+                downloadAndParse(fallbackUrl)
+            }
             if (!EpgSqlStore.replaceAll(context, source, parsed)) {
                 return@withContext EpgLoadResult.Failure(source, "source changed before commit")
             }

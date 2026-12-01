@@ -106,6 +106,8 @@ object HttpStreamAddress {
         val perRawUrlHeaders: Map<String, Map<String, String>>,
         val perEntryHeaders: List<Map<String, String>> = emptyList(),
         val perEntryExtGrp: List<String?> = emptyList(),
+        val headerCatchupMode: String? = null,
+        val headerCatchupSource: String? = null,
     )
 
     private val extinfAttrRegex = Regex("""([A-Za-z0-9_-]+)\s*=\s*"([^"]*)"""")
@@ -153,6 +155,8 @@ object HttpStreamAddress {
 
     fun extractM3uExtras(content: String): M3uExtras {
         var headerEpg: String? = null
+        var headerCatchupMode: String? = null
+        var headerCatchupSource: String? = null
         val perUrl = HashMap<String, Map<String, String>>()
         val perEntry = ArrayList<Map<String, String>>()
         val perExtGrp = ArrayList<String?>()
@@ -167,6 +171,15 @@ object HttpStreamAddress {
                 line.startsWith("#EXTM3U", ignoreCase = true) -> {
                     if (headerEpg == null) {
                         headerEpg = extractHeaderEpgUrl(line)
+                    }
+                    for (m in extinfAttrRegex.findAll(line)) {
+                        val k = m.groupValues[1].trim().lowercase()
+                        val v = m.groupValues[2].trim()
+                        if (v.isEmpty()) continue
+                        when (k) {
+                            "catchup" -> if (headerCatchupMode == null) headerCatchupMode = v
+                            "catchup-source" -> if (headerCatchupSource == null) headerCatchupSource = v
+                        }
                     }
                 }
                 line.startsWith("#EXTGRP:", ignoreCase = true) -> {
@@ -240,6 +253,8 @@ object HttpStreamAddress {
             perRawUrlHeaders = perUrl,
             perEntryHeaders = perEntry,
             perEntryExtGrp = perExtGrp,
+            headerCatchupMode = headerCatchupMode,
+            headerCatchupSource = headerCatchupSource,
         )
     }
 }

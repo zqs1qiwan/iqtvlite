@@ -966,6 +966,7 @@ fun VideoPlayerScreen(
     var selectionRecoveryEpoch by remember { mutableIntStateOf(0) }
     var recoveryRefreshedEpoch by remember { mutableIntStateOf(-1) }
     var recoveryAttemptCount by remember { mutableIntStateOf(0) }
+    var playbackErrorState by remember { mutableStateOf<Triple<String, String, String>?>(null) }
 
     LaunchedEffect(channelGroups) { sidebarController.setChannelGroups(channelGroups) }
     LaunchedEffect(currentGroupIndex, currentVariantIndex) {
@@ -1269,6 +1270,7 @@ fun VideoPlayerScreen(
 
     fun prepareRequest(p: ExoPlayer, request: MediaPlaybackRequest): PreparedPlayback? {
         if (request.streamUrl.isBlank()) return null
+        playbackErrorState = null
         rebuildState[0] = request
         return StreamPlayback.prepare(
             p, context, request, playbackIntent,
@@ -1401,7 +1403,18 @@ fun VideoPlayerScreen(
 
     DisposableEffect(Unit) {
         StreamPlayback.setRebuildHandler { _, soft -> rebuildPlayer(soft) }
-        onDispose { StreamPlayback.setRebuildHandler(null) }
+        StreamPlayback.setWatchdogGiveUpHandler { _, msg ->
+            runCatching { player?.stop() }
+            channelSwitch.hide()
+            val chTitle = rebuildState[0]?.channel?.title
+                ?: playingGroup?.displayTitle
+                ?: AppStrings.tr(appLanguage, "当前频道", "Current channel")
+            playbackErrorState = Triple(chTitle, "FIRST_FRAME_TIMEOUT", msg)
+        }
+        onDispose {
+            StreamPlayback.setRebuildHandler(null)
+            StreamPlayback.setWatchdogGiveUpHandler(null)
+        }
     }
 
     DisposableEffect(lifecycleOwner) {
@@ -1641,9 +1654,11 @@ fun VideoPlayerScreen(
         )
     }
 
-    LaunchedEffect(playlistFileName, url, title, player) {
+    LaunchedEffect(playlistFileName, url, title) {
+        if (channelGroups.isNotEmpty()) return@LaunchedEffect
         val liveSource = Prefs.getLiveSource(context)
-        val fileName = playlistFileName?.takeIf { it.isNotBlank() }
+        val fileName = Prefs.getPlaylistFileName(context)?.takeIf { it.isNotBlank() }
+            ?: playlistFileName?.takeIf { it.isNotBlank() }
             ?: liveSource.takeIf { it.isNotBlank() }?.let { PlaylistCache.fileNameForSource(it) }
         if (fileName != null) {
             applyPlaylistContent(
@@ -1666,14 +1681,37 @@ fun VideoPlayerScreen(
         }
     }
 
-    // 播放错误自动恢复：单次选台限总预算且最多刷新源 1 次；同 URL 不同 Header 线路按精确身份区分，防止无限循环
+    // 播放错误自动恢复：单次选台限总预算且最多刷新源 1 次；耗尽后立即停播、解除看门狗并展示明确报错码，杜绝无限循环与重建串源
+    fun stopWithTerminalError(p: ExoPlayer, failed: PreparedPlayback, failure: PlaybackFailure) {
+        StreamPlayback.cancelWatchdog(p)
+        runCatching { p.stop() }
+        channelSwitch.hide()
+        val chTitle = failed.request.channel.title.ifBlank { AppStrings.tr(appLanguage, "当前频道", "Current channel") }
+        val codeText = when {
+            failure.httpStatusCode != null -> "HTTP ${failure.httpStatusCode} · ${failure.errorCodeName.ifBlank { "SOURCE_ERROR" }}"
+            failure.errorCodeName.isNotBlank() -> failure.errorCodeName
+            else -> "PLAYBACK_ERROR"
+        }
+        val detailText = when (failure.httpStatusCode) {
+            403 -> AppStrings.tr(appLanguage, "播放源拒绝访问（403 鉴权或防盗链）", "Access denied (HTTP 403)")
+            404 -> AppStrings.tr(appLanguage, "频道地址不存在或已失效（404）", "Stream not found (HTTP 404)")
+            401 -> AppStrings.tr(appLanguage, "需要有效授权凭据（401）", "Unauthorized (HTTP 401)")
+            500, 502, 503, 504 -> AppStrings.tr(appLanguage, "上游服务器异常（HTTP ${failure.httpStatusCode}）", "Upstream server error (HTTP ${failure.httpStatusCode})")
+            else -> AppStrings.tr(appLanguage, "当前频道暂时无法播放，已停止重试", "Channel unavailable, playback stopped")
+        }
+        playbackErrorState = Triple(chTitle, codeText, detailText)
+    }
+
     LaunchedEffect(Unit) {
         for (failure in playbackErrorEvents) {
             val failed = failure.playback
             val p = player ?: continue
             if (!playbackIntent.isCurrent(failed) || p.currentMediaItem?.mediaId != failed.mediaId) continue
             if (failed.request.isCatchup) {
-                if (catchupRetryCount >= 3) continue
+                if (catchupRetryCount >= 3) {
+                    stopWithTerminalError(p, failed, failure)
+                    continue
+                }
                 catchupRetryCount += 1
                 delay(800L)
                 if (player === p && playbackIntent.isCurrent(failed) && p.currentMediaItem?.mediaId == failed.mediaId) {
@@ -1689,7 +1727,7 @@ fun VideoPlayerScreen(
             val variantCount = groupIndex?.let { channelGroups.getOrNull(it)?.variants?.size } ?: 1
             val maxRecoveryAttempts = variantCount.coerceIn(1, 5) + 1
             if (recoveryAttemptCount >= maxRecoveryAttempts) {
-                channelSwitch.hide()
+                stopWithTerminalError(p, failed, failure)
                 continue
             }
             recoveryAttemptCount += 1
@@ -1723,13 +1761,13 @@ fun VideoPlayerScreen(
                 }
             }
             if (recoveryRefreshedEpoch == activeEpoch) {
-                channelSwitch.hide()
+                stopWithTerminalError(p, failed, failure)
                 continue
             }
             recoveryRefreshedEpoch = activeEpoch
             channelSwitch.show()
             val source = Prefs.getLiveSource(context)
-            playbackIntent.recover(
+            val recovered = playbackIntent.recover(
                 failure,
                 { liveSelection() },
                 {
@@ -1743,6 +1781,9 @@ fun VideoPlayerScreen(
                 { player === p && p.currentMediaItem?.mediaId == failed.mediaId && Prefs.getLiveSource(context) == source },
                 { commitPlaylist(it, PlaylistUpdateMode.Recovery) },
             )
+            if (!recovered && playbackIntent.isCurrent(failed)) {
+                stopWithTerminalError(p, failed, failure)
+            }
         }
     }
 
@@ -3563,6 +3604,58 @@ fun VideoPlayerScreen(
                     }
                 },
             )
+        }
+
+        val errState = playbackErrorState
+        if (errState != null && !playback.isInPipMode) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(ComposeColor.Black),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (!drawerOpen && !settingsDrawerOpen && !searchDialogOpen) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 36.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            text = AppStrings.tr(appLanguage, "无法播放 · ${errState.first}", "Playback Failed · ${errState.first}"),
+                            style = TextStyle(
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = TvDesignTokens.TextPrimary,
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = errState.third,
+                            style = TextStyle(
+                                fontSize = 14.sp,
+                                color = TvDesignTokens.TextSecondary,
+                            ),
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                        Text(
+                            text = errState.second,
+                            style = TextStyle(
+                                fontSize = 12.5.sp,
+                                color = TvDesignTokens.BrandLiteBlue,
+                            ),
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                        Text(
+                            text = AppStrings.tr(appLanguage, "按 上/下 切换频道 · 按 左 键打开频道列表", "Press Up/Down to switch channel · Left for channel list"),
+                            style = TextStyle(
+                                fontSize = 12.sp,
+                                color = TvDesignTokens.TextMuted,
+                            ),
+                            modifier = Modifier.padding(top = 12.dp),
+                        )
+                    }
+                }
+            }
         }
 
         if (audioOnlyMode && !playback.isInPipMode) {

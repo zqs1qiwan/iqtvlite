@@ -121,4 +121,30 @@ class HttpStreamAddressTest {
             BackgroundSourceUpdater.selectEffectiveEpgUrl("", ""),
         )
     }
+
+    @Test
+    fun extractsGlobalExtm3uCatchupAndJoinsQueryAmpersand() {
+        val m3u = """
+            #EXTM3U x-tvg-url="https://epg.aptv.app/pp.xml.gz" catchup="append" catchup-source="?playseek=${'$'}{(b)yyyyMMddHHmmss}-${'$'}{(e)yyyyMMddHHmmss}"
+            #EXTINF:-1 tvg-id="CCTV1",CCTV1
+            http://101.35.240.114:88/live.php?id=CCTV1
+        """.trimIndent()
+        val extras = HttpStreamAddress.extractM3uExtras(m3u)
+        assertEquals("append", extras.headerCatchupMode)
+        assertEquals("?playseek=\${(b)yyyyMMddHHmmss}-\${(e)yyyyMMddHHmmss}", extras.headerCatchupSource)
+
+        val start = java.time.Instant.parse("2026-12-01T00:00:00Z")
+        val stop = java.time.Instant.parse("2026-12-01T01:00:00Z")
+        val built = CatchupHelper.buildCatchupUrl(
+            liveUrl = "http://101.35.240.114:88/live.php?id=CCTV1",
+            modeRaw = extras.headerCatchupMode,
+            sourceTemplate = extras.headerCatchupSource,
+            start = start,
+            stop = stop,
+        )
+        assertEquals(
+            "http://101.35.240.114:88/live.php?id=CCTV1&playseek=20261201080000-20261201090000",
+            built,
+        )
+    }
 }

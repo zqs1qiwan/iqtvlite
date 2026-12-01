@@ -33,7 +33,12 @@ data class MediaPlaybackRequest(val channel: Channel, val streamUrl: String = ch
     }
 }
 data class PreparedPlayback(val revision: Long, val mediaId: String, val request: MediaPlaybackRequest)
-data class PlaybackFailure(val playback: PreparedPlayback)
+data class PlaybackFailure(
+    val playback: PreparedPlayback,
+    val errorCodeName: String = "",
+    val httpStatusCode: Int? = null,
+    val message: String? = null,
+)
 data class PlaylistSelection(val groups: List<ChannelGroup>, val groupIndex: Int, val channel: Channel)
 data class PlaylistApplication(val groups: List<ChannelGroup>, val groupIndex: Int, val variantIndex: Int, val channel: Channel, val keepUnlistedOwner: Boolean = false)
 data class LiveOwnerView(val channel: Channel?, val groupIndex: Int, val variantIndex: Int, val retainedOutsideList: Boolean) {

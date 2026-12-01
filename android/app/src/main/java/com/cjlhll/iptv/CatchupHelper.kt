@@ -19,6 +19,9 @@ data class CatchupPlayRequest(
 object CatchupHelper {
     private const val TAG = "CatchupHelper"
     private val YMDHMS = DateTimeFormatter.ofPattern("yyyyMMddHHmmss")
+    private fun debugLog(msg: String) {
+        runCatching { Log.d(TAG, msg) }
+    }
 
     fun formatUtcYmdHms(i: Instant): String =
         i.atOffset(ZoneOffset.UTC).format(YMDHMS)
@@ -33,7 +36,7 @@ object CatchupHelper {
         start: Instant,
         stop: Instant
     ): String? {
-        Log.d(TAG, "buildCatchupUrl: modeRaw=$modeRaw, start=$start, stop=$stop")
+        debugLog("buildCatchupUrl: modeRaw=$modeRaw, start=$start, stop=$stop")
 
         val mode = when (modeRaw?.lowercase()) {
             "append" -> CatchupMode.APPEND
@@ -42,11 +45,11 @@ object CatchupHelper {
         }
 
         if (mode == CatchupMode.NONE) {
-            Log.d(TAG, "Mode is NONE or unknown: $modeRaw")
+            debugLog("Mode is NONE or unknown: $modeRaw")
             return null
         }
         val template = sourceTemplate?.takeIf { it.isNotBlank() } ?: run {
-            Log.d(TAG, "Source template is empty")
+            debugLog("Source template is empty")
             return null
         }
 
@@ -58,7 +61,7 @@ object CatchupHelper {
         val beginTs = start.epochSecond.toString()
         val endTs = stop.epochSecond.toString()
 
-        Log.d(TAG, "Time params: beginUtc=$beginUtc, endUtc=$endUtc, beginCst=$beginCst, endCst=$endCst, beginTs=$beginTs, endTs=$endTs")
+        debugLog("Time params: beginUtc=$beginUtc, endUtc=$endUtc, beginCst=$beginCst, endCst=$endCst, beginTs=$beginTs, endTs=$endTs")
 
         // 替换标准占位符
         var filled = template
@@ -81,10 +84,16 @@ object CatchupHelper {
             .replace("\${end}", endTs)
             .replace("\${timestamp}", beginTs) // 有些源可能用 timestamp
 
-        Log.d(TAG, "Filled template: $filled")
+        debugLog("Filled template: $filled")
 
         return when (mode) {
-            CatchupMode.APPEND -> liveUrl + filled
+            CatchupMode.APPEND -> {
+                if (liveUrl.contains('?') && filled.startsWith('?')) {
+                    liveUrl + "&" + filled.drop(1)
+                } else {
+                    liveUrl + filled
+                }
+            }
             CatchupMode.DEFAULT -> filled
             else -> null
         }

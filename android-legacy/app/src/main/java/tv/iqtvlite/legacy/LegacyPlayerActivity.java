@@ -2413,11 +2413,31 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
             @Override
             public void run() {
                 try {
-                    final LegacyEpgStore fetched = LegacyEpgStore.fetchFromUrl(
-                        epgUrl,
-                        System.currentTimeMillis(),
-                        LegacyPrefs.getEpgCacheFile(LegacyPlayerActivity.this)
-                    );
+                    LegacyEpgStore fetchedTmp;
+                    try {
+                        fetchedTmp = LegacyEpgStore.fetchFromUrl(
+                            epgUrl,
+                            System.currentTimeMillis(),
+                            LegacyPrefs.getEpgCacheFile(LegacyPlayerActivity.this)
+                        );
+                        if (fetchedTmp.channelCount() == 0 && !LegacyPrefs.DEFAULT_FALLBACK_EPG_URL.equalsIgnoreCase(epgUrl)) {
+                            fetchedTmp = LegacyEpgStore.fetchFromUrl(
+                                LegacyPrefs.DEFAULT_FALLBACK_EPG_URL,
+                                System.currentTimeMillis(),
+                                LegacyPrefs.getEpgCacheFile(LegacyPlayerActivity.this)
+                            );
+                        }
+                    } catch (Exception primaryErr) {
+                        if (LegacyPrefs.DEFAULT_FALLBACK_EPG_URL.equalsIgnoreCase(epgUrl)) {
+                            throw primaryErr;
+                        }
+                        fetchedTmp = LegacyEpgStore.fetchFromUrl(
+                            LegacyPrefs.DEFAULT_FALLBACK_EPG_URL,
+                            System.currentTimeMillis(),
+                            LegacyPrefs.getEpgCacheFile(LegacyPlayerActivity.this)
+                        );
+                    }
+                    final LegacyEpgStore fetched = fetchedTmp;
                     if (fetched.channelCount() > 0) {
                         epgStore = fetched;
                         LegacyPrefs.setEpgUpdatedMs(LegacyPlayerActivity.this, System.currentTimeMillis());
@@ -2582,10 +2602,21 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
         handler.removeCallbacks(hideLoadingTask);
         if (isError) {
             loadingSpinner.setVisibility(View.GONE);
-            loadingBox.setBackground(LegacyUiTokens.pillPanel(this, LegacyUiTokens.SURFACE_DRAWER, 6));
+            loadingBox.setBackgroundColor(Color.BLACK);
+            loadingBox.setLayoutParams(new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                Gravity.CENTER
+            ));
+            loadingText.setGravity(Gravity.CENTER);
         } else {
             loadingSpinner.setVisibility(View.VISIBLE);
             loadingBox.setBackground(null);
+            loadingBox.setLayoutParams(new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER
+            ));
             handler.postDelayed(hideLoadingTask, 12000L);
         }
         loadingText.setText(msg);
@@ -2653,7 +2684,7 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
                     public void run() {
                         if (gen != playGeneration || isFinishing() || !surfaceReady) return;
                         if (!playEvenIfNoRedirect && resolved.hops == 0) {
-                            fallbackToNextSourceOrFail(entry);
+                            fallbackToNextSourceOrFail(entry, "DIRECT_ERR");
                             return;
                         }
                         startMediaPlayer(gen, entry, ch, resolved.url, resolved.headers, true);
@@ -2663,14 +2694,15 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
         }).start();
     }
 
-    private void fallbackToNextSourceOrFail(LegacyChannelGroup.Entry entry) {
+    private void fallbackToNextSourceOrFail(LegacyChannelGroup.Entry entry, String errorCode) {
         int nextSrc = currentSourceIndex + 1;
         if (nextSrc < entry.sources.size()) {
             showLoadingMessage("主线路不可用，切换线路 " + (nextSrc + 1) + "…", false);
             playChannel(currentEntryIndex, nextSrc);
             return;
         }
-        showLoadingMessage("无法播放：" + entry.title, true);
+        String codeLine = (errorCode != null && !errorCode.isEmpty()) ? ("\n错误码：" + errorCode) : "";
+        showLoadingMessage("无法播放 · " + entry.title + codeLine + "\n按 上/下 切换频道 · 按 左 键打开频道列表", true);
     }
 
     private void startMediaPlayer(
@@ -2730,7 +2762,7 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
                         resolveAndStartMediaPlayer(gen, entry, ch, headers, false);
                         return true;
                     }
-                    fallbackToNextSourceOrFail(entry);
+                    fallbackToNextSourceOrFail(entry, "MediaPlayer(" + what + ", " + extra + ")");
                     return true;
                 }
             });
@@ -2741,7 +2773,8 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
                 && (ch.url.startsWith("http://") || ch.url.startsWith("https://"))) {
                 resolveAndStartMediaPlayer(gen, entry, ch, headers, false);
             } else {
-                showLoadingMessage("播放异常：" + entry.title, true);
+                String code = e.getClass().getSimpleName();
+                showLoadingMessage("无法播放 · " + entry.title + "\n错误码：" + code + "\n按 上/下 切换频道 · 按 左 键打开频道列表", true);
             }
         }
     }

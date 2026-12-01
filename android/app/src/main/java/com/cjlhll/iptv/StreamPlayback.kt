@@ -39,10 +39,16 @@ object StreamPlayback {
     private val rebuildLadder = ZapRebuildPolicy.Ladder()
     // t234: the Activity installs this so the watchdog can rebuild the player instead of re-preparing it.
     @Volatile private var rebuildHandler: ((channelKey: String, softVideo: Boolean) -> Unit)? = null
+    @Volatile private var watchdogGiveUpHandler: ((channelKey: String, message: String) -> Unit)? = null
 
     /** t234: install/clear the player-rebuild callback (PlayerActivity owns player lifecycle). */
     fun setRebuildHandler(handler: ((String, Boolean) -> Unit)?) {
         rebuildHandler = handler
+    }
+
+    /** 安装首帧看门狗彻底放弃时的回调，由界面在黑屏居中持久展示错误码（不再弹一闪而过的 Toast）。 */
+    fun setWatchdogGiveUpHandler(handler: ((String, String) -> Unit)?) {
+        watchdogGiveUpHandler = handler
     }
 
     /** t234: a user zap resets the ladder (rebuild/soft get their one chance again). */
@@ -438,11 +444,13 @@ object StreamPlayback {
                         Log.d(JingcaiExperiment.TAG, "IQTV-DIAG ${JingcaiDiag.fields()}")
                         sessions[player]?.let { m -> Log.d(JingcaiExperiment.TAG, "buffer ${m.bufferDiagnosticLine()}") }
                     }
-                    android.widget.Toast.makeText(
-                        context,
-                        FirstFrameWatchdogPolicy.giveUpMessage(Prefs.getAppLanguage(context), rtpSnap.lossPercent),
-                        android.widget.Toast.LENGTH_LONG
-                    ).show()
+                    val giveUpMsg = FirstFrameWatchdogPolicy.giveUpMessage(Prefs.getAppLanguage(context), rtpSnap.lossPercent)
+                    val giveUpCallback = watchdogGiveUpHandler
+                    if (giveUpCallback != null) {
+                        giveUpCallback(key, giveUpMsg)
+                    } else {
+                        android.widget.Toast.makeText(context, giveUpMsg, android.widget.Toast.LENGTH_LONG).show()
+                    }
                 }
             }
         }
@@ -725,7 +733,30 @@ object StreamPlayback {
                 }
             }
             PlaybackDiagCenter.recordError("EXO", error.errorCodeName)
-            currentBinding?.let { onFailure(PlaybackFailure(it)) }
+            val httpCode = extractHttpStatusCode(error)
+            currentBinding?.let {
+                onFailure(
+                    PlaybackFailure(
+                        playback = it,
+                        errorCodeName = error.errorCodeName,
+                        httpStatusCode = httpCode,
+                        message = error.cause?.message ?: error.message,
+                    )
+                )
+            }
+        }
+
+        private fun extractHttpStatusCode(error: Throwable?): Int? {
+            var cur = error
+            var depth = 0
+            while (cur != null && depth < 8) {
+                if (cur is androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException) {
+                    return cur.responseCode
+                }
+                cur = cur.cause
+                depth++
+            }
+            return null
         }
         override fun onLoadCompleted(eventTime: AnalyticsListener.EventTime, loadEventInfo: androidx.media3.exoplayer.source.LoadEventInfo, mediaLoadData: androidx.media3.exoplayer.source.MediaLoadData) {
             // t231: how much the loader actually pulled before giving up / stalling.
