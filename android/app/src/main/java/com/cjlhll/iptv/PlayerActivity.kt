@@ -123,6 +123,7 @@ class PlayerActivity : ComponentActivity() {
     private var onInfoCardFocusedAction: ((InfoCardPolicy.FocusedKeyAction) -> Boolean)? = null
     private var onExtraBack: (() -> Boolean)? = null
     private var isInPipMode by mutableStateOf(false)
+    private var playbackError by mutableStateOf<PlaybackErrorScreenState?>(null)
     private var uiTransparencyPctState by mutableIntStateOf(18)
     private var isInAppPipActive by mutableStateOf(false)
     private var onSwapPip: (() -> Boolean)? = null
@@ -237,6 +238,21 @@ class PlayerActivity : ComponentActivity() {
         }
         rootLayout.addView(
             videoView,
+            FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        )
+        // A failed channel occupies the video layer. Navigation always draws above it.
+        val errorSurface = ComposeView(this).apply {
+            isFocusable = false
+            setContent {
+                playbackError?.takeUnless { isInPipMode }?.let { error ->
+                    MaterialTheme(colorScheme = TvDesignTokens.colorScheme()) {
+                        PlaybackErrorScreen(error)
+                    }
+                }
+            }
+        }
+        rootLayout.addView(
+            errorSurface,
             FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         )
         // 应用内双台画中画小窗（TextureView，居中在主画面之上、抽屉与 Compose 之下，零 Z-order 穿透）
@@ -379,6 +395,7 @@ class PlayerActivity : ComponentActivity() {
                             digitMatchSelectedIndex = digitMatchSelectedIndex,
                             setOnDigitMatchJump = { onDigitMatchJump = it },
                             onChannelGroupsChanged = { activeChannelGroups = it },
+                            onPlaybackErrorChanged = { playbackError = it },
                         ),
                         infoCard = InfoCardCallbacks(
                             setOpenInfoCardFromOkController = { onOpenInfoCardFromOk = it },
@@ -966,7 +983,6 @@ fun VideoPlayerScreen(
     var selectionRecoveryEpoch by remember { mutableIntStateOf(0) }
     var recoveryRefreshedEpoch by remember { mutableIntStateOf(-1) }
     var recoveryAttemptCount by remember { mutableIntStateOf(0) }
-    var playbackErrorState by remember { mutableStateOf<Triple<String, String, String>?>(null) }
 
     LaunchedEffect(channelGroups) { sidebarController.setChannelGroups(channelGroups) }
     LaunchedEffect(currentGroupIndex, currentVariantIndex) {
@@ -1270,7 +1286,7 @@ fun VideoPlayerScreen(
 
     fun prepareRequest(p: ExoPlayer, request: MediaPlaybackRequest): PreparedPlayback? {
         if (request.streamUrl.isBlank()) return null
-        playbackErrorState = null
+        playback.onPlaybackErrorChanged(null)
         rebuildState[0] = request
         return StreamPlayback.prepare(
             p, context, request, playbackIntent,
@@ -1409,7 +1425,7 @@ fun VideoPlayerScreen(
             val chTitle = rebuildState[0]?.channel?.title
                 ?: playingGroup?.displayTitle
                 ?: AppStrings.tr(appLanguage, "当前频道", "Current channel")
-            playbackErrorState = Triple(chTitle, "FIRST_FRAME_TIMEOUT", msg)
+            playback.onPlaybackErrorChanged(PlaybackErrorScreenState(chTitle, "FIRST_FRAME_TIMEOUT", msg, appLanguage))
         }
         onDispose {
             StreamPlayback.setRebuildHandler(null)
@@ -1699,7 +1715,7 @@ fun VideoPlayerScreen(
             500, 502, 503, 504 -> AppStrings.tr(appLanguage, "上游服务器异常（HTTP ${failure.httpStatusCode}）", "Upstream server error (HTTP ${failure.httpStatusCode})")
             else -> AppStrings.tr(appLanguage, "当前频道暂时无法播放", "Channel temporarily unavailable")
         }
-        playbackErrorState = Triple(chTitle, codeText, detailText)
+        playback.onPlaybackErrorChanged(PlaybackErrorScreenState(chTitle, codeText, detailText, appLanguage))
     }
 
     LaunchedEffect(Unit) {
@@ -3604,58 +3620,6 @@ fun VideoPlayerScreen(
                     }
                 },
             )
-        }
-
-        val errState = playbackErrorState
-        if (errState != null && !playback.isInPipMode) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(ComposeColor.Black),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (!drawerOpen && !settingsDrawerOpen && !searchDialogOpen) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 36.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Text(
-                            text = AppStrings.tr(appLanguage, "无法播放 · ${errState.first}", "Playback Failed · ${errState.first}"),
-                            style = TextStyle(
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = TvDesignTokens.TextPrimary,
-                            ),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = errState.third,
-                            style = TextStyle(
-                                fontSize = 14.sp,
-                                color = TvDesignTokens.TextSecondary,
-                            ),
-                            modifier = Modifier.padding(top = 8.dp),
-                        )
-                        Text(
-                            text = errState.second,
-                            style = TextStyle(
-                                fontSize = 12.5.sp,
-                                color = TvDesignTokens.BrandLiteBlue,
-                            ),
-                            modifier = Modifier.padding(top = 8.dp),
-                        )
-                        Text(
-                            text = AppStrings.tr(appLanguage, "按 上/下 切换频道 · 按 左 键打开频道列表", "Press Up/Down to switch channel · Left for channel list"),
-                            style = TextStyle(
-                                fontSize = 12.sp,
-                                color = TvDesignTokens.TextMuted,
-                            ),
-                            modifier = Modifier.padding(top = 12.dp),
-                        )
-                    }
-                }
-            }
         }
 
         if (audioOnlyMode && !playback.isInPipMode) {

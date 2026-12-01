@@ -2352,7 +2352,7 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
             @Override
             public void run() {
                 try {
-                    OkHttpClient client = Tls12SocketFactory.createHttpClient();
+                    OkHttpClient client = LegacyHttpClient.get();
                     String ua = LegacyHeaders.normalizeUserAgent(globalUserAgent);
                     Request.Builder reqBuilder = new Request.Builder()
                         .url(url)
@@ -3395,7 +3395,7 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
             @Override
             public void run() {
                 try {
-                    OkHttpClient client = Tls12SocketFactory.createHttpClient();
+                    OkHttpClient client = LegacyHttpClient.get();
                     String ua = LegacyHeaders.normalizeUserAgent(globalUserAgent);
                     Request req = new Request.Builder()
                         .url(url)

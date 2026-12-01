@@ -58,7 +58,7 @@ public final class LegacyRedirectResolver {
     }
 
     public static Result resolve(String initialUrl, Map<String, String> initialHeaders) {
-        OkHttpClient client = Tls12SocketFactory.createHttpClient().newBuilder()
+        OkHttpClient client = LegacyHttpClient.get().newBuilder()
             .followRedirects(false)
             .followSslRedirects(false)
             .connectTimeout(4, TimeUnit.SECONDS)

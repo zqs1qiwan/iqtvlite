@@ -60,7 +60,7 @@ public final class LegacyUpdater {
     private LegacyUpdater() {}
 
     public static ReleaseInfo checkLatest(String localVersion) throws Exception {
-        OkHttpClient client = Tls12SocketFactory.createHttpClient();
+        OkHttpClient client = LegacyHttpClient.get();
         String ua = "IQTV-Lite-Legacy/" + (localVersion == null ? "0.3.4-legacy" : localVersion) + " (Android)";
 
         Exception apiError = null;
@@ -74,9 +74,11 @@ public final class LegacyUpdater {
             try {
                 if (listResp.isSuccessful() && listResp.body() != null) {
                     JSONArray releases = new JSONArray(listResp.body().string());
-                    return selectLegacyRelease(releases, localVersion);
+                    ReleaseInfo latest = selectLegacyRelease(releases, null);
+                    if (latest != null) return isNewer(latest.tag, localVersion) ? latest : null;
+                } else {
+                    apiError = new RuntimeException("GitHub API HTTP " + listResp.code());
                 }
-                apiError = new RuntimeException("GitHub API HTTP " + listResp.code());
             } finally {
                 listResp.close();
             }
@@ -209,12 +211,11 @@ public final class LegacyUpdater {
         File target = new File(dir, "iqtvlite-legacy-update.apk");
         File tmp = new File(dir, "iqtvlite-legacy-update.apk.tmp");
 
-        OkHttpClient client = Tls12SocketFactory.createHttpClient();
         Request req = new Request.Builder()
             .url(downloadUrl)
             .header("User-Agent", "IQTV-Lite-Legacy/1.0")
             .build();
-        Response resp = client.newCall(req).execute();
+        Response resp = LegacyHttpClient.get().newCall(req).execute();
         try {
             if (!resp.isSuccessful() || resp.body() == null) {
                 throw new RuntimeException("HTTP " + resp.code());

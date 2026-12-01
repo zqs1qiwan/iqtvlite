@@ -20,7 +20,6 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.Response;
 
@@ -34,7 +33,6 @@ public final class LegacyLogoLoader {
     private final File diskDir;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final ExecutorService executor = Executors.newFixedThreadPool(2);
-    private final OkHttpClient client = Tls12SocketFactory.createHttpClient();
     private final Set<String> inFlight = Collections.synchronizedSet(new HashSet<String>());
     private final LruCache<String, Bitmap> memCache = new LruCache<String, Bitmap>(2 * 1024 * 1024) {
         @Override
@@ -154,7 +152,7 @@ public final class LegacyLogoLoader {
             .build();
         Response resp = null;
         try {
-            resp = client.newCall(req).execute();
+            resp = LegacyHttpClient.get().newCall(req).execute();
             if (!resp.isSuccessful() || resp.body() == null) return null;
             byte[] data = resp.body().bytes();
             if (data.length == 0 || data.length > 2 * 1024 * 1024) return null;

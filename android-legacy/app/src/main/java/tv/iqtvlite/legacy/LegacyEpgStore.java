@@ -140,7 +140,7 @@ public final class LegacyEpgStore {
     }
 
     public static LegacyEpgStore fetchFromUrl(String url, long nowMs, File cacheFile) throws Exception {
-        OkHttpClient client = Tls12SocketFactory.createHttpClient();
+        OkHttpClient client = LegacyHttpClient.get();
         Request req = new Request.Builder()
             .url(url)
             .header("User-Agent", "IQTVLiteLegacy/1.0")

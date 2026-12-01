@@ -10,8 +10,8 @@ android {
         applicationId 'tv.iqtvlite.legacy'
         minSdk 17
         targetSdk 33
-        versionCode = providers.gradleProperty('APP_VERSION_CODE').orNull?.toInteger() ?: 307
-        versionName = providers.gradleProperty('APP_VERSION_NAME').orNull ?: '0.3.7-legacy'
+        versionCode = providers.gradleProperty('APP_VERSION_CODE').orNull?.toInteger() ?: 308
+        versionName = providers.gradleProperty('APP_VERSION_NAME').orNull ?: '0.3.8-legacy'
     }
 
     def signingFile = System.getenv('VALIDATION_KEYSTORE_FILE') ?: System.getenv('ANDROID_SIGNING_KEYSTORE_FILE')
@@ -61,6 +61,8 @@ android {
 
 dependencies {
     implementation 'com.squareup.okhttp3:okhttp:3.12.13'
+    // Later Conscrypt releases require API 21. This version still supports Android 4.2.
+    implementation 'org.conscrypt:conscrypt-android:2.5.3'
     implementation 'org.nanohttpd:nanohttpd:2.3.1'
     implementation 'com.google.zxing:core:3.3.3'
     testImplementation 'junit:junit:4.13.2'

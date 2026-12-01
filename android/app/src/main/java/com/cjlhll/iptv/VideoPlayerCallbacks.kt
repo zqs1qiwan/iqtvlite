@@ -30,6 +30,7 @@ data class PlaybackCallbacks(
     val onDigitMatchesChanged: (Int) -> Unit = {},
     val setOnDigitMatchJump: (((Int) -> Boolean)?) -> Unit = {},
     val onChannelGroupsChanged: (List<ChannelGroup>) -> Unit = {},
+    val onPlaybackErrorChanged: (PlaybackErrorScreenState?) -> Unit = {},
 )
 
 /** 覆盖层（抽屉/设置/线路/最近观看/音轨）控制器与状态镜像。 */

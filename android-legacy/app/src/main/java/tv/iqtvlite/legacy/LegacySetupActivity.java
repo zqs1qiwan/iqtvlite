@@ -370,7 +370,7 @@ public final class LegacySetupActivity extends Activity {
             @Override
             public void run() {
                 try {
-                    OkHttpClient client = Tls12SocketFactory.createHttpClient();
+                    OkHttpClient client = LegacyHttpClient.get();
                     String ua = LegacyHeaders.normalizeUserAgent(LegacyPrefs.getGlobalUserAgent(LegacySetupActivity.this));
                     Request.Builder reqBuilder = new Request.Builder()
                         .url(url)
