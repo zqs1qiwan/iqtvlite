@@ -236,12 +236,16 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
     private SettingsAdapter settingsAdapter;
     private final List<SettingsRow> settingsRows = new ArrayList<SettingsRow>();
 
-    // 居中双栏电视搜索弹窗（对齐主线 ChannelSearchDialog）
+    // 左侧双栏曜石搜台抽屉（1:1 对齐主线 ChannelSearchDialog）
     private FrameLayout searchModalOverlay;
     private EditText searchInput;
+    private ImageView searchIconView;
+    private View searchUnderlineView;
+    private TextView searchCountView;
     private TextView searchHeaderView;
     private View firstSearchKeyView;
     private ListView searchListView;
+    private LinearLayout searchEmptyView;
     private SearchAdapter searchAdapter;
     private List<LegacyChannelGroup.Entry> searchResults = Collections.emptyList();
 
@@ -368,7 +372,7 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
                         }
                     });
                 }
-                String epgUrl = LegacyPrefs.getEpgUrl(LegacyPlayerActivity.this);
+                String epgUrl = LegacyPrefs.getEffectiveEpgUrl(LegacyPlayerActivity.this);
                 long age = System.currentTimeMillis() - LegacyPrefs.getEpgUpdatedMs(LegacyPlayerActivity.this);
                 if (!epgUrl.isEmpty() && (cached.channelCount() == 0 || age > EPG_AUTO_REFRESH_MS)) {
                     refreshEpgFromNetwork(false);
@@ -1207,54 +1211,87 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
         return group;
     }
 
-    /** 双栏遥控器友好搜索弹窗（1:1 对齐主线 ChannelSearchDialog）。 */
+    /** 左侧双栏曜石搜台抽屉（1:1 对齐主线 ChannelSearchDialog）。 */
     private void buildSearchModal() {
         searchModalOverlay = new FrameLayout(this);
-        searchModalOverlay.setBackgroundColor(Color.parseColor("#B3070A10"));
+        searchModalOverlay.setBackgroundColor(Color.parseColor("#47000000"));
         searchModalOverlay.setVisibility(View.GONE);
 
         DisplayMetrics dm = getResources().getDisplayMetrics();
-        int modalW = Math.min(dp(860), Math.round(dm.widthPixels * 0.86f));
-        int modalH = Math.min(dp(540), Math.round(dm.heightPixels * 0.78f));
+        int leftW = Math.min(dp(312), Math.round(dm.widthPixels * 0.34f));
+        int rightW = Math.min(dp(348), Math.round(dm.widthPixels * 0.38f));
 
         LinearLayout container = new LinearLayout(this);
         container.setOrientation(LinearLayout.HORIZONTAL);
-        container.setBackground(LegacyUiTokens.roundedCard(
-            this,
-            Color.parseColor("#F5111722"),
-            Color.parseColor("#26FFFFFF"),
-            16
-        ));
-        container.setPadding(dp(20), dp(18), dp(20), dp(18));
 
-        // 左栏：输入框 + 6x6 遥控器键盘矩阵 + 操作按钮
+        // 左栏（312dp）：标题 + 底部高亮线检索框 + 6×6 无边框矩阵键盘 + 退格/清空 + 按键提示
         LinearLayout leftCol = new LinearLayout(this);
         leftCol.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout.LayoutParams leftColLp = new LinearLayout.LayoutParams(dp(356), ViewGroup.LayoutParams.MATCH_PARENT);
-        leftColLp.rightMargin = dp(18);
-        container.addView(leftCol, leftColLp);
+        leftCol.setBackgroundColor(LegacyUiTokens.SURFACE_DRAWER);
+        leftCol.setPadding(dp(22), dp(22), dp(22), dp(20));
+        container.addView(leftCol, new LinearLayout.LayoutParams(leftW, ViewGroup.LayoutParams.MATCH_PARENT));
 
+        LinearLayout titleRow = new LinearLayout(this);
+        titleRow.setOrientation(LinearLayout.HORIZONTAL);
+        titleRow.setGravity(Gravity.BOTTOM);
         TextView title = new TextView(this);
-        title.setText("搜索频道（简称 / 台号 / 台名）");
+        title.setText("搜索频道");
         title.setTextColor(LegacyUiTokens.TEXT_PRIMARY);
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f);
         title.setTypeface(Typeface.DEFAULT_BOLD);
-        title.setPadding(0, 0, 0, dp(8));
-        leftCol.addView(title);
+        titleRow.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        searchCountView = new TextView(this);
+        searchCountView.setTextColor(LegacyUiTokens.BRAND_LITE_BLUE);
+        searchCountView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+        titleRow.addView(searchCountView);
+        leftCol.addView(titleRow, new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
+
+        View leftDivider = new View(this);
+        leftDivider.setBackgroundColor(Color.parseColor("#24FFFFFF"));
+        LinearLayout.LayoutParams divLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Math.max(1, dp(1)));
+        divLp.topMargin = dp(12);
+        divLp.bottomMargin = dp(14);
+        leftCol.addView(leftDivider, divLp);
+
+        LinearLayout queryBox = new LinearLayout(this);
+        queryBox.setOrientation(LinearLayout.VERTICAL);
+        queryBox.setBackground(LegacyUiTokens.roundedCard(this, LegacyUiTokens.SURFACE_ELEVATED, Color.TRANSPARENT, 2));
+        LinearLayout.LayoutParams inputLp = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            dp(44)
+        );
+        inputLp.bottomMargin = dp(14);
+        leftCol.addView(queryBox, inputLp);
+
+        LinearLayout queryInner = new LinearLayout(this);
+        queryInner.setOrientation(LinearLayout.HORIZONTAL);
+        queryInner.setGravity(Gravity.CENTER_VERTICAL);
+        queryInner.setPadding(dp(12), 0, dp(12), 0);
+        queryBox.addView(queryInner, new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            0,
+            1f
+        ));
+
+        searchIconView = new ImageView(this);
+        searchIconView.setImageDrawable(makeSearchMagnifierDrawable(LegacyUiTokens.TEXT_MUTED));
+        LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams(dp(16), dp(16));
+        iconLp.rightMargin = dp(10);
+        queryInner.addView(searchIconView, iconLp);
 
         searchInput = new EditText(this);
-        searchInput.setHint("例如：CCTV5、WS、16");
+        searchInput.setHint("拼音首字母 · 台号 · 台名");
         searchInput.setSingleLine(true);
-        searchInput.setTextColor(LegacyUiTokens.TEXT_PRIMARY);
+        searchInput.setGravity(Gravity.CENTER_VERTICAL);
+        searchInput.setTextColor(Color.WHITE);
         searchInput.setHintTextColor(LegacyUiTokens.TEXT_MUTED);
         searchInput.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
-        searchInput.setBackground(LegacyUiTokens.roundedCard(
-            this,
-            Color.parseColor("#1A2230"),
-            Color.parseColor("#455C98FF"),
-            10
-        ));
-        searchInput.setPadding(dp(14), dp(8), dp(14), dp(8));
+        searchInput.setBackground(null);
+        searchInput.setPadding(0, 0, 0, 0);
         searchInput.addTextChangedListener(new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
@@ -1267,12 +1304,14 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
             @Override
             public void afterTextChanged(Editable s) {}
         });
-        LinearLayout.LayoutParams inputLp = new LinearLayout.LayoutParams(
+        queryInner.addView(searchInput, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+
+        searchUnderlineView = new View(this);
+        searchUnderlineView.setBackgroundColor(Color.parseColor("#24FFFFFF"));
+        queryBox.addView(searchUnderlineView, new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
-            dp(42)
-        );
-        inputLp.bottomMargin = dp(10);
-        leftCol.addView(searchInput, inputLp);
+            Math.max(2, dp(1.5f))
+        ));
 
         LinearLayout keypadWrap = new LinearLayout(this);
         keypadWrap.setOrientation(LinearLayout.VERTICAL);
@@ -1285,6 +1324,7 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
             {"5", "6", "7", "8", "9", "0"}
         };
         firstSearchKeyView = null;
+        int keypadH = dp(224);
         for (int r = 0; r < keypadRows.length; r++) {
             LinearLayout keyRow = new LinearLayout(this);
             keyRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -1293,10 +1333,11 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
                 0,
                 1f
             );
-            if (r < keypadRows.length - 1) krLp.bottomMargin = dp(5);
+            if (r < keypadRows.length - 1) krLp.bottomMargin = dp(4);
             for (int c = 0; c < keypadRows[r].length; c++) {
                 final String ch = keypadRows[r][c];
-                android.widget.Button keyBtn = makeSearchKeyButton(ch, new View.OnClickListener() {
+                boolean isDigit = ch.length() == 1 && Character.isDigit(ch.charAt(0));
+                android.widget.Button keyBtn = makeSearchKeyButton(ch, isDigit, new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
                         String cur = searchInput.getText().toString();
@@ -1308,15 +1349,14 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
                 });
                 if (firstSearchKeyView == null) firstSearchKeyView = keyBtn;
                 LinearLayout.LayoutParams kbLp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f);
-                if (c < keypadRows[r].length - 1) kbLp.rightMargin = dp(5);
+                if (c < keypadRows[r].length - 1) kbLp.rightMargin = dp(4);
                 keyRow.addView(keyBtn, kbLp);
             }
             keypadWrap.addView(keyRow, krLp);
         }
         leftCol.addView(keypadWrap, new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
-            0,
-            1f
+            keypadH
         ));
 
         LinearLayout actionRow = new LinearLayout(this);
@@ -1328,7 +1368,7 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
         actRowLp.topMargin = dp(8);
         leftCol.addView(actionRow, actRowLp);
 
-        android.widget.Button delBtn = makeSearchKeyButton("退格", new View.OnClickListener() {
+        android.widget.Button delBtn = makeSearchActionButton("退格", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 String cur = searchInput.getText().toString();
@@ -1342,42 +1382,64 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
         delLp.rightMargin = dp(6);
         actionRow.addView(delBtn, delLp);
 
-        android.widget.Button clrBtn = makeSearchKeyButton("清空", new View.OnClickListener() {
+        android.widget.Button clrBtn = makeSearchActionButton("清空", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 searchInput.setText("");
             }
         });
-        LinearLayout.LayoutParams clrLp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f);
-        clrLp.rightMargin = dp(6);
-        actionRow.addView(clrBtn, clrLp);
+        actionRow.addView(clrBtn, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
 
-        android.widget.Button closeBtn = makeSearchKeyButton("关闭", new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                closeOverlays();
-            }
-        });
-        actionRow.addView(closeBtn, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
+        leftCol.addView(new View(this), new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            0,
+            1f
+        ));
 
-        // 右栏：实时搜索结果面板
+        LinearLayout searchFooter = new LinearLayout(this);
+        searchFooter.setOrientation(LinearLayout.HORIZONTAL);
+        searchFooter.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams footLp = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        footLp.topMargin = dp(8);
+        LinearLayout numHint = makeSearchFooterHint("0-9", "直输台号");
+        LinearLayout.LayoutParams nhLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        nhLp.rightMargin = dp(12);
+        searchFooter.addView(numHint, nhLp);
+        searchFooter.addView(makeSearchFooterHint("返回", "关闭"));
+        leftCol.addView(searchFooter, footLp);
+
+        // 单像素纵向分割线
+        View verticalHairline = new View(this);
+        verticalHairline.setBackgroundColor(Color.parseColor("#24FFFFFF"));
+        container.addView(verticalHairline, new LinearLayout.LayoutParams(Math.max(1, dp(1)), ViewGroup.LayoutParams.MATCH_PARENT));
+
+        // 右栏（348dp）：半透结果列表（对齐主频道抽屉）
         LinearLayout rightCol = new LinearLayout(this);
         rightCol.setOrientation(LinearLayout.VERTICAL);
-        rightCol.setBackground(LegacyUiTokens.roundedCard(
-            this,
-            Color.parseColor("#800B1018"),
-            Color.parseColor("#14FFFFFF"),
-            12
-        ));
-        rightCol.setPadding(dp(14), dp(12), dp(14), dp(12));
+        rightCol.setBackgroundColor(Color.parseColor("#C40F131A"));
+        rightCol.setPadding(dp(16), dp(22), dp(16), dp(20));
 
         searchHeaderView = new TextView(this);
-        searchHeaderView.setTextColor(LegacyUiTokens.TEXT_SECONDARY);
-        searchHeaderView.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp(13));
+        searchHeaderView.setTextColor(Color.parseColor("#E07AA7FF"));
+        searchHeaderView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
         searchHeaderView.setTypeface(Typeface.DEFAULT_BOLD);
-        searchHeaderView.setPadding(dp(4), 0, dp(4), dp(8));
+        searchHeaderView.setPadding(dp(6), dp(4), dp(6), 0);
         rightCol.addView(searchHeaderView);
 
+        View rightDivider = new View(this);
+        rightDivider.setBackgroundColor(Color.parseColor("#24FFFFFF"));
+        LinearLayout.LayoutParams rDivLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Math.max(1, dp(1)));
+        rDivLp.topMargin = dp(10);
+        rDivLp.bottomMargin = dp(12);
+        rightCol.addView(rightDivider, rDivLp);
+
+        FrameLayout listHost = new FrameLayout(this);
         searchListView = createStyledListView(true);
         searchAdapter = new SearchAdapter();
         searchListView.setAdapter(searchAdapter);
@@ -1394,32 +1456,142 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
                 }
             }
         });
-        rightCol.addView(searchListView, new LinearLayout.LayoutParams(
+        listHost.addView(searchListView, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+
+        searchEmptyView = new LinearLayout(this);
+        searchEmptyView.setOrientation(LinearLayout.VERTICAL);
+        searchEmptyView.setGravity(Gravity.CENTER);
+        searchEmptyView.setVisibility(View.GONE);
+        TextView emptyTitle = new TextView(this);
+        emptyTitle.setText("未找到匹配频道");
+        emptyTitle.setTextColor(LegacyUiTokens.TEXT_SECONDARY);
+        emptyTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
+        emptyTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        emptyTitle.setGravity(Gravity.CENTER);
+        searchEmptyView.addView(emptyTitle);
+        TextView emptyHint = new TextView(this);
+        emptyHint.setText("支持首字母（如 CCTV）、台名或台号");
+        emptyHint.setTextColor(LegacyUiTokens.TEXT_MUTED);
+        emptyHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+        emptyHint.setGravity(Gravity.CENTER);
+        emptyHint.setPadding(0, dp(6), 0, 0);
+        searchEmptyView.addView(emptyHint);
+        listHost.addView(searchEmptyView, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+
+        rightCol.addView(listHost, new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             0,
             1f
         ));
-        container.addView(rightCol, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
+        container.addView(rightCol, new LinearLayout.LayoutParams(rightW, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        searchModalOverlay.addView(container, new FrameLayout.LayoutParams(modalW, modalH, Gravity.CENTER));
+        searchModalOverlay.addView(container, new FrameLayout.LayoutParams(
+            leftW + Math.max(1, dp(1)) + rightW,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            Gravity.START
+        ));
         rootContainer.addView(searchModalOverlay, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT
         ));
     }
 
-    private android.widget.Button makeSearchKeyButton(String label, View.OnClickListener onClick) {
+    private android.widget.Button makeSearchKeyButton(String label, boolean isDigit, View.OnClickListener onClick) {
         android.widget.Button btn = new android.widget.Button(this);
         btn.setText(label);
         btn.setAllCaps(false);
-        btn.setTextColor(LegacyUiTokens.TEXT_PRIMARY);
-        btn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+        btn.setTextColor(isDigit ? LegacyUiTokens.BRAND_LITE_BLUE : LegacyUiTokens.TEXT_PRIMARY);
+        btn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
         btn.setTypeface(Typeface.DEFAULT_BOLD);
         btn.setPadding(0, 0, 0, 0);
         btn.setBackground(LegacyUiTokens.searchKeyBg(this));
         btn.setFocusable(true);
         btn.setOnClickListener(onClick);
         return btn;
+    }
+
+    private android.widget.Button makeSearchActionButton(String label, View.OnClickListener onClick) {
+        android.widget.Button btn = new android.widget.Button(this);
+        btn.setText(label);
+        btn.setAllCaps(false);
+        btn.setTextColor(LegacyUiTokens.TEXT_SECONDARY);
+        btn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+        btn.setTypeface(Typeface.DEFAULT_BOLD);
+        btn.setPadding(0, 0, 0, 0);
+        btn.setBackground(LegacyUiTokens.searchActionBg(this));
+        btn.setFocusable(true);
+        btn.setOnClickListener(onClick);
+        return btn;
+    }
+
+    private android.graphics.drawable.Drawable makeSearchMagnifierDrawable(final int tintColor) {
+        return new android.graphics.drawable.Drawable() {
+            private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+
+            @Override
+            public void draw(android.graphics.Canvas canvas) {
+                android.graphics.Rect b = getBounds();
+                float w = b.width();
+                float h = b.height();
+                float s = Math.min(w, h);
+                paint.setColor(tintColor);
+                paint.setStyle(android.graphics.Paint.Style.STROKE);
+                paint.setStrokeWidth(Math.max(2f, dp(1.5f)));
+                paint.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+                float r = s * 0.30f;
+                float cx = b.left + w * 0.42f;
+                float cy = b.top + h * 0.42f;
+                canvas.drawCircle(cx, cy, r, paint);
+                canvas.drawLine(
+                    cx + r * 0.72f,
+                    cy + r * 0.72f,
+                    b.left + w * 0.88f,
+                    b.top + h * 0.88f,
+                    paint
+                );
+            }
+
+            @Override
+            public void setAlpha(int alpha) {}
+
+            @Override
+            public void setColorFilter(android.graphics.ColorFilter cf) {}
+
+            @Override
+            public int getOpacity() {
+                return android.graphics.PixelFormat.TRANSLUCENT;
+            }
+        };
+    }
+
+    private LinearLayout makeSearchFooterHint(String keyLabel, String actionText) {
+        LinearLayout group = new LinearLayout(this);
+        group.setOrientation(LinearLayout.HORIZONTAL);
+        group.setGravity(Gravity.CENTER_VERTICAL);
+
+        TextView cap = new TextView(this);
+        cap.setText(keyLabel);
+        cap.setTextColor(LegacyUiTokens.TEXT_PRIMARY);
+        cap.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+        cap.setTypeface(Typeface.DEFAULT_BOLD);
+        cap.setGravity(Gravity.CENTER);
+        cap.setBackground(LegacyUiTokens.roundedCard(this, Color.parseColor("#1FFFFFFF"), Color.TRANSPARENT, 4));
+        cap.setPadding(dp(6), dp(2), dp(6), dp(2));
+        group.addView(cap);
+
+        TextView label = new TextView(this);
+        label.setText(actionText);
+        label.setTextColor(LegacyUiTokens.TEXT_MUTED);
+        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        label.setPadding(dp(6), 0, 0, 0);
+        group.addView(label);
+        return group;
     }
 
     /** 独立「最近观看」居中弹窗（对齐主线 RecentChannelsDialog）。 */
@@ -1633,6 +1805,7 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
             settingsRows.add(new SettingsRow(SettingsRow.ACT_RESET_DEFAULTS, "还原默认设置", null, "保留列表与收藏", SettingsRow.TYPE_CHOICE, false));
         } else if (settingsPage == PAGE_PLAYLISTS) {
             settingsTitleView.setText("← 节目列表");
+            settingsRows.add(new SettingsRow(SettingsRow.ACT_SEARCH, "搜索频道", null, "全频道检索 ›", SettingsRow.TYPE_CHOICE, false));
             String liveUrl = LegacyPrefs.getLiveUrl(this);
             String curSourceSummary = (liveUrl.startsWith("http://") || liveUrl.startsWith("https://")) ? "在线播放源" : "本地导入";
             settingsRows.add(new SettingsRow(SettingsRow.ACT_SOURCES_MANAGE, "节目列表管理", null, curSourceSummary + " ›", SettingsRow.TYPE_CHOICE, false));
@@ -1704,7 +1877,7 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
             String epgUrl = LegacyPrefs.getEpgUrl(this);
             String epgStatus = refreshingEpg
                 ? "更新中…"
-                : (epgStore.channelCount() > 0 ? epgStore.channelCount() + " 个频道" : (epgUrl.isEmpty() ? "未配置" : "点击刷新"));
+                : (epgStore.channelCount() > 0 ? epgStore.channelCount() + " 个频道" : (epgUrl.isEmpty() ? "默认内置" : "点击刷新"));
             settingsRows.add(new SettingsRow(SettingsRow.ACT_EPG_OFFSET, "EPG 时间偏移", null, LegacyPrefs.epgOffsetLabel(epgOffsetHours), SettingsRow.TYPE_CHOICE, false));
             settingsRows.add(new SettingsRow(SettingsRow.ACT_REFRESH_EPG, "立即更新节目单", null, epgStatus, SettingsRow.TYPE_CHOICE, false));
         } else if (settingsPage == PAGE_APPEARANCE) {
@@ -1941,6 +2114,9 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
                 rebuildSettingsRows();
                 Toast.makeText(this, "已恢复默认设置（保留当前直播源与收藏）", Toast.LENGTH_SHORT).show();
                 break;
+            case SettingsRow.ACT_SEARCH:
+                openSearchModal();
+                break;
             case SettingsRow.ACT_RECENT:
                 openRecentModal();
                 break;
@@ -2059,11 +2235,7 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
                 refreshPlaylistFromNetwork();
                 break;
             case SettingsRow.ACT_REFRESH_EPG:
-                if (LegacyPrefs.getEpgUrl(this).isEmpty()) {
-                    Toast.makeText(this, "请先配置 EPG 节目单地址", Toast.LENGTH_SHORT).show();
-                } else {
-                    refreshEpgFromNetwork(true);
-                }
+                refreshEpgFromNetwork(true);
                 break;
             case SettingsRow.ACT_SOURCES_MANAGE:
                 openSettingsSubpage(PAGE_SOURCES_MANAGE);
@@ -2182,10 +2354,16 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
                 try {
                     OkHttpClient client = Tls12SocketFactory.createHttpClient();
                     String ua = LegacyHeaders.normalizeUserAgent(globalUserAgent);
-                    Request req = new Request.Builder()
+                    Request.Builder reqBuilder = new Request.Builder()
                         .url(url)
-                        .header("User-Agent", ua.isEmpty() ? LegacyHeaders.DEFAULT_USER_AGENT : ua)
-                        .build();
+                        .header("User-Agent", ua.isEmpty() ? LegacyHeaders.DEFAULT_USER_AGENT : ua);
+                    Map<String, String> globalHeaders = LegacyHeaders.parseCustomHeaders(globalCustomHeaders);
+                    for (Map.Entry<String, String> h : globalHeaders.entrySet()) {
+                        if (!"User-Agent".equalsIgnoreCase(h.getKey())) {
+                            reqBuilder.header(h.getKey(), h.getValue());
+                        }
+                    }
+                    Request req = reqBuilder.build();
                     Response resp = client.newCall(req).execute();
                     if (!resp.isSuccessful() || resp.body() == null) {
                         throw new RuntimeException("HTTP " + resp.code());
@@ -2195,7 +2373,9 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
                     if (parsed.isEmpty()) {
                         throw new RuntimeException("未解析到频道");
                     }
-                    LegacyPrefs.writePlaylist(LegacyPlayerActivity.this, body);
+                    if (!LegacyPrefs.writePlaylistIfLiveUrlMatches(LegacyPlayerActivity.this, url, body)) {
+                        throw new RuntimeException("源已变更或写入缓存失败");
+                    }
                     String extractedEpg = LegacyM3uParser.extractEpgUrl(body);
                     if (!extractedEpg.isEmpty() && LegacyPrefs.getEpgUrl(LegacyPlayerActivity.this).isEmpty()) {
                         LegacyPrefs.setEpgUrl(LegacyPlayerActivity.this, extractedEpg);
@@ -2225,7 +2405,7 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
     }
 
     private void refreshEpgFromNetwork(final boolean userTriggered) {
-        final String epgUrl = LegacyPrefs.getEpgUrl(this);
+        final String epgUrl = LegacyPrefs.getEffectiveEpgUrl(this);
         if (refreshingEpg || epgUrl.isEmpty()) return;
         refreshingEpg = true;
         if (userTriggered && overlayState == OVERLAY_SETTINGS) rebuildSettingsRows();
@@ -2421,6 +2601,8 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
         return System.currentTimeMillis() + epgOffsetHours * 3600L * 1000L;
     }
 
+    private int playGeneration = 0;
+
     private void playChannel(int entryIndex, final int sourceIndex) {
         if (allEntries.isEmpty() || !surfaceReady) return;
         int prevIndex = currentEntryIndex;
@@ -2446,15 +2628,70 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
         showLoadingMessage("加载中…", false);
 
         releasePlayer();
+        final int gen = ++playGeneration;
+        final Map<String, String> headers = LegacyHeaders.resolvePlaybackHeaders(ch, globalUserAgent, globalCustomHeaders);
+        if (LegacyRedirectResolver.shouldPreResolve(ch.url)) {
+            resolveAndStartMediaPlayer(gen, entry, ch, headers, true);
+        } else {
+            startMediaPlayer(gen, entry, ch, ch.url, headers, false);
+        }
+    }
+
+    private void resolveAndStartMediaPlayer(
+        final int gen,
+        final LegacyChannelGroup.Entry entry,
+        final LegacyChannel ch,
+        final Map<String, String> headers,
+        final boolean playEvenIfNoRedirect
+    ) {
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final LegacyRedirectResolver.Result resolved = LegacyRedirectResolver.resolve(ch.url, headers);
+                handler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (gen != playGeneration || isFinishing() || !surfaceReady) return;
+                        if (!playEvenIfNoRedirect && resolved.hops == 0) {
+                            fallbackToNextSourceOrFail(entry);
+                            return;
+                        }
+                        startMediaPlayer(gen, entry, ch, resolved.url, resolved.headers, true);
+                    }
+                });
+            }
+        }).start();
+    }
+
+    private void fallbackToNextSourceOrFail(LegacyChannelGroup.Entry entry) {
+        int nextSrc = currentSourceIndex + 1;
+        if (nextSrc < entry.sources.size()) {
+            showLoadingMessage("主线路不可用，切换线路 " + (nextSrc + 1) + "…", false);
+            playChannel(currentEntryIndex, nextSrc);
+            return;
+        }
+        showLoadingMessage("无法播放：" + entry.title, true);
+    }
+
+    private void startMediaPlayer(
+        final int gen,
+        final LegacyChannelGroup.Entry entry,
+        final LegacyChannel ch,
+        final String targetUrl,
+        final Map<String, String> headers,
+        final boolean redirectResolved
+    ) {
+        if (gen != playGeneration || isFinishing() || !surfaceReady) return;
+        releasePlayer();
         try {
             MediaPlayer mp = new MediaPlayer();
             mp.setAudioStreamType(AudioManager.STREAM_MUSIC);
             mp.setDisplay(surfaceHolder);
-            Map<String, String> headers = LegacyHeaders.resolvePlaybackHeaders(ch, globalUserAgent, globalCustomHeaders);
-            mp.setDataSource(this, Uri.parse(ch.url), headers);
+            mp.setDataSource(this, Uri.parse(targetUrl), headers);
             mp.setOnVideoSizeChangedListener(new MediaPlayer.OnVideoSizeChangedListener() {
                 @Override
                 public void onVideoSizeChanged(MediaPlayer player, int width, int height) {
+                    if (gen != playGeneration) return;
                     videoWidth = width;
                     videoHeight = height;
                     applyAspectRatio();
@@ -2464,6 +2701,7 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
             mp.setOnInfoListener(new MediaPlayer.OnInfoListener() {
                 @Override
                 public boolean onInfo(MediaPlayer mp, int what, int extra) {
+                    if (gen != playGeneration) return false;
                     if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) {
                         hideLoadingIndicator();
                     } else if (what == MediaPlayer.MEDIA_INFO_BUFFERING_START) {
@@ -2477,6 +2715,7 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
             mp.setOnPreparedListener(new MediaPlayer.OnPreparedListener() {
                 @Override
                 public void onPrepared(MediaPlayer player) {
+                    if (gen != playGeneration) return;
                     hideLoadingIndicator();
                     player.start();
                     applyAspectRatio();
@@ -2485,20 +2724,25 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
             mp.setOnErrorListener(new MediaPlayer.OnErrorListener() {
                 @Override
                 public boolean onError(MediaPlayer player, int what, int extra) {
-                    int nextSrc = currentSourceIndex + 1;
-                    if (nextSrc < entry.sources.size()) {
-                        showLoadingMessage("主线路不可用，切换线路 " + (nextSrc + 1) + "…", false);
-                        playChannel(currentEntryIndex, nextSrc);
+                    if (gen != playGeneration) return true;
+                    if (!redirectResolved && ch.url != null
+                        && (ch.url.startsWith("http://") || ch.url.startsWith("https://"))) {
+                        resolveAndStartMediaPlayer(gen, entry, ch, headers, false);
                         return true;
                     }
-                    showLoadingMessage("无法播放：" + entry.title, true);
+                    fallbackToNextSourceOrFail(entry);
                     return true;
                 }
             });
             mp.prepareAsync();
             mediaPlayer = mp;
         } catch (Exception e) {
-            showLoadingMessage("播放异常：" + entry.title, true);
+            if (!redirectResolved && ch.url != null
+                && (ch.url.startsWith("http://") || ch.url.startsWith("https://"))) {
+                resolveAndStartMediaPlayer(gen, entry, ch, headers, false);
+            } else {
+                showLoadingMessage("播放异常：" + entry.title, true);
+            }
         }
     }
 
@@ -3034,10 +3278,33 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
     private void updateSearchResults(String query) {
         String q = query == null ? "" : query.trim();
         searchResults = LegacyChannelGroup.search(allEntries, q);
+        boolean active = !q.isEmpty();
+        if (searchIconView != null) {
+            searchIconView.setImageDrawable(makeSearchMagnifierDrawable(
+                active ? LegacyUiTokens.BRAND_LITE_BLUE : LegacyUiTokens.TEXT_MUTED
+            ));
+        }
+        if (searchUnderlineView != null) {
+            searchUnderlineView.setBackgroundColor(
+                active ? LegacyUiTokens.BRAND_LITE_BLUE : Color.parseColor("#24FFFFFF")
+            );
+        }
+        if (searchCountView != null) {
+            searchCountView.setText(q.isEmpty()
+                ? (allEntries.size() + " 台")
+                : (searchResults.size() + " 个结果"));
+        }
         if (searchHeaderView != null) {
             searchHeaderView.setText(q.isEmpty()
-                ? ("全部频道快捷直达（共 " + allEntries.size() + " 台）")
-                : ("匹配结果（" + searchResults.size() + "）"));
+                ? ("全部频道 · " + allEntries.size())
+                : ("匹配结果 · " + searchResults.size()));
+        }
+        boolean empty = searchResults.isEmpty();
+        if (searchEmptyView != null) {
+            searchEmptyView.setVisibility(empty ? View.VISIBLE : View.GONE);
+        }
+        if (searchListView != null) {
+            searchListView.setVisibility(empty ? View.GONE : View.VISIBLE);
         }
         searchAdapter.notifyDataSetChanged();
     }
@@ -3866,7 +4133,7 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
         }
     }
 
-    // ── 适配器：搜索弹窗列表（固定 48dp×30dp 台标槽）──────────────────────
+    // ── 适配器：搜索结果列表（34dp 右对齐台号 + 38dp×24dp 台标槽 + 对齐主抽屉风格）──
     private final class SearchAdapter extends BaseAdapter {
         @Override
         public int getCount() {
@@ -3886,27 +4153,35 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
         @Override
         public View getView(int position, View convertView, ViewGroup parent) {
             LinearLayout row;
+            TextView numView;
             TextView monoView;
             ImageView logoView;
-            TextView numView;
             TextView titleView;
             TextView groupView;
             if (convertView instanceof LinearLayout && convertView.getTag() instanceof Object[]) {
                 row = (LinearLayout) convertView;
                 Object[] holder = (Object[]) row.getTag();
-                monoView = (TextView) holder[0];
-                logoView = (ImageView) holder[1];
-                numView = (TextView) holder[2];
+                numView = (TextView) holder[0];
+                monoView = (TextView) holder[1];
+                logoView = (ImageView) holder[2];
                 titleView = (TextView) holder[3];
                 groupView = (TextView) holder[4];
             } else {
                 row = new LinearLayout(LegacyPlayerActivity.this);
                 row.setOrientation(LinearLayout.HORIZONTAL);
                 row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setMinimumHeight(dp(50));
                 row.setPadding(dp(10), dp(8), dp(10), dp(8));
 
+                numView = new TextView(LegacyPlayerActivity.this);
+                numView.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+                numView.setSingleLine(true);
+                LinearLayout.LayoutParams numLp = new LinearLayout.LayoutParams(dp(34), ViewGroup.LayoutParams.WRAP_CONTENT);
+                numLp.rightMargin = dp(10);
+                row.addView(numView, numLp);
+
                 FrameLayout slot = new FrameLayout(LegacyPlayerActivity.this);
-                LinearLayout.LayoutParams slotLp = new LinearLayout.LayoutParams(dp(48), dp(30));
+                LinearLayout.LayoutParams slotLp = new LinearLayout.LayoutParams(dp(44), dp(28));
                 slotLp.rightMargin = dp(10);
                 row.addView(slot, slotLp);
 
@@ -3921,34 +4196,34 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
                 logoView.setScaleType(ImageView.ScaleType.FIT_CENTER);
                 slot.addView(logoView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-                numView = new TextView(LegacyPlayerActivity.this);
-                numView.setTextColor(LegacyUiTokens.BRAND_LITE_BLUE);
-                numView.setPadding(0, 0, dp(8), 0);
-                row.addView(numView);
-
                 titleView = new TextView(LegacyPlayerActivity.this);
-                titleView.setTextColor(LegacyUiTokens.TEXT_PRIMARY);
                 titleView.setSingleLine(true);
                 titleView.setEllipsize(TextUtils.TruncateAt.END);
                 row.addView(titleView, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
                 groupView = new TextView(LegacyPlayerActivity.this);
                 groupView.setTextColor(LegacyUiTokens.TEXT_MUTED);
+                groupView.setSingleLine(true);
                 groupView.setPadding(dp(8), 0, 0, 0);
                 row.addView(groupView);
 
-                row.setTag(new Object[]{monoView, logoView, numView, titleView, groupView});
+                row.setTag(new Object[]{numView, monoView, logoView, titleView, groupView});
             }
-            monoView.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp(10.5f));
-            numView.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp(12.5f));
-            titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp(14f));
+            numView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+            monoView.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp(9.5f));
+            titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp(14.5f));
             groupView.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp(11.5f));
 
             LegacyChannelGroup.Entry e = searchResults.get(position);
+            boolean playing = currentEntry() == e;
+            numView.setTextColor(playing ? LegacyUiTokens.ACCENT_PLAYING : LegacyUiTokens.TEXT_MUTED);
+            numView.setTypeface(playing ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+            numView.setText(Integer.toString(e.number));
             monoView.setText(monogramFor(e.title));
             logoLoader.load(logoView, e.logo, monoView);
-            numView.setText(Integer.toString(e.number));
             titleView.setText(e.title);
+            titleView.setTextColor(playing ? LegacyUiTokens.ACCENT_PLAYING : LegacyUiTokens.TEXT_PRIMARY);
+            titleView.setTypeface(playing ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
             groupView.setText(e.group);
             return row;
         }
@@ -4047,6 +4322,7 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
         static final int ACT_DOUBLE_BACK_EXIT = 13;
         static final int ACT_SETUP = 14;
         static final int ACT_RESET_DEFAULTS = 15;
+        static final int ACT_SEARCH = 16;
         static final int ACT_RECENT = 17;
         static final int ACT_REFRESH_PLAYLIST = 18;
         static final int ACT_REFRESH_EPG = 19;

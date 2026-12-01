@@ -151,7 +151,8 @@ fun MainScreen() {
                 userAgent = sourceUa,
             )
         }
-        Prefs.saveSources(context, PlaylistSources.upsert(currentList, upsertItem), upsertItem.id)
+        val previousActiveId = Prefs.getActiveSourceId(context)
+        Prefs.saveSources(context, PlaylistSources.upsert(currentList, upsertItem), previousActiveId)
         syncInputsFromPrefs()
 
         sourceCall?.cancel()
@@ -175,7 +176,13 @@ fun MainScreen() {
                         .callTimeout(30, TimeUnit.SECONDS)
                         .build()
                     val ua = sourceUa.ifBlank { Prefs.getGlobalUserAgent(context) }.ifBlank { HttpStreamAddress.DEFAULT_USER_AGENT }
-                    val call = client.newCall(Request.Builder().url(trimmedUrl).header("User-Agent", ua).build())
+                    val reqBuilder = Request.Builder().url(trimmedUrl).header("User-Agent", ua)
+                    for ((k, v) in PlaylistSources.parseCustomHeaders(Prefs.getGlobalCustomHeaders(context))) {
+                        if (!k.equals("User-Agent", ignoreCase = true)) {
+                            reqBuilder.header(k, v)
+                        }
+                    }
+                    val call = client.newCall(reqBuilder.build())
                     sourceCall = call
                     withContext(Dispatchers.IO) {
                         call.execute().use { response ->
@@ -200,6 +207,7 @@ fun MainScreen() {
                 }
                 if (generation != requestGeneration) return@launch
                 if (!committed) throw IOException("Unable to save playlist cache")
+                Prefs.saveSources(context, PlaylistSources.upsert(Prefs.getSources(context), upsertItem), upsertItem.id)
                 if (trimmedEpg.isBlank() && effectiveEpg.isNotBlank()) {
                     Prefs.persistDetectedEpgForActiveSource(context, effectiveEpg)
                 }
@@ -217,6 +225,7 @@ fun MainScreen() {
                     putExtra("VIDEO_ID", channel.id)
                     putExtra("VIDEO_UA", channel.userAgent)
                     putExtra("VIDEO_REFERRER", channel.referrer)
+                    putExtra("VIDEO_HEADERS_JSON", org.json.JSONObject(channel.customHeaders).toString())
                     putExtra("PLAYLIST_FILE_NAME", PlaylistCache.fileNameForSource(trimmedUrl))
                     addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NEW_TASK)
                 })

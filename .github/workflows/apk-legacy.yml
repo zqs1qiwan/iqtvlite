@@ -16,9 +16,9 @@ on:
   workflow_dispatch:
     inputs:
       release_version:
-        description: Legacy versionName, `-legacy` suffix is enforced (e.g. 0.3.5-legacy)
+        description: Legacy versionName, `-legacy` suffix is enforced (e.g. 0.3.6-legacy)
         type: string
-        default: '0.3.5-legacy'
+        default: '0.3.6-legacy'
       release_version_code:
         description: Legacy versionCode integer (empty = derived from versionName, 0.3.4 -> 304)
         type: string
@@ -61,6 +61,14 @@ jobs:
             echo "has_signing=false" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Enforce release signing before publishing Legacy release
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_github_release
+        run: |
+          if [ "${{ steps.signing.outputs.has_signing }}" != "true" ]; then
+            echo "::error::Refusing to publish unsigned Legacy APK. Configure RELEASE_KEYSTORE_BASE64, RELEASE_KEYSTORE_PASSWORD, RELEASE_KEY_ALIAS, and RELEASE_KEY_PASSWORD."
+            exit 1
+          fi
+
       - name: Unit tests, Lint & Assemble Legacy APK
         id: build
         env:
@@ -70,7 +78,7 @@ jobs:
           VALIDATION_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
           set -eu
-          VER_NAME="${{ inputs.release_version || '0.3.5-legacy' }}"
+          VER_NAME="${{ inputs.release_version || '0.3.6-legacy' }}"
           VER_NAME="${VER_NAME#v}"
           case "$VER_NAME" in
             *-legacy) ;;
@@ -97,7 +105,17 @@ jobs:
           cd android-legacy
           ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleRelease -PAPP_VERSION_NAME="$VER_NAME" -PAPP_VERSION_CODE="$VER_CODE" --stacktrace
           APK="app/build/outputs/apk/release/app-release.apk"
-          if [ ! -s "$APK" ]; then
+          if [ "${{ inputs.publish_github_release }}" = "true" ]; then
+            if [ ! -s "$APK" ]; then
+              echo "::error::Signed release APK missing ($APK); refusing to fall back to unsigned APK."
+              exit 1
+            fi
+            BUILD_TOOLS="$(ls -d "${ANDROID_HOME:-$ANDROID_SDK_ROOT}"/build-tools/* | sort -V | tail -n 1)"
+            "$BUILD_TOOLS/apksigner" verify --print-certs "$APK"
+            BADGING="$("$BUILD_TOOLS/aapt" dump badging "$APK")"
+            echo "$BADGING" | grep -E 'package:|sdkVersion|targetSdkVersion|application-label:'
+            echo "$BADGING" | grep -q "package: name='tv.iqtvlite.legacy'"
+          elif [ ! -s "$APK" ]; then
             APK="app/build/outputs/apk/release/app-release-unsigned.apk"
           fi
           test -s "$APK"

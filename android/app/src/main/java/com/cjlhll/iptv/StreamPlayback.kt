@@ -57,6 +57,76 @@ object StreamPlayback {
         watchdogs.remove(player)?.cancel()
     }
     private val sessions = java.util.WeakHashMap<ExoPlayer, Metrics>()
+    /** 记录无标准后缀但经链式 302 指向 HLS/DASH 的地址（URL -> MIME），下次切台 0ms 直走对应 MediaSource。 */
+    private val streamMimeHintCache = LinkedHashMap<String, String>()
+
+    internal fun nextMimeFallback(
+        streamUrl: String,
+        errorCode: Int,
+        cause: Throwable?,
+        currentMimeHint: String?,
+    ): String? {
+        if (!streamUrl.startsWith("http://", ignoreCase = true) && !streamUrl.startsWith("https://", ignoreCase = true)) {
+            return null
+        }
+        val pathOnly = streamUrl.substringBefore('?').substringBefore('#')
+        val isContainerUnsupported =
+            errorCode == androidx.media3.common.PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED ||
+                cause is androidx.media3.exoplayer.source.UnrecognizedInputFormatException
+        val isManifestMalformed =
+            errorCode == androidx.media3.common.PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED ||
+                errorCode == androidx.media3.common.PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED
+        return when (currentMimeHint) {
+            null -> {
+                if (pathOnly.endsWith(".m3u8", ignoreCase = true) || pathOnly.endsWith(".mpd", ignoreCase = true)) {
+                    null
+                } else if (isContainerUnsupported) {
+                    androidx.media3.common.MimeTypes.APPLICATION_M3U8
+                } else {
+                    null
+                }
+            }
+            androidx.media3.common.MimeTypes.APPLICATION_M3U8 -> {
+                if (!pathOnly.endsWith(".m3u8", ignoreCase = true) && (isContainerUnsupported || isManifestMalformed)) {
+                    androidx.media3.common.MimeTypes.APPLICATION_MPD
+                } else {
+                    null
+                }
+            }
+            else -> null
+        }
+    }
+
+    internal fun shouldRetryAsHlsMime(
+        streamUrl: String,
+        errorCode: Int,
+        cause: Throwable?,
+        alreadyHlsHinted: Boolean,
+    ): Boolean = nextMimeFallback(
+        streamUrl = streamUrl,
+        errorCode = errorCode,
+        cause = cause,
+        currentMimeHint = if (alreadyHlsHinted) androidx.media3.common.MimeTypes.APPLICATION_M3U8 else null,
+    ) == androidx.media3.common.MimeTypes.APPLICATION_M3U8
+
+    private fun cachedMimeHint(url: String): String? = synchronized(streamMimeHintCache) {
+        streamMimeHintCache[url]
+    }
+
+    private fun rememberMimeHint(url: String, mimeType: String) = synchronized(streamMimeHintCache) {
+        if (streamMimeHintCache.size >= 256 && !streamMimeHintCache.containsKey(url)) {
+            val it = streamMimeHintCache.entries.iterator()
+            if (it.hasNext()) {
+                it.next()
+                it.remove()
+            }
+        }
+        streamMimeHintCache[url] = mimeType
+    }
+
+    private fun clearMimeHint(url: String) = synchronized(streamMimeHintCache) {
+        streamMimeHintCache.remove(url)
+    }
 
     /** t40：当前 player 的渲染帧间隔推断 fps（无数据返回 null）。供信息卡帧率回退使用。 */
     fun inferredFrameRate(player: ExoPlayer?): Float? = player?.let { sessions[it]?.inferredFrameRate() }
@@ -114,6 +184,7 @@ object StreamPlayback {
         val http: androidx.media3.datasource.DataSource.Factory =
             if (JingcaiExperiment.usePlatformHttpDataSource(experiment)) {
                 androidx.media3.datasource.DefaultHttpDataSource.Factory()
+                    .setAllowCrossProtocolRedirects(true)
                     .setUserAgent(headers.getValue("User-Agent"))
                     .setDefaultRequestProperties(headers)
             } else {
@@ -128,7 +199,10 @@ object StreamPlayback {
             .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_AUDIO, true)
             .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, true)
             .build()
-        player.setMediaSource(factory.createMediaSource(MediaItem.Builder().setUri(req.streamUrl).build()))
+        val auxItem = MediaItem.Builder().setUri(req.streamUrl).apply {
+            cachedMimeHint(req.streamUrl)?.let { setMimeType(it) }
+        }.build()
+        player.setMediaSource(factory.createMediaSource(auxItem))
         player.prepare()
         player.playWhenReady = true
     }
@@ -173,6 +247,7 @@ object StreamPlayback {
         val http: androidx.media3.datasource.DataSource.Factory =
             if (JingcaiExperiment.usePlatformHttpDataSource(experiment)) {
                 androidx.media3.datasource.DefaultHttpDataSource.Factory()
+                    .setAllowCrossProtocolRedirects(true)
                     .setUserAgent(headers.getValue("User-Agent"))
                     .setDefaultRequestProperties(headers)
             } else {
@@ -237,9 +312,28 @@ object StreamPlayback {
                 experimentalParseSubtitlesDuringExtraction(true)
             }
         }
-        val item = MediaItem.Builder().setUri(streamUrl).setMediaId(id).build()
+        val initialMimeHint = cachedMimeHint(streamUrl)
+        val item = MediaItem.Builder()
+            .setUri(streamUrl)
+            .setMediaId(id)
+            .apply {
+                if (initialMimeHint != null) setMimeType(initialMimeHint)
+            }
+            .build()
         val prepared = intent.prepared(request.copy(channel=channel.copy(id=channelId)), id)
-        metrics.begin(prepared, onFailure)
+        val mimeFallback: (String) -> Unit = { nextMime ->
+            rememberMimeHint(streamUrl, nextMime)
+            val retryItem = MediaItem.Builder()
+                .setUri(streamUrl)
+                .setMediaId(id)
+                .setMimeType(nextMime)
+                .build()
+            Log.i("IQTV-PLAY", "Retrying redirected/non-standard stream with mime=$nextMime: $streamUrl")
+            player.setMediaSource(factory.createMediaSource(retryItem))
+            player.prepare()
+            player.play()
+        }
+        metrics.begin(prepared, onFailure, initialMimeHint = initialMimeHint, mimeRetryAction = mimeFallback)
         player.setMediaSource(factory.createMediaSource(item))
         // t204 (ZAP-TIMING-01): the stopwatch is armed at the USER entry (PlayerActivity.playChannel);
         // preparation only records its own timestamp, so the measurement is the real key-to-first-frame
@@ -371,6 +465,8 @@ object StreamPlayback {
         private val audioSummaryScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         private var binding: PreparedPlayback? = null
         private var onFailure: (PlaybackFailure) -> Unit = {}
+        private var currentMimeHint: String? = null
+        private var mimeRetryAction: ((String) -> Unit)? = null
         private val session get() = binding?.mediaId ?: ""
         private var preparedAt = 0L
         private var firstFrame = false
@@ -464,9 +560,16 @@ object StreamPlayback {
                 (JingcaiDiag.timelineLine() ?: "timeline=none")
         }
         private val enabled get() = BuildConfig.DEBUG && Log.isLoggable(TAG, Log.DEBUG)
-        fun begin(prepared: PreparedPlayback, callback: (PlaybackFailure) -> Unit) {
+        fun begin(
+            prepared: PreparedPlayback,
+            callback: (PlaybackFailure) -> Unit,
+            initialMimeHint: String? = null,
+            mimeRetryAction: ((String) -> Unit)? = null,
+        ) {
             binding = prepared
             onFailure = callback
+            this.currentMimeHint = initialMimeHint
+            this.mimeRetryAction = mimeRetryAction
             preparedAt = SystemClock.elapsedRealtime()
             // t165: debug-only audio cost counters (default off; see AudioCostCounters).
             AudioCostCounters.enabled = BuildConfig.DEBUG && Log.isLoggable("IQTV-AUDIO", Log.DEBUG)
@@ -603,8 +706,26 @@ object StreamPlayback {
         override fun onPlayerError(eventTime: AnalyticsListener.EventTime, error: androidx.media3.common.PlaybackException) {
             // The Analytics event timeline identifies the media that failed, not the later consumer's current row.
             if (!matches(eventTime)) return
+            val currentBinding = binding
+            val retryWithMime = mimeRetryAction
+            if (currentBinding != null && retryWithMime != null) {
+                val nextMime = nextMimeFallback(
+                    streamUrl = currentBinding.request.streamUrl,
+                    errorCode = error.errorCode,
+                    cause = error.cause,
+                    currentMimeHint = currentMimeHint,
+                )
+                if (nextMime != null) {
+                    currentMimeHint = nextMime
+                    retryWithMime.invoke(nextMime)
+                    return
+                }
+                if (currentMimeHint != null) {
+                    clearMimeHint(currentBinding.request.streamUrl)
+                }
+            }
             PlaybackDiagCenter.recordError("EXO", error.errorCodeName)
-            binding?.let { onFailure(PlaybackFailure(it)) }
+            currentBinding?.let { onFailure(PlaybackFailure(it)) }
         }
         override fun onLoadCompleted(eventTime: AnalyticsListener.EventTime, loadEventInfo: androidx.media3.exoplayer.source.LoadEventInfo, mediaLoadData: androidx.media3.exoplayer.source.MediaLoadData) {
             // t231: how much the loader actually pulled before giving up / stalling.

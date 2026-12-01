@@ -55,8 +55,14 @@ object BackgroundSourceUpdater {
                 try {
                     val activeUa = Prefs.getActiveSource(context)?.userAgent?.trim().orEmpty()
                         .ifBlank { Prefs.getGlobalUserAgent(context).trim() }
+                        .ifBlank { HttpStreamAddress.DEFAULT_USER_AGENT }
                     val reqBuilder = Request.Builder().url(liveSource)
                     HttpStreamAddress.normalizeUserAgent(activeUa)?.let { reqBuilder.header("User-Agent", it) }
+                    for ((k, v) in PlaylistSources.parseCustomHeaders(Prefs.getGlobalCustomHeaders(context))) {
+                        if (!k.equals("User-Agent", ignoreCase = true)) {
+                            reqBuilder.header(k, v)
+                        }
+                    }
                     val request = reqBuilder.build()
                     httpClient.newCall(request).execute().use { response ->
                         if (!response.isSuccessful) {
@@ -90,27 +96,50 @@ object BackgroundSourceUpdater {
         }
     }
 
-    /** 读取 EPG 地址；若未显式保存，则从当前已缓存播放列表的 `#EXTM3U` 头自动兜底识别并写回。 */
+    /** 当用户未配置 EPG 且播放列表头也未声明 EPG 时使用的内置默认兜底源。 */
+    const val DEFAULT_FALLBACK_EPG_URL = "https://epg.laobaitv.net"
+
+    internal fun selectEffectiveEpgUrl(configured: String?, detected: String?): String {
+        val c = configured?.trim().orEmpty()
+        if (c.isNotEmpty()) return c
+        val d = detected?.trim().orEmpty()
+        if (d.isNotEmpty()) return d
+        return DEFAULT_FALLBACK_EPG_URL
+    }
+
+    /** 校验某次 EPG 拉取目标是否仍与当前生效 EPG 一致（含空配置时的内置默认兜底源）。 */
+    fun isEffectiveEpgMatch(context: Context, epgSource: String): Boolean {
+        val configured = Prefs.getEpgSource(context).trim()
+        return if (configured.isNotBlank()) configured == epgSource else epgSource == DEFAULT_FALLBACK_EPG_URL
+    }
+
+    /**
+     * 读取当前生效 EPG 地址：
+     * 1. 优先用户手动配置的 EPG；
+     * 2. 其次从当前已缓存播放列表的 `#EXTM3U` 头自动识别并写回；
+     * 3. 均未配置时回退内置默认兜底源（不覆盖用户空配置，以便后续换入带 EPG 的列表时自动优先）。
+     */
     fun resolveOrDetectEpgSource(context: Context): String {
         val current = Prefs.getEpgSource(context).trim()
         if (current.isNotBlank()) return current
         val fileName = Prefs.getPlaylistFileName(context)
             ?: Prefs.getLiveSource(context).takeIf { it.isNotBlank() }?.let { PlaylistCache.fileNameForSource(it) }
-            ?: return ""
-        val cached = PlaylistCache.read(context, fileName).orEmpty()
-        if (cached.isBlank()) return ""
-        val detected = HttpStreamAddress.extractM3uExtras(cached).headerEpgUrl.orEmpty().trim()
+        val cached = if (fileName != null) PlaylistCache.read(context, fileName).orEmpty() else ""
+        val detected = if (cached.isNotBlank()) {
+            HttpStreamAddress.extractM3uExtras(cached).headerEpgUrl.orEmpty().trim()
+        } else ""
         if (detected.isNotBlank()) {
             Prefs.persistDetectedEpgForActiveSource(context, detected)
+            return detected
         }
-        return detected
+        return DEFAULT_FALLBACK_EPG_URL
     }
 
     suspend fun refreshEpg(context: Context, epgSource: String): EpgData? {
         return try {
             val result = EpgRepository.loadStructured(context, epgSource, forceRefresh = true)
             val data = result.dataOrNull
-            if (result.isNetworkSuccess && data != null && Prefs.getEpgSource(context) == epgSource) {
+            if (result.isNetworkSuccess && data != null && isEffectiveEpgMatch(context, epgSource)) {
                 Prefs.setLastEpgUpdateTime(context, System.currentTimeMillis())
                 _epgUpdated.tryEmit(data)
                 Log.i(TAG, "epg refreshed via network")

@@ -41,4 +41,84 @@ class HttpStreamAddressTest {
         // 第二个独立 #EXTINF 没有声明头，不应污染继承上一个 #EXTINF 的头
         assertEquals(null, extras.perRawUrlHeaders["http://audiovisual.vsd.gehua.net.cn/444444"])
     }
+
+    @Test
+    fun parsesAptvExtinfHttpHeaderAndDetectsDynamicHlsRetry() {
+        val m3u = """
+            #EXTM3U x-tvg-url="https://epg.aptv.app/pp.xml.gz,https://epg.aptv.app/xml"
+            #EXTINF:-1 tvg-id="五星体育" http-user-agent="iPhone" http-header="Referer=https://live.kankanews.com/&Origin=https://live.kankanews.com" group-title="卫视IPV4",五星体育
+            http://101.35.240.114:88/live.php?id=五星体育
+        """.trimIndent()
+
+        val extras = HttpStreamAddress.extractM3uExtras(m3u)
+        assertEquals("https://epg.aptv.app/pp.xml.gz", extras.headerEpgUrl)
+        val h = extras.perEntryHeaders.single()
+        assertEquals("iPhone", h["User-Agent"])
+        assertEquals("https://live.kankanews.com/", h["Referer"])
+        assertEquals("https://live.kankanews.com", h["Origin"])
+
+        val resolved = HttpStreamAddress.resolve(
+            url = "http://101.35.240.114:88/live.php?id=五星体育",
+            extinfUserAgent = h["User-Agent"],
+            extinfReferrer = h["Referer"],
+            extinfHeaders = h,
+        )
+        assertEquals("iPhone", resolved.userAgent)
+        assertEquals("https://live.kankanews.com/", resolved.referrer)
+        assertEquals("https://live.kankanews.com", resolved.headers["Origin"])
+
+        // 动态 .php 302 跳转 .m3u8 -> 失败再回退 .mpd（DASH）-> 终止
+        assertEquals(
+            androidx.media3.common.MimeTypes.APPLICATION_M3U8,
+            StreamPlayback.nextMimeFallback(
+                "http://101.35.240.114:88/live.php?id=CCTV1",
+                androidx.media3.common.PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
+                null,
+                currentMimeHint = null,
+            ),
+        )
+        assertEquals(
+            androidx.media3.common.MimeTypes.APPLICATION_MPD,
+            StreamPlayback.nextMimeFallback(
+                "http://101.35.240.114:88/live.php?id=CCTV1",
+                androidx.media3.common.PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED,
+                null,
+                currentMimeHint = androidx.media3.common.MimeTypes.APPLICATION_M3U8,
+            ),
+        )
+        assertEquals(
+            null,
+            StreamPlayback.nextMimeFallback(
+                "http://101.35.240.114:88/live.php?id=CCTV1",
+                androidx.media3.common.PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED,
+                null,
+                currentMimeHint = androidx.media3.common.MimeTypes.APPLICATION_MPD,
+            ),
+        )
+        assertEquals(
+            null,
+            StreamPlayback.nextMimeFallback(
+                "http://example.com/live/index.m3u8",
+                androidx.media3.common.PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
+                null,
+                currentMimeHint = null,
+            ),
+        )
+    }
+
+    @Test
+    fun fallsBackToBuiltinDefaultEpgOnlyWhenConfiguredAndDetectedAreBlank() {
+        assertEquals(
+            "https://custom.example/epg.xml",
+            BackgroundSourceUpdater.selectEffectiveEpgUrl("https://custom.example/epg.xml", "https://playlist.example/epg.xml"),
+        )
+        assertEquals(
+            "https://playlist.example/epg.xml",
+            BackgroundSourceUpdater.selectEffectiveEpgUrl("", "https://playlist.example/epg.xml"),
+        )
+        assertEquals(
+            "https://epg.laobaitv.net",
+            BackgroundSourceUpdater.selectEffectiveEpgUrl("", ""),
+        )
+    }
 }

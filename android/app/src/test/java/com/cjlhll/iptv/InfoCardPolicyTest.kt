@@ -136,13 +136,10 @@ class InfoCardPolicyTest {
     }
 
     @Test
-    fun cardRecentItemsExcludeCurrentAndCapAtSix() {
+    fun cardRecentItemsExcludeCurrentAndCapAtFive() {
         val items = (1..10).map { "ch$it" }
         val card = InfoCardPolicy.cardRecentItems(items) { it == "ch3" }
-        assertEquals(InfoCardPolicy.MAX_RECENT, card.size)
-        assertFalse("current channel must not appear", card.contains("ch3"))
-        assertEquals("order is preserved (newest first)", "ch1", card.first())
-        assertEquals(6, InfoCardPolicy.MAX_RECENT) // 底部最近观看 6 个频道
+        assertEquals(listOf("ch1", "ch2", "ch4", "ch5", "ch6"), card)
     }
 
     @Test
@@ -156,7 +153,6 @@ class InfoCardPolicyTest {
     fun cardRecentItemsHandleEmptyAndAllCurrent() {
         assertTrue(InfoCardPolicy.cardRecentItems(emptyList<String>()) { false }.isEmpty())
         assertTrue("only the current channel → nothing to jump to", InfoCardPolicy.cardRecentItems(listOf("a")) { true }.isEmpty())
-        assertTrue(InfoCardPolicy.cardRecentItems(listOf("a", "b"), limit = 0) { false }.isEmpty())
     }
 
     @Test
@@ -196,5 +192,22 @@ class InfoCardPolicyTest {
         assertTrue(InfoCardPolicy.ENTRY_HINT.contains("设置"))
         assertTrue(InfoCardPolicy.ENTRY_HINT.contains("←"))
         assertTrue(InfoCardPolicy.ENTRY_HINT.contains("→"))
+    }
+
+    @Test
+    fun longPressRightMovesFromFiveRecentItemsToLastQuickAction() {
+        val recent = InfoCardPolicy.cardRecentItems((1..7).toList()) { it == 1 }
+        val actions = InfoCardQuickActionId.entries
+        val firstActionIndex = InfoCardPolicy.nextFocusIndex(recent.lastIndex, recent.size + actions.size, +1)
+        assertEquals(5, firstActionIndex)
+        assertEquals(6, InfoCardPolicy.resolveRecentTarget(recent, firstActionIndex - 1))
+        assertNull(InfoCardPolicy.resolveRecentTarget(recent, firstActionIndex))
+        val totalSlots = recent.size + actions.size
+        var idx = 0
+        repeat(30) {
+            idx = InfoCardPolicy.nextFocusIndex(idx, totalSlots, +1)
+        }
+        assertEquals(totalSlots - 1, idx)
+        assertEquals(InfoCardQuickActionId.SETTINGS, actions[idx - recent.size])
     }
 }

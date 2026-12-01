@@ -95,10 +95,18 @@ class PlaybackIntent {
         val rejoined = unlistedLive != null
         unlistedLive = null
         val next = MediaPlaybackRequest(update.channel)
-        val prepare = canPrepare && (rejoined || (!initial && (recovery || request?.channel?.url != next.streamUrl)))
+        val prepare = canPrepare && (rejoined || (!initial && (recovery || !sameStreamTarget(request, next))))
         // A rejoin with no player must also invalidate older, still parsing missing-row updates.
         if (rejoined && !canPrepare) { revision++; active=null }
         return PlaylistCommit(update.groupIndex, update.variantIndex, if (prepare) next else null)
+    }
+
+    private fun sameStreamTarget(current: MediaPlaybackRequest?, next: MediaPlaybackRequest): Boolean {
+        if (current == null) return false
+        return current.streamUrl == next.streamUrl &&
+            current.channel.userAgent == next.channel.userAgent &&
+            current.channel.referrer == next.channel.referrer &&
+            current.channel.customHeaders == next.channel.customHeaders
     }
 
     private fun positionOf(groups: List<ChannelGroup>, owner: Channel): Pair<Int,Int>? {

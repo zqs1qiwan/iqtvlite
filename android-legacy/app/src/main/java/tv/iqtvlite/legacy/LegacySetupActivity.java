@@ -371,10 +371,19 @@ public final class LegacySetupActivity extends Activity {
             public void run() {
                 try {
                     OkHttpClient client = Tls12SocketFactory.createHttpClient();
-                    Request req = new Request.Builder()
+                    String ua = LegacyHeaders.normalizeUserAgent(LegacyPrefs.getGlobalUserAgent(LegacySetupActivity.this));
+                    Request.Builder reqBuilder = new Request.Builder()
                         .url(url)
-                        .header("User-Agent", "VLC/3.0.20 LibVLC/3.0.20")
-                        .build();
+                        .header("User-Agent", ua.isEmpty() ? LegacyHeaders.DEFAULT_USER_AGENT : ua);
+                    java.util.Map<String, String> globalHeaders = LegacyHeaders.parseCustomHeaders(
+                        LegacyPrefs.getGlobalCustomHeaders(LegacySetupActivity.this)
+                    );
+                    for (java.util.Map.Entry<String, String> h : globalHeaders.entrySet()) {
+                        if (!"User-Agent".equalsIgnoreCase(h.getKey())) {
+                            reqBuilder.header(h.getKey(), h.getValue());
+                        }
+                    }
+                    Request req = reqBuilder.build();
                     Response resp = client.newCall(req).execute();
                     if (!resp.isSuccessful() || resp.body() == null) {
                         throw new RuntimeException("HTTP " + resp.code());
@@ -384,7 +393,9 @@ public final class LegacySetupActivity extends Activity {
                     if (parsed.isEmpty()) {
                         throw new RuntimeException("未找到有效频道");
                     }
-                    LegacyPrefs.writePlaylist(LegacySetupActivity.this, body);
+                    if (!LegacyPrefs.writePlaylist(LegacySetupActivity.this, body)) {
+                        throw new RuntimeException("保存播放列表缓存失败");
+                    }
                     LegacyPrefs.setLiveUrl(LegacySetupActivity.this, url);
                     String manualEpg = epgInput != null ? epgInput.getText().toString().trim() : "";
                     String effectiveEpg = manualEpg.isEmpty() ? LegacyM3uParser.extractEpgUrl(body) : manualEpg;

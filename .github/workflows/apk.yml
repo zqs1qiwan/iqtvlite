@@ -18,13 +18,13 @@ on:
         type: boolean
         default: true
       release_version:
-        description: Production versionName (e.g. 0.1.2, 0.3.5)
+        description: Production versionName (e.g. 0.1.2, 0.3.6)
         type: string
-        default: '0.3.5'
+        default: '0.3.6'
       release_version_code:
-        description: Production versionCode integer (e.g. 102, 305)
+        description: Production versionCode integer (e.g. 102, 306)
         type: string
-        default: '305'
+        default: '306'
       publish_github_release:
         description: Also publish GitHub Releases (v<version> & latest; requires RELEASE_KEYSTORE_* secrets)
         type: boolean
@@ -281,7 +281,9 @@ jobs:
           test -s "$UNI_APK"
           python3 scripts/verify_apk.py "$UNI_APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$UNI_APK"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$UNI_APK" | grep -E 'package:|native-code:|sdkVersion|targetSdkVersion|application-label:'
+          BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$UNI_APK")"
+          echo "$BADGING" | grep -E 'package:|native-code:|sdkVersion|targetSdkVersion|application-label:'
+          echo "$BADGING" | grep -q "package: name='tv.iqtvlite.app'"
           mkdir -p "$RUNNER_TEMP/release-assets"
           cp "$UNI_APK" "$RUNNER_TEMP/release-assets/IQTV-Lite-v${VER_NAME}.apk"
           cp "$UNI_APK" "$RUNNER_TEMP/release-assets/IQTV-Lite-latest.apk"

@@ -9,8 +9,8 @@ package com.cjlhll.iptv
  */
 object InfoCardPolicy {
 
-    /** V4 §6：卡片底部「最近观看」最多 6 个频道。 */
-    const val MAX_RECENT = 6
+    /** 信息卡底栏最多显示 5 个最近观看频道。 */
+    const val MAX_RECENT = 5
 
     /** 静默自动隐藏：手动 OK / 聚焦态为 7s；换台触发较短为 4s。 */
     const val AUTO_HIDE_MS = 7000L
@@ -160,10 +160,8 @@ object InfoCardPolicy {
      *
      * 注意参数顺序：`isCurrent` 放最后，调用点才能用尾随 lambda（`cardRecentItems(items) { it.selected }`）。
      */
-    fun <T> cardRecentItems(items: List<T>, limit: Int = MAX_RECENT, isCurrent: (T) -> Boolean): List<T> {
-        if (limit <= 0) return emptyList()
-        return items.filterNot(isCurrent).take(limit)
-    }
+    fun <T> cardRecentItems(items: List<T>, isCurrent: (T) -> Boolean): List<T> =
+        items.filterNot(isCurrent).take(MAX_RECENT)
 
     // ── t24（INFO_CARD_V3）：右上徽标 / 技术行 / 节目行 / 小字（全部纯逻辑、Android-free） ──
     enum class ResolutionTier(val label: String) { SD("SD"), HD("HD"), FHD("FHD"), UHD("4K") }

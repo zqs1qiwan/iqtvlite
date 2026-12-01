@@ -215,4 +215,110 @@ public class LegacyM3uParserTest {
         Assert.assertEquals("https://global-ref.example/", resolved2.get("Referer"));
         Assert.assertEquals("val2", resolved2.get("x-custom"));
     }
+
+    @Test
+    public void parsesAptvHttpHeaderAttribute() {
+        String sample = "#EXTM3U x-tvg-url=\"https://epg.aptv.app/pp.xml.gz,https://epg.aptv.app/xml\"\n"
+            + "#EXTINF:-1 tvg-id=\"五星体育\" http-user-agent=\"iPhone\" http-header=\"Referer=https://live.kankanews.com/&Origin=https://live.kankanews.com\" group-title=\"卫视IPV4\",五星体育\n"
+            + "http://101.35.240.114:88/live.php?id=五星体育\n";
+        List<LegacyChannel> list = LegacyM3uParser.parse(sample);
+        Assert.assertEquals(1, list.size());
+        LegacyChannel ch = list.get(0);
+        Assert.assertEquals("iPhone", ch.userAgent);
+        Assert.assertEquals("https://live.kankanews.com/", ch.referer);
+        Assert.assertEquals("https://live.kankanews.com", ch.headers.get("Origin"));
+    }
+
+    @Test
+    public void resolvesChainedRedirectsPreservingCustomHeadersAndCookies() throws Exception {
+        Assert.assertTrue(LegacyRedirectResolver.shouldPreResolve("http://101.35.240.114:88/live.php?id=CCTV1"));
+        Assert.assertFalse(LegacyRedirectResolver.shouldPreResolve("http://cdn.example/live/index.m3u8?token=1"));
+        Assert.assertFalse(LegacyRedirectResolver.shouldPreResolve("rtp://239.0.0.1:5000"));
+
+        final java.net.ServerSocket server = new java.net.ServerSocket(0);
+        final int port = server.getLocalPort();
+        final java.util.List<String> seenHeaders = Collections.synchronizedList(new java.util.ArrayList<String>());
+        Thread t = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    for (int hop = 0; hop < 3; hop++) {
+                        java.net.Socket s = server.accept();
+                        try {
+                            java.io.BufferedReader br = new java.io.BufferedReader(
+                                new java.io.InputStreamReader(s.getInputStream(), UTF8)
+                            );
+                            String reqLine = br.readLine();
+                            StringBuilder hdrBuf = new StringBuilder(reqLine == null ? "" : reqLine);
+                            String line;
+                            while ((line = br.readLine()) != null && !line.isEmpty()) {
+                                hdrBuf.append('\n').append(line);
+                            }
+                            seenHeaders.add(hdrBuf.toString());
+                            String resp;
+                            if (hop == 0) {
+                                resp = "HTTP/1.1 302 Found\r\nLocation: /hop2?tk=abc\r\nSet-Cookie: sid=xyz; Path=/\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+                            } else if (hop == 1) {
+                                resp = "HTTP/1.1 307 Temporary Redirect\r\nLocation: http://127.0.0.1:" + port + "/final/index.m3u8\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+                            } else {
+                                resp = "HTTP/1.1 200 OK\r\nContent-Type: application/vnd.apple.mpegurl\r\nContent-Length: 7\r\nConnection: close\r\n\r\n#EXTM3U";
+                            }
+                            s.getOutputStream().write(resp.getBytes(UTF8));
+                            s.getOutputStream().flush();
+                        } finally {
+                            s.close();
+                        }
+                    }
+                } catch (Exception ignored) {
+                } finally {
+                    try { server.close(); } catch (Exception ignored) {}
+                }
+            }
+        });
+        t.start();
+
+        okhttp3.OkHttpClient client = new okhttp3.OkHttpClient.Builder()
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .build();
+        Map<String, String> initHeaders = new java.util.LinkedHashMap<String, String>();
+        initHeaders.put("User-Agent", "AptvPlayer-UA");
+        initHeaders.put("Referer", "https://aptv.app/");
+        initHeaders.put("X-Custom", "v1");
+
+        LegacyRedirectResolver.Result res = LegacyRedirectResolver.resolveWithClient(
+            client,
+            "http://127.0.0.1:" + port + "/live.php?id=CCTV1",
+            initHeaders,
+            LegacyRedirectResolver.MAX_HOPS
+        );
+        t.join(3000);
+
+        Assert.assertEquals(2, res.hops);
+        Assert.assertEquals("http://127.0.0.1:" + port + "/final/index.m3u8", res.url);
+        Assert.assertEquals("AptvPlayer-UA", res.headers.get("User-Agent"));
+        Assert.assertEquals("https://aptv.app/", res.headers.get("Referer"));
+        Assert.assertEquals("v1", res.headers.get("X-Custom"));
+        Assert.assertEquals("sid=xyz", res.headers.get("Cookie"));
+        Assert.assertEquals(3, seenHeaders.size());
+        Assert.assertTrue(seenHeaders.get(2).contains("User-Agent: AptvPlayer-UA"));
+        Assert.assertTrue(seenHeaders.get(2).contains("Referer: https://aptv.app/"));
+        Assert.assertTrue(seenHeaders.get(2).contains("Cookie: sid=xyz"));
+    }
+
+    @Test
+    public void fallsBackToBuiltinDefaultEpgWhenBlank() {
+        Assert.assertEquals(
+            "https://custom.example/e.xml",
+            LegacyPrefs.selectEffectiveEpgUrl("https://custom.example/e.xml", "https://m3u.example/e.xml")
+        );
+        Assert.assertEquals(
+            "https://m3u.example/e.xml",
+            LegacyPrefs.selectEffectiveEpgUrl("", "https://m3u.example/e.xml")
+        );
+        Assert.assertEquals(
+            "https://epg.laobaitv.net",
+            LegacyPrefs.selectEffectiveEpgUrl("", "")
+        );
+    }
 }

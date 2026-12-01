@@ -80,6 +80,14 @@ public final class LegacyM3uParser {
                             currentHeaders.put("Origin", v);
                         } else if (("http-cookie".equals(k) || "cookie".equals(k)) && !v.isEmpty()) {
                             currentHeaders.put("Cookie", v);
+                        } else if (("http-header".equals(k) || "http-headers".equals(k)) && !v.isEmpty()) {
+                            parseExtinfHeaderBlob(v, currentHeaders);
+                            if (currentHeaders.containsKey("User-Agent")) {
+                                currentUa = currentHeaders.get("User-Agent");
+                            }
+                            if (currentHeaders.containsKey("Referer")) {
+                                currentRef = currentHeaders.get("Referer");
+                            }
                         }
                     }
                     int comma = line.lastIndexOf(',');
@@ -254,6 +262,40 @@ public final class LegacyM3uParser {
         }
         if (!cleanUrl.isEmpty()) {
             out.add(new LegacyChannel(title, cleanUrl, group, ua, ref, logo, tvgId, tvgName, merged));
+        }
+    }
+
+    /** 解析 APTV 等 M3U `#EXTINF` 中的 `http-header="Referer=https://..."` 写法。 */
+    private static void parseExtinfHeaderBlob(String raw, Map<String, String> out) {
+        if (raw == null || raw.trim().isEmpty()) return;
+        String[] segments = raw.trim().split("[&;\\n]");
+        for (String seg : segments) {
+            String part = seg.trim();
+            if (part.isEmpty()) continue;
+            int eq = part.indexOf('=');
+            int colon = part.indexOf(':');
+            int sep;
+            if (eq > 0 && (colon <= 0 || eq < colon)) {
+                sep = eq;
+            } else if (colon > 0) {
+                sep = colon;
+            } else {
+                continue;
+            }
+            String rawKey = part.substring(0, sep).trim();
+            String rawVal = part.substring(sep + 1).trim();
+            if (rawKey.isEmpty() || rawVal.isEmpty()) continue;
+            String val = rawVal.indexOf('%') >= 0 ? urlDecode(rawVal) : rawVal;
+            val = LegacyHeaders.stripOuterQuotes(val);
+            if (val.isEmpty()) continue;
+            String ck = LegacyHeaders.canonicalHeaderName(rawKey);
+            if (ck.isEmpty()) continue;
+            if ("User-Agent".equals(ck)) {
+                val = LegacyHeaders.normalizeUserAgent(val);
+            }
+            if (!val.isEmpty()) {
+                out.put(ck, val);
+            }
         }
     }
 

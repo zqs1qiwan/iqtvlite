@@ -717,7 +717,7 @@ fun ChannelLogo(
                 text = fallbackTitle.take(1),
                 maxLines = 1,
                 overflow = TextOverflow.Clip,
-                modifier = Modifier.padding(4.dp),
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
                 style = MaterialTheme.typography.titleMedium,
                 color = TvDesignTokens.TextSecondary
             )

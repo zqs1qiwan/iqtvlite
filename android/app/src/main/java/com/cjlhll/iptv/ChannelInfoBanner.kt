@@ -142,20 +142,14 @@ fun ChannelInfoBanner(
     val containerAlpha = if (isActiveConsole) uiAlpha else (uiAlpha * 0.70f).coerceIn(0.40f, 0.72f)
     val containerColor = TvDesignTokens.SurfaceObsidian.copy(alpha = containerAlpha)
 
-    val recentCount = recentCards.size
-    val showRecent = isActiveConsole && InfoCardPolicy.showRecentRow(
-        recentCount = recentCount,
-        catchup = catchupConfiguration != null,
-        seekOverlayVisible = seekOverlayVisible,
-    )
-    val visibleQuickActions = if (isActiveConsole && !seekOverlayVisible) quickActions else emptyList()
+    val showRecent = isActiveConsole && recentCards.isNotEmpty()
+    val visibleQuickActions = if (isActiveConsole) quickActions else emptyList()
     val showBottomRow = showRecent || visibleQuickActions.isNotEmpty()
-    val showTwoStepPeek = !focused && manual && !seekOverlayVisible &&
-        (InfoCardPolicy.showRecentRow(recentCount, catchupConfiguration != null, false) || quickActions.isNotEmpty())
+    val showTwoStepPeek = !focused && manual && (recentCards.isNotEmpty() || quickActions.isNotEmpty())
 
-    val maxRecentDisplay = 5
-    val recentSlotCount = if (showRecent) minOf(recentCount, maxRecentDisplay) else 0
+    val recentSlotCount = if (showRecent) recentCards.size else 0
     val totalFocusSlots = recentSlotCount + visibleQuickActions.size
+    val clampedFocusIndex = InfoCardPolicy.focusTargetIndex(focusIndex, totalFocusSlots)
 
     val focusManager = LocalFocusManager.current
     val requesters = remember(totalFocusSlots) { List(totalFocusSlots) { FocusRequester() } }
@@ -164,7 +158,7 @@ fun ChannelInfoBanner(
     var wasFocused by remember { mutableStateOf(false) }
     var lastState by remember { mutableStateOf(state) }
 
-    LaunchedEffect(state, focusIndex, recentCount, totalFocusSlots) {
+    LaunchedEffect(state, focusIndex, recentSlotCount, totalFocusSlots) {
         when (InfoCardPolicy.focusRecoveryAction(state, totalFocusSlots)) {
             InfoCardPolicy.FocusRecovery.EXIT_FOCUS -> {
                 wasFocused = false
@@ -172,11 +166,7 @@ fun ChannelInfoBanner(
                 onExitFocus()
             }
             InfoCardPolicy.FocusRecovery.REQUEST_FOCUS -> {
-                val target = if (visibleQuickActions.isEmpty()) {
-                    InfoCardPolicy.focusTargetIndex(focusIndex, recentCount)
-                } else {
-                    InfoCardPolicy.focusTargetIndex(focusIndex, totalFocusSlots)
-                }
+                val target = clampedFocusIndex
                 if (target >= 0) {
                     stripFocusIndex = target
                     if (runCatching { requesters.getOrNull(target)?.requestFocus() }.isSuccess) {
@@ -543,11 +533,12 @@ fun ChannelInfoBanner(
                 )
 
                 val rowHeight = (64f * lScale).dp
+                val actionRowHeight = (46f * tScale.coerceIn(0.92f, 1.08f)).dp
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(start = 28.dp, end = 28.dp, top = 6.dp, bottom = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalAlignment = Alignment.Bottom,
                 ) {
                     if (showRecent) {
                         RecentStrip(
@@ -555,7 +546,7 @@ fun ChannelInfoBanner(
                             lang = lang,
                             rowHeight = rowHeight,
                             focused = focused,
-                            logicalFocusIndex = focusIndex,
+                            logicalFocusIndex = clampedFocusIndex,
                             requesters = requesters.take(recentSlotCount),
                             uiScale = uiScale,
                             onCardFocusChanged = { index, isFocused ->
@@ -570,13 +561,13 @@ fun ChannelInfoBanner(
                     }
 
                     if (visibleQuickActions.isNotEmpty()) {
-                        Spacer(modifier = Modifier.width(12.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
                         QuickActionsStrip(
                             actions = visibleQuickActions,
-                            rowHeight = rowHeight,
+                            rowHeight = actionRowHeight,
                             slotOffset = recentSlotCount,
                             focused = focused,
-                            logicalFocusIndex = focusIndex,
+                            logicalFocusIndex = clampedFocusIndex,
                             requesters = requesters.drop(recentSlotCount),
                             textScale = tScale,
                             onFocusChanged = { slotIdx, isFocused ->
@@ -657,13 +648,7 @@ private fun RecentStrip(
             )
         }
 
-        for (slot in 0 until 5) {
-            val item = items.getOrNull(slot)
-            if (item == null) {
-                Spacer(modifier = Modifier.weight(1f))
-                continue
-            }
-            val index = slot
+        items.forEachIndexed { index, item ->
             val isHighlighted = focused && index == logicalFocusIndex
             RecentCardTile(
                 index = index,
@@ -680,6 +665,9 @@ private fun RecentStrip(
                 onClick = onClick,
                 modifier = Modifier.weight(1f),
             )
+        }
+        repeat(InfoCardPolicy.MAX_RECENT - items.size) {
+            Spacer(modifier = Modifier.weight(1f))
         }
     }
 }
@@ -778,13 +766,13 @@ private fun QuickActionsStrip(
     val tileShape = remember { RoundedCornerShape(6.dp) }
     val idlePlateColor = Color(0x14FFFFFF)
     val activePlateColor = TvDesignTokens.BrandLiteBlue.copy(alpha = 0.22f)
-    val tileWidth = (58f * textScale.coerceIn(0.92f, 1.10f)).dp
+    val tileWidth = (44f * textScale.coerceIn(0.92f, 1.06f)).dp
 
     Row(
         modifier = Modifier
             .height(rowHeight)
             .testTag("info_card_actions_row"),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         actions.forEachIndexed { idx, action ->
@@ -831,8 +819,8 @@ private fun QuickActionTile(
         action.active -> activePlateColor
         else -> idlePlateColor
     }
-    val iconSize = if (isHighlighted) 23.dp else 19.dp
-    val labelSp = (if (isHighlighted) 11.5f else 10.5f) * textScale.coerceAtMost(1.06f)
+    val iconSize = if (isHighlighted) 19.dp else 16.dp
+    val labelSp = (if (isHighlighted) 10.0f else 9.5f) * textScale.coerceAtMost(1.04f)
 
     Column(
         modifier = Modifier
@@ -845,12 +833,12 @@ private fun QuickActionTile(
             .focusable()
             .background(tileBg, tileShape)
             .clickable { onTrigger(action.id) }
-            .padding(horizontal = 3.dp, vertical = 4.dp),
+            .padding(horizontal = 2.dp, vertical = 3.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
         Box(
-            modifier = Modifier.size(25.dp),
+            modifier = Modifier.size(20.dp),
             contentAlignment = Alignment.Center,
         ) {
             QuickActionGlyph(
@@ -859,7 +847,7 @@ private fun QuickActionTile(
                 modifier = Modifier.size(iconSize),
             )
         }
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(3.dp))
         Text(
             text = action.label,
             style = MaterialTheme.typography.labelSmall.copy(

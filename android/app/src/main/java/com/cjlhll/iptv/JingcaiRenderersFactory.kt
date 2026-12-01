@@ -6,8 +6,6 @@ import android.os.Handler
 import android.util.Log
 import androidx.media3.common.Format
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.decoder.ffmpeg.ExperimentalFfmpegVideoRenderer
-import androidx.media3.decoder.ffmpeg.FfmpegLibrary
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.audio.AudioCapabilities
@@ -167,17 +165,6 @@ class JingcaiRenderersFactory(
         out: ArrayList<Renderer>,
     ) {
         if (softVideo) {
-            if (FfmpegLibrary.isAvailable()) {
-                // Offer FFmpeg video decoder first when compiled into lib-decoder-ffmpeg.aar.
-                out.add(
-                    ExperimentalFfmpegVideoRenderer(
-                        allowedJoiningTimeMs,
-                        eventHandler,
-                        eventListener,
-                        MAX_DROPPED_FRAMES_NOT_REPORTED,
-                    )
-                )
-            }
             val builtSoft = ArrayList<Renderer>()
             super.buildVideoRenderers(
                 context,

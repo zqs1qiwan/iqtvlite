@@ -153,7 +153,7 @@ class InfoCardBadgeTest {
     // ── 最近观看 6 个 + 分组小字 ───────────────────────────────────────────
     @Test
     fun v4RecentCountAndGroupLine() {
-        assertEquals("最近观看最多 6 个", 6, InfoCardPolicy.MAX_RECENT)
+        assertEquals("信息卡最近观看最多 5 个", 5, InfoCardPolicy.MAX_RECENT)
         assertEquals("央视频道", InfoCardPolicy.groupLine("央视频道"))
         assertEquals("央视频道", InfoCardPolicy.groupLine("  央视频道  "))
         assertEquals("", InfoCardPolicy.groupLine(null))

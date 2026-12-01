@@ -119,23 +119,53 @@ public final class LegacyUiTokens {
         return d;
     }
 
-    /** 搜索虚拟键盘按键：聚焦主蓝高亮 / 常态深灰蓝，8dp 圆角。 */
+    /** 搜索虚拟键盘按键：无边框建筑微倒角（聚焦灰白磨砂 #24FFFFFF，常态静默白雾）。 */
     public static StateListDrawable searchKeyBg(Context ctx) {
         GradientDrawable focused = new GradientDrawable();
-        focused.setColor(ACCENT_PLAYING);
-        focused.setCornerRadius(dp(ctx, 6));
-        focused.setStroke(Math.max(1, dp(ctx, 1.5f)), BRAND_LITE_BLUE);
+        focused.setColor(FOCUS_SURFACE);
+        focused.setCornerRadius(dp(ctx, 2));
 
         GradientDrawable normal = new GradientDrawable();
-        normal.setColor(Color.parseColor("#1D2534"));
-        normal.setCornerRadius(dp(ctx, 6));
-        normal.setStroke(Math.max(1, dp(ctx, 1)), Color.parseColor("#18FFFFFF"));
+        normal.setColor(Color.parseColor("#0CFFFFFF"));
+        normal.setCornerRadius(dp(ctx, 2));
 
         StateListDrawable states = new StateListDrawable();
         states.addState(new int[]{android.R.attr.state_focused}, focused);
         states.addState(new int[]{android.R.attr.state_pressed}, focused);
         states.addState(new int[]{}, normal);
         return states;
+    }
+
+    /** 搜索操作键（退格/清空）：无边框灰白磨砂焦点态。 */
+    public static StateListDrawable searchActionBg(Context ctx) {
+        GradientDrawable focused = new GradientDrawable();
+        focused.setColor(FOCUS_SURFACE);
+        focused.setCornerRadius(dp(ctx, 2));
+
+        GradientDrawable normal = new GradientDrawable();
+        normal.setColor(Color.parseColor("#10FFFFFF"));
+        normal.setCornerRadius(dp(ctx, 2));
+
+        StateListDrawable states = new StateListDrawable();
+        states.addState(new int[]{android.R.attr.state_focused}, focused);
+        states.addState(new int[]{android.R.attr.state_pressed}, focused);
+        states.addState(new int[]{}, normal);
+        return states;
+    }
+
+    /** 搜索输入槽背景：SURFACE_ELEVATED + 底部 1.5dp 强调细线（有词为品牌浅蓝）。 */
+    public static LayerDrawable searchInputBg(Context ctx, boolean active) {
+        GradientDrawable underline = new GradientDrawable();
+        underline.setColor(active ? BRAND_LITE_BLUE : Color.parseColor("#24FFFFFF"));
+        underline.setCornerRadius(dp(ctx, 2));
+
+        GradientDrawable surface = new GradientDrawable();
+        surface.setColor(SURFACE_ELEVATED);
+        surface.setCornerRadius(dp(ctx, 2));
+
+        int linePx = Math.max(2, dp(ctx, 1.5f));
+        InsetDrawable insetSurface = new InsetDrawable(surface, 0, 0, 0, linePx);
+        return new LayerDrawable(new android.graphics.drawable.Drawable[]{underline, insetSurface});
     }
 
     /** 设置底栏按键提示徽章（6dp 圆角 16% 透明白底）。 */

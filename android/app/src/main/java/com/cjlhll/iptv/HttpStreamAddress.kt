@@ -111,6 +111,35 @@ object HttpStreamAddress {
     private val extinfAttrRegex = Regex("""([A-Za-z0-9_-]+)\s*=\s*"([^"]*)"""")
     private val headerEpgRegex = Regex("""(?i)(?:x-tvg-url|url-tvg)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s,;]+))""")
 
+    /** 解析 APTV / 第三方 M3U `#EXTINF` 中的 `http-header="Key=Value&Key2=Value2"` 或 `Key: Value` 写法。 */
+    internal fun parseExtinfHeaderBlob(raw: String, out: MutableMap<String, String>) {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty()) return
+        for (segment in trimmed.split('&', ';', '\n')) {
+            val part = segment.trim()
+            if (part.isEmpty()) continue
+            val eqIdx = part.indexOf('=')
+            val colonIdx = part.indexOf(':')
+            val sepIdx = when {
+                eqIdx > 0 && (colonIdx <= 0 || eqIdx < colonIdx) -> eqIdx
+                colonIdx > 0 -> colonIdx
+                else -> -1
+            }
+            if (sepIdx <= 0) continue
+            val rawKey = part.substring(0, sepIdx).trim()
+            val rawVal = part.substring(sepIdx + 1).trim()
+            if (rawKey.isEmpty() || rawVal.isEmpty()) continue
+            val decoded = stripOuterQuotes(
+                if ('%' in rawVal) runCatching { java.net.URLDecoder.decode(rawVal, "UTF-8") }.getOrDefault(rawVal) else rawVal
+            )
+            if (decoded.isEmpty()) continue
+            val canonical = PlaylistSources.canonicalHeaderName(rawKey)
+            if (canonical.isNotEmpty()) {
+                out[canonical] = if (canonical == "User-Agent") normalizeUserAgent(decoded) ?: decoded else decoded
+            }
+        }
+    }
+
     internal fun extractHeaderEpgUrl(line: String): String? {
         val m = headerEpgRegex.find(line) ?: return null
         val raw = (1..3).firstNotNullOfOrNull { idx ->
@@ -156,6 +185,7 @@ object HttpStreamAddress {
                             "http-referer", "http-referrer", "referer", "referrer" -> pending["Referer"] = v
                             "http-origin", "origin" -> pending["Origin"] = v
                             "http-cookie", "cookie" -> pending["Cookie"] = v
+                            "http-header", "http-headers" -> parseExtinfHeaderBlob(v, pending)
                         }
                     }
                 }

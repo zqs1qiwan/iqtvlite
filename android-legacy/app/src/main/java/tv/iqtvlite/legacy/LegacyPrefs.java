@@ -2,9 +2,8 @@ package tv.iqtvlite.legacy;
 
 import android.content.Context;
 import android.content.SharedPreferences;
-import java.io.ByteArrayOutputStream;
+import android.util.AtomicFile;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.nio.charset.Charset;
 import java.util.ArrayList;
@@ -73,8 +72,31 @@ public final class LegacyPrefs {
         prefs(ctx).edit().putString(KEY_LIVE_URL, url == null ? "" : url.trim()).apply();
     }
 
+    public static final String DEFAULT_FALLBACK_EPG_URL = "https://epg.laobaitv.net";
+
     public static String getEpgUrl(Context ctx) {
-        return prefs(ctx).getString(KEY_EPG_URL, "");
+        return prefs(ctx).getString(KEY_EPG_URL, "").trim();
+    }
+
+    /** 优先级：用户手动配置 > 播放列表头识别 > 内置默认兜底（epg.laobaitv.net）。 */
+    public static String selectEffectiveEpgUrl(String configured, String detected) {
+        if (configured != null && !configured.trim().isEmpty()) return configured.trim();
+        if (detected != null && !detected.trim().isEmpty()) return detected.trim();
+        return DEFAULT_FALLBACK_EPG_URL;
+    }
+
+    public static String getEffectiveEpgUrl(Context ctx) {
+        String configured = getEpgUrl(ctx);
+        if (!configured.isEmpty()) return configured;
+        String cached = readPlaylist(ctx);
+        String detected = (cached != null && !cached.trim().isEmpty())
+            ? LegacyM3uParser.extractEpgUrl(cached)
+            : "";
+        if (!detected.isEmpty()) {
+            setEpgUrl(ctx, detected);
+            return detected;
+        }
+        return DEFAULT_FALLBACK_EPG_URL;
     }
 
     public static void setEpgUrl(Context ctx, String url) {
@@ -381,48 +403,54 @@ public final class LegacyPrefs {
             .apply();
     }
 
+    private static final Object PLAYLIST_IO_LOCK = new Object();
+
     public static boolean writePlaylist(Context ctx, String content) {
         if (content == null) return false;
-        File dir = ctx.getApplicationContext().getFilesDir();
-        if (!dir.exists()) dir.mkdirs();
-        File tmp = new File(dir, PLAYLIST_FILE + ".tmp");
-        File target = new File(dir, PLAYLIST_FILE);
-        FileOutputStream fos = null;
-        try {
-            fos = new FileOutputStream(tmp);
-            fos.write(content.getBytes(UTF8));
-            fos.getFD().sync();
-            fos.close();
-            fos = null;
-            if (target.exists()) target.delete();
-            return tmp.renameTo(target);
-        } catch (Exception ignored) {
-            return false;
-        } finally {
-            if (fos != null) {
-                try { fos.close(); } catch (Exception ignored) {}
+        synchronized (PLAYLIST_IO_LOCK) {
+            File dir = ctx.getApplicationContext().getFilesDir();
+            if (!dir.exists()) dir.mkdirs();
+            AtomicFile atomicFile = new AtomicFile(new File(dir, PLAYLIST_FILE));
+            FileOutputStream fos = null;
+            try {
+                fos = atomicFile.startWrite();
+                fos.write(content.getBytes(UTF8));
+                atomicFile.finishWrite(fos);
+                fos = null;
+                return true;
+            } catch (Exception ignored) {
+                if (fos != null) {
+                    atomicFile.failWrite(fos);
+                }
+                return false;
             }
         }
     }
 
-    public static String readPlaylist(Context ctx) {
-        File target = new File(ctx.getApplicationContext().getFilesDir(), PLAYLIST_FILE);
-        if (!target.exists()) return null;
-        FileInputStream fis = null;
-        try {
-            fis = new FileInputStream(target);
-            ByteArrayOutputStream baos = new ByteArrayOutputStream();
-            byte[] buf = new byte[8192];
-            int n;
-            while ((n = fis.read(buf)) > 0) {
-                baos.write(buf, 0, n);
+    /** 仅当当前活跃 live_url 与刷新发起时一致才原子提交，防止慢网络刷新覆盖较新的扫码上传/推送源。 */
+    public static boolean writePlaylistIfLiveUrlMatches(Context ctx, String expectedLiveUrl, String content) {
+        if (content == null) return false;
+        synchronized (PLAYLIST_IO_LOCK) {
+            String currentUrl = getLiveUrl(ctx);
+            if (expectedLiveUrl != null && !expectedLiveUrl.equals(currentUrl)) {
+                return false;
             }
-            return new String(baos.toByteArray(), UTF8);
-        } catch (Exception ignored) {
-            return null;
-        } finally {
-            if (fis != null) {
-                try { fis.close(); } catch (Exception ignored) {}
+            return writePlaylist(ctx, content);
+        }
+    }
+
+    public static String readPlaylist(Context ctx) {
+        synchronized (PLAYLIST_IO_LOCK) {
+            File target = new File(ctx.getApplicationContext().getFilesDir(), PLAYLIST_FILE);
+            AtomicFile atomicFile = new AtomicFile(target);
+            if (!target.exists() && !new File(target.getPath() + ".bak").exists()) {
+                return null;
+            }
+            try {
+                byte[] data = atomicFile.readFully();
+                return new String(data, UTF8);
+            } catch (Exception ignored) {
+                return null;
             }
         }
     }

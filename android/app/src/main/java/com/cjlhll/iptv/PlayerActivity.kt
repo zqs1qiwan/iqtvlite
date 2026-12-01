@@ -963,6 +963,9 @@ fun VideoPlayerScreen(
     var currentGroupIndex by remember { mutableIntStateOf(0) }
     var currentVariantIndex by remember { mutableIntStateOf(0) }
     val triedVariantIndices = remember { mutableSetOf<Int>() }
+    var selectionRecoveryEpoch by remember { mutableIntStateOf(0) }
+    var recoveryRefreshedEpoch by remember { mutableIntStateOf(-1) }
+    var recoveryAttemptCount by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(channelGroups) { sidebarController.setChannelGroups(channelGroups) }
     LaunchedEffect(currentGroupIndex, currentVariantIndex) {
@@ -1236,10 +1239,28 @@ fun VideoPlayerScreen(
     fun selectedLiveNow(): Channel {
         return playbackIntent.liveOwner(channelGroups, currentGroupIndex, currentVariantIndex).channel
             ?: StreamPlayback.restore(context, url, title).let { restored ->
+                val intent = (context as? Activity)?.intent
+                val intentHeadersJson = intent?.getStringExtra("VIDEO_HEADERS_JSON")
+                val intentHeaders = if (intentHeadersJson != null) {
+                    runCatching {
+                        val obj = org.json.JSONObject(intentHeadersJson)
+                        buildMap {
+                            val keys = obj.keys()
+                            while (keys.hasNext()) {
+                                val k = keys.next()
+                                val v = obj.optString(k)
+                                if (k.isNotBlank() && v.isNotBlank()) put(k, v)
+                            }
+                        }
+                    }.getOrDefault(emptyMap())
+                } else {
+                    restored.customHeaders
+                }
                 restored.copy(
-                    id = (context as? Activity)?.intent?.getLongExtra("VIDEO_ID", restored.id) ?: restored.id,
-                    userAgent = (context as? Activity)?.intent?.getStringExtra("VIDEO_UA") ?: restored.userAgent,
-                    referrer = (context as? Activity)?.intent?.getStringExtra("VIDEO_REFERRER") ?: restored.referrer,
+                    id = intent?.getLongExtra("VIDEO_ID", restored.id) ?: restored.id,
+                    userAgent = intent?.getStringExtra("VIDEO_UA") ?: restored.userAgent,
+                    referrer = intent?.getStringExtra("VIDEO_REFERRER") ?: restored.referrer,
+                    customHeaders = intentHeaders,
                 )
             }
     }
@@ -1645,8 +1666,7 @@ fun VideoPlayerScreen(
         }
     }
 
-    // 播放错误自动恢复：先刷新源缓存，若同频道有多线路则自动切下一条可用线路（单次选台限 1 次刷新，防止永久坏台死循环）
-    var recoveryRefreshedMediaId by remember { mutableStateOf<String?>(null) }
+    // 播放错误自动恢复：单次选台限总预算且最多刷新源 1 次；同 URL 不同 Header 线路按精确身份区分，防止无限循环
     LaunchedEffect(Unit) {
         for (failure in playbackErrorEvents) {
             val failed = failure.playback
@@ -1661,11 +1681,32 @@ fun VideoPlayerScreen(
                 }
                 continue
             }
-            val groupIndex = ChannelGrouper.findGroupIndexByUrl(channelGroups, failed.request.channel.url)
+            val activeEpoch = selectionRecoveryEpoch
+            val groupIndex = channelGroups.getOrNull(currentGroupIndex)
+                ?.takeIf { g -> g.variants.any { it.channel.url == failed.request.channel.url } }
+                ?.let { currentGroupIndex }
+                ?: ChannelGrouper.findGroupIndexByUrl(channelGroups, failed.request.channel.url)
+            val variantCount = groupIndex?.let { channelGroups.getOrNull(it)?.variants?.size } ?: 1
+            val maxRecoveryAttempts = variantCount.coerceIn(1, 5) + 1
+            if (recoveryAttemptCount >= maxRecoveryAttempts) {
+                channelSwitch.hide()
+                continue
+            }
+            recoveryAttemptCount += 1
             if (groupIndex != null && !playbackIntent.retainsUnlistedLive) {
                 val group = channelGroups[groupIndex]
                 if (group.variants.size > 1) {
-                    val failedIdx = ChannelGrouper.findVariantIndexByUrl(group, failed.request.channel.url)
+                    val failedCh = failed.request.channel
+                    val failedIdx = when {
+                        groupIndex == currentGroupIndex && group.variants.getOrNull(currentVariantIndex)?.channel == failedCh ->
+                            currentVariantIndex
+                        else -> group.variants.indexOfFirst {
+                            it.channel.url == failedCh.url &&
+                                it.channel.userAgent == failedCh.userAgent &&
+                                it.channel.referrer == failedCh.referrer &&
+                                it.channel.customHeaders == failedCh.customHeaders
+                        }.takeIf { it >= 0 } ?: ChannelGrouper.findVariantIndexByUrl(group, failedCh.url)
+                    }
                     triedVariantIndices.add(failedIdx)
                     val nextIdx = (1 until group.variants.size)
                         .map { offset -> (failedIdx + offset) % group.variants.size }
@@ -1678,16 +1719,14 @@ fun VideoPlayerScreen(
                         prepareRequest(p, MediaPlaybackRequest(nextCh))
                         Prefs.setLastChannel(context, nextCh.url, nextCh.title)
                         continue
-                    } else {
-                        triedVariantIndices.clear()
                     }
                 }
             }
-            if (recoveryRefreshedMediaId == failed.mediaId) {
+            if (recoveryRefreshedEpoch == activeEpoch) {
                 channelSwitch.hide()
                 continue
             }
-            recoveryRefreshedMediaId = failed.mediaId
+            recoveryRefreshedEpoch = activeEpoch
             channelSwitch.show()
             val source = Prefs.getLiveSource(context)
             playbackIntent.recover(
@@ -1765,7 +1804,7 @@ fun VideoPlayerScreen(
             }
             epgLoadFailed = cachedEpg == null
             PerfTrace.d { "epg_cache_load ms=${System.currentTimeMillis() - t0} firstFrame=$firstFrameRendered" }
-            if (cachedEpg != null && Prefs.getEpgSource(context) == epgSource) {
+            if (cachedEpg != null && BackgroundSourceUpdater.isEffectiveEpgMatch(context, epgSource)) {
                 epgData = cachedEpg
                 epgVersion++
             }
@@ -1845,6 +1884,8 @@ fun VideoPlayerScreen(
 
     fun playGroupVariant(groupIndex: Int, variantIndex: Int, armZap: Boolean = true) {
         triedVariantIndices.clear()
+        selectionRecoveryEpoch += 1
+        recoveryAttemptCount = 0
         ZapPreconnect.cancel()
         MulticastPrewarm.cancel()
         StreamPlayback.onUserZap()
@@ -2199,9 +2240,12 @@ fun VideoPlayerScreen(
             )
         }
     }
-    val cardRecentItems = remember(recentResolved) {
-        InfoCardPolicy.cardRecentItems(recentResolved) { it.selected }
+    val cardRecentItems = remember(recentResolved, catchupRequest != null, isSeekOverlayVisible) {
+        if (InfoCardPolicy.showRecentRow(recentResolved.size, catchupRequest != null, isSeekOverlayVisible)) {
+            InfoCardPolicy.cardRecentItems(recentResolved) { it.selected }
+        } else emptyList()
     }
+    val cardQuickActions = if (isSeekOverlayVisible) emptyList() else bannerQuickActions
 
     fun switchToRecent(item: RecentChannelUi): Boolean {
         if (item.groupIndex !in channelGroups.indices) return false
@@ -2221,7 +2265,7 @@ fun VideoPlayerScreen(
     val latestPlayer = rememberUpdatedState(player)
     val latestCatchupReq = rememberUpdatedState(catchupRequest)
     val latestCardRecent = rememberUpdatedState(cardRecentItems)
-    val latestQuickActions = rememberUpdatedState(bannerQuickActions)
+    val latestQuickActions = rememberUpdatedState(cardQuickActions)
     val latestTriggerQuickAction = rememberUpdatedState<(InfoCardQuickActionId) -> Unit> { triggerQuickAction(it) }
     val latestSwapPip = rememberUpdatedState<() -> Boolean> { swapInAppPip() }
     val latestExitPip = rememberUpdatedState<() -> Unit> { exitInAppPip() }
@@ -2281,11 +2325,7 @@ fun VideoPlayerScreen(
             true
         }
         infoCard.setOpenInfoCardFromOkController {
-            val recentShownCount = if (latestCatchupReq.value == null && !latestSeekOverlay.value) {
-                minOf(latestCardRecent.value.size, 5)
-            } else 0
-            val quickCount = if (!latestSeekOverlay.value) latestQuickActions.value.size else 0
-            val totalSlots = recentShownCount + quickCount
+            val totalSlots = latestCardRecent.value.size + latestQuickActions.value.size
             val canFocus = InfoCardPolicy.canFocusRecent(
                 recentCount = totalSlots,
                 catchup = false,
@@ -2310,13 +2350,14 @@ fun VideoPlayerScreen(
         infoCard.setInfoCardFocusedActionController { action ->
             val items = latestCardRecent.value
             val actions = latestQuickActions.value
-            val recentShownCount = if (latestCatchupReq.value == null && !latestSeekOverlay.value) minOf(items.size, 5) else 0
+            val recentShownCount = items.size
             val totalSlots = recentShownCount + actions.size
             when (action) {
                 InfoCardPolicy.FocusedKeyAction.MOVE_LEFT -> uiController.moveInfoCardFocus(-1, totalSlots)
                 InfoCardPolicy.FocusedKeyAction.MOVE_RIGHT -> uiController.moveInfoCardFocus(1, totalSlots)
                 InfoCardPolicy.FocusedKeyAction.SWITCH -> {
-                    val idx = (uiController.currentOverlay as? PlayerOverlay.InfoCard)?.focusIndex ?: 0
+                    val focusIndex = (uiController.currentOverlay as? PlayerOverlay.InfoCard)?.focusIndex ?: 0
+                    val idx = InfoCardPolicy.focusTargetIndex(focusIndex, totalSlots)
                     if (idx < recentShownCount) {
                         InfoCardPolicy.resolveRecentTarget(items, idx)?.let { item ->
                             uiController.noteInfoCardInteraction()
@@ -2471,9 +2512,10 @@ fun VideoPlayerScreen(
                 val effectiveEpg = source.epgUrl.ifBlank { detectedEpg }
 
                 if (fromNetwork) {
-                    withContext(Dispatchers.IO) {
+                    val committed = withContext(Dispatchers.IO) {
                         SourceStore.commitSource(context, source.url, effectiveEpg, resolvedContent, expectedVersion)
                     }
+                    if (!committed) throw java.io.IOException("Unable to commit switched playlist")
                 } else {
                     Prefs.setLiveSource(context, source.url)
                     Prefs.setPlaylistFileName(context, fileName)
@@ -2498,6 +2540,9 @@ fun VideoPlayerScreen(
                 sidebarController.selectGroup(SidebarState.ALL_GROUP, resetFocus = true)
                 val firstChannel = parsedGroups.first().defaultChannel
                 catchupRequest = null
+                triedVariantIndices.clear()
+                selectionRecoveryEpoch += 1
+                recoveryAttemptCount = 0
                 playbackIntent.beginSelection()
                 val activePlayer = ensureHardwarePlayerForNewZap(firstChannel)
                 if (activePlayer != null) {
@@ -2511,22 +2556,17 @@ fun VideoPlayerScreen(
                     Toast.LENGTH_SHORT,
                 ).show()
 
-                epgSourceConfigured = effectiveEpg.isNotBlank()
-                if (effectiveEpg.isBlank()) {
-                    epgData = null
-                    nowProgramByUrl = emptyMap()
-                    epgLoadFailed = false
-                    epgVersion++
-                    withContext(Dispatchers.IO) { EpgSqlStore.clearAll(context) }
-                } else if (effectiveEpg != prevEpg || epgData == null) {
+                val resolvedEpg = BackgroundSourceUpdater.selectEffectiveEpgUrl(effectiveEpg, null)
+                epgSourceConfigured = true
+                if (resolvedEpg != prevEpg || epgData == null) {
                     epgData = null
                     nowProgramByUrl = emptyMap()
                     epgLoadFailed = false
                     epgVersion++
                     val cachedEpg = withContext(Dispatchers.IO) {
-                        EpgRepository.load(context, effectiveEpg, forceRefresh = false)
+                        EpgRepository.load(context, resolvedEpg, forceRefresh = false)
                     }
-                    if (Prefs.getEpgSource(context) == effectiveEpg && cachedEpg != null) {
+                    if (BackgroundSourceUpdater.isEffectiveEpgMatch(context, resolvedEpg) && cachedEpg != null) {
                         epgData = cachedEpg
                         epgVersion++
                     }
@@ -3598,6 +3638,8 @@ fun VideoPlayerScreen(
             channelNumbers = channelNumbersMap,
             lang = appLanguage,
             textScale = uiScale.textScale,
+            currentGroupIndex = currentGroupIndex,
+            uiTransparencyPct = uiTransparencyPct,
             onSelect = { result ->
                 uiController.closeSearchDialog()
                 playGroupAuto(result.groupIndex)
@@ -3690,11 +3732,10 @@ fun VideoPlayerScreen(
                 nowMillis = nowMillis,
                 groupLabel = bannerGroup?.let { ChannelGrouper.displayGroupName(it) },
                 recentCards = cardRecentItems,
-                quickActions = bannerQuickActions,
+                quickActions = cardQuickActions,
                 focusIndex = infoCardFocusIndex,
                 onMoveFocus = { delta ->
-                    val recentShownCount = if (catchupRequest == null && !isSeekOverlayVisible) cardRecentItems.size else 0
-                    uiController.moveInfoCardFocus(delta, recentShownCount + bannerQuickActions.size)
+                    uiController.moveInfoCardFocus(delta, cardRecentItems.size + cardQuickActions.size)
                 },
                 onSwitchRecent = { index ->
                     InfoCardPolicy.resolveRecentTarget(cardRecentItems, index)?.let { item ->

@@ -102,6 +102,8 @@ object NetUtil {
 
     val okHttpClient: OkHttpClient by lazy {
         OkHttpClient.Builder().dns(dualStackDns)
+            .followRedirects(true)
+            .followSslRedirects(true)
             .addInterceptor { chain ->
                 val request = chain.request()
                 val withUa = if (request.header("User-Agent") == null) request.newBuilder()
