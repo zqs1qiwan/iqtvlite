@@ -1697,7 +1697,7 @@ fun VideoPlayerScreen(
             404 -> AppStrings.tr(appLanguage, "频道地址不存在或已失效（404）", "Stream not found (HTTP 404)")
             401 -> AppStrings.tr(appLanguage, "需要有效授权凭据（401）", "Unauthorized (HTTP 401)")
             500, 502, 503, 504 -> AppStrings.tr(appLanguage, "上游服务器异常（HTTP ${failure.httpStatusCode}）", "Upstream server error (HTTP ${failure.httpStatusCode})")
-            else -> AppStrings.tr(appLanguage, "当前频道暂时无法播放，已停止重试", "Channel unavailable, playback stopped")
+            else -> AppStrings.tr(appLanguage, "当前频道暂时无法播放", "Channel temporarily unavailable")
         }
         playbackErrorState = Triple(chTitle, codeText, detailText)
     }
