@@ -393,14 +393,18 @@ public final class LegacySetupActivity extends Activity {
                     if (parsed.isEmpty()) {
                         throw new RuntimeException("未找到有效频道");
                     }
-                    if (!LegacyPrefs.writePlaylist(LegacySetupActivity.this, body)) {
-                        throw new RuntimeException("保存播放列表缓存失败");
-                    }
-                    LegacyPrefs.setLiveUrl(LegacySetupActivity.this, url);
                     String manualEpg = epgInput != null ? epgInput.getText().toString().trim() : "";
                     String effectiveEpg = manualEpg.isEmpty() ? LegacyM3uParser.extractEpgUrl(body) : manualEpg;
-                    if (!effectiveEpg.isEmpty()) {
-                        LegacyPrefs.setEpgUrl(LegacySetupActivity.this, effectiveEpg);
+                    LegacySource saved = LegacyPrefs.upsertSource(
+                        LegacySetupActivity.this,
+                        "",
+                        "",
+                        url,
+                        effectiveEpg,
+                        true
+                    );
+                    if (saved == null || !LegacyPrefs.writeSourcePlaylist(LegacySetupActivity.this, saved, body)) {
+                        throw new RuntimeException("保存播放列表缓存失败");
                     }
                     LegacyPrefs.setLastIndex(LegacySetupActivity.this, 0);
                     LegacyPrefs.setLastTitle(LegacySetupActivity.this, parsed.get(0).title);

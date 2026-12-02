@@ -27,6 +27,7 @@ import okhttp3.Response;
  * 低内存台标加载器（Android 4.2+ 友好：2MB LRU 内存缓存 + 磁盘缓存 + 96px 二次采样）。
  */
 public final class LegacyLogoLoader {
+    public static final String DEFAULT_LOGO_BASE_URL = "https://logo.laobaitv.net/";
     private static final int MAX_DIM_PX = 96;
     private static final Charset UTF8 = Charset.forName("UTF-8");
 
@@ -34,6 +35,7 @@ public final class LegacyLogoLoader {
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final ExecutorService executor = Executors.newFixedThreadPool(2);
     private final Set<String> inFlight = Collections.synchronizedSet(new HashSet<String>());
+    private final Set<String> failedUrls = Collections.synchronizedSet(new HashSet<String>());
     private final LruCache<String, Bitmap> memCache = new LruCache<String, Bitmap>(2 * 1024 * 1024) {
         @Override
         protected int sizeOf(String key, Bitmap value) {
@@ -48,13 +50,35 @@ public final class LegacyLogoLoader {
         }
     }
 
+    public static String defaultLogoUrlForTitle(String channelTitle) {
+        if (channelTitle == null) return "";
+        String cleaned = channelTitle
+            .replaceAll("\\[[^\\]]*\\]", "")
+            .replaceAll("\\((?:\\d+[pP]|4[Kk]|HD|SD|FHD|UHD|蓝光|超清|高清|标清)\\)", "")
+            .replace('/', ' ')
+            .replaceAll("\\s+", " ")
+            .trim();
+        if (cleaned.isEmpty()) return "";
+        try {
+            return DEFAULT_LOGO_BASE_URL + java.net.URLEncoder.encode(cleaned, "UTF-8").replace("+", "%20");
+        } catch (Exception ignored) {
+            return "";
+        }
+    }
+
     public void load(final ImageView target, final String url) {
-        load(target, url, null);
+        load(target, url, null, null);
     }
 
     public void load(final ImageView target, final String url, final View fallback) {
+        load(target, url, fallback, null);
+    }
+
+    public void load(final ImageView target, final String url, final View fallback, final String channelTitle) {
         if (target == null) return;
-        String clean = url == null ? "" : url.trim();
+        String explicit = url == null ? "" : url.trim();
+        final String fallbackUrl = defaultLogoUrlForTitle(channelTitle);
+        final String clean = !explicit.isEmpty() ? explicit : fallbackUrl;
         if (clean.isEmpty()) {
             target.setTag(null);
             target.setImageDrawable(null);
@@ -64,6 +88,9 @@ public final class LegacyLogoLoader {
         }
         target.setTag(clean);
         Bitmap cached = memCache.get(clean);
+        if (cached == null && !fallbackUrl.isEmpty() && !fallbackUrl.equals(clean)) {
+            cached = memCache.get(fallbackUrl);
+        }
         if (cached != null) {
             target.setImageBitmap(cached);
             target.setVisibility(View.VISIBLE);
@@ -93,8 +120,17 @@ public final class LegacyLogoLoader {
             public void run() {
                 try {
                     Bitmap bmp = loadFromDisk(clean);
-                    if (bmp == null && (clean.startsWith("http://") || clean.startsWith("https://"))) {
+                    if (bmp == null && !failedUrls.contains(clean) && (clean.startsWith("http://") || clean.startsWith("https://"))) {
                         bmp = fetchAndCache(clean);
+                        if (bmp == null) failedUrls.add(clean);
+                    }
+                    if (bmp == null && !fallbackUrl.isEmpty() && !fallbackUrl.equals(clean)) {
+                        bmp = loadFromDisk(fallbackUrl);
+                        if (bmp == null && !failedUrls.contains(fallbackUrl)) {
+                            bmp = fetchAndCache(fallbackUrl);
+                            if (bmp == null) failedUrls.add(fallbackUrl);
+                        }
+                        if (bmp != null) memCache.put(fallbackUrl, bmp);
                     }
                     if (bmp != null) {
                         memCache.put(clean, bmp);

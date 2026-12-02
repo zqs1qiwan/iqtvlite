@@ -60,6 +60,41 @@ object LogoLoader {
     /** 统一标准台标解码尺寸：抽屉 / 信息卡 / 最近观看 100% 共享同一缓存，由 GPU 硬件缩放，省 60%+ 内存与磁盘 IO。 */
     const val CANONICAL_WIDTH_PX = 160
     const val CANONICAL_HEIGHT_PX = 100
+    /** 默认内置台标自愈兜底服务（与默认 EPG epg.laobaitv.net 配套）。 */
+    const val DEFAULT_LOGO_BASE_URL = "https://logo.laobaitv.net/"
+
+    private val failedUrlCache = object : LinkedHashMap<String, Long>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Long>?): Boolean = size > 512
+    }
+    private const val NEGATIVE_CACHE_MS = 10 * 60_000L
+
+    fun defaultLogoUrlForTitle(channelTitle: String?): String {
+        val cleaned = EpgNormalize.displayName(channelTitle.orEmpty())
+            .replace("/", " ")
+            .trim()
+        if (cleaned.isEmpty()) return ""
+        return try {
+            val encoded = java.net.URLEncoder.encode(cleaned, "UTF-8").replace("+", "%20")
+            DEFAULT_LOGO_BASE_URL + encoded
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    fun resolvePrimaryLogoUrl(logoUrl: String?, channelTitle: String?): String {
+        val explicit = logoUrl?.trim().orEmpty()
+        return if (explicit.isNotEmpty()) explicit else defaultLogoUrlForTitle(channelTitle)
+    }
+
+    fun isRecentlyFailed(url: String): Boolean {
+        val ts = synchronized(failedUrlCache) { failedUrlCache[url] } ?: return false
+        return (System.currentTimeMillis() - ts) < NEGATIVE_CACHE_MS
+    }
+
+    fun markFailed(url: String) {
+        if (url.isBlank()) return
+        synchronized(failedUrlCache) { failedUrlCache[url] = System.currentTimeMillis() }
+    }
     private val _logoLoadEnabled = kotlinx.coroutines.flow.MutableStateFlow<Boolean?>(null)
     val logoLoadEnabledFlow: kotlinx.coroutines.flow.StateFlow<Boolean?> = _logoLoadEnabled
     fun setLogoLoadEnabledRuntime(enabled: Boolean) { _logoLoadEnabled.value = enabled }
@@ -657,25 +692,31 @@ fun ChannelLogo(
     val targetW = LogoLoader.CANONICAL_WIDTH_PX
     val targetH = LogoLoader.CANONICAL_HEIGHT_PX
 
-    val url = logoUrl?.trim().orEmpty()
+    val explicitUrl = logoUrl?.trim().orEmpty()
+    val fallbackLogoUrl = remember(fallbackTitle) { LogoLoader.defaultLogoUrlForTitle(fallbackTitle) }
+    val url = if (explicitUrl.isNotEmpty()) explicitUrl else fallbackLogoUrl
     val runtimeLoadEnabled by LogoLoader.logoLoadEnabledFlow.collectAsState()
     val initialLoadEnabled = remember { Prefs.isLogoLoadEnabled(context) }
     val loadEnabled = runtimeLoadEnabled ?: initialLoadEnabled
-    val memoryCacheHit = remember(url, loadEnabled) {
-        if (!loadEnabled || url.isBlank()) null
-        else LogoLoader.getInMemory(url, targetW, targetH)
+    val memoryCacheHit = remember(url, fallbackLogoUrl, loadEnabled) {
+        if (!loadEnabled) null
+        else {
+            (if (url.isNotBlank()) LogoLoader.getInMemory(url, targetW, targetH) else null)
+                ?: (if (fallbackLogoUrl.isNotBlank() && fallbackLogoUrl != url) LogoLoader.getInMemory(fallbackLogoUrl, targetW, targetH) else null)
+        }
     }
 
-    var loaded by remember(url) { mutableStateOf(memoryCacheHit) }
-    var showFallbackText by remember(url) { mutableStateOf(url.isBlank() || !loadEnabled) }
+    var loaded by remember(url, fallbackLogoUrl) { mutableStateOf(memoryCacheHit) }
+    var showFallbackText by remember(url, fallbackLogoUrl) { mutableStateOf(url.isBlank() || !loadEnabled) }
 
-    LaunchedEffect(url, loadEnabled) {
+    LaunchedEffect(url, fallbackLogoUrl, loadEnabled) {
         if (!loadEnabled || url.isBlank()) {
             loaded = null
             showFallbackText = true
             return@LaunchedEffect
         }
         val hit = LogoLoader.getInMemory(url, targetW, targetH)
+            ?: (if (fallbackLogoUrl.isNotBlank() && fallbackLogoUrl != url) LogoLoader.getInMemory(fallbackLogoUrl, targetW, targetH) else null)
         if (hit != null) {
             loaded = hit
             showFallbackText = false
@@ -686,7 +727,14 @@ fun ChannelLogo(
             delay(500)
             if (loaded == null) showFallbackText = true
         }
-        val result = LogoLoader.load(context, url, targetW, targetH)
+        var result = if (LogoLoader.isRecentlyFailed(url)) null else LogoLoader.load(context, url, targetW, targetH)
+        if (result == null) {
+            LogoLoader.markFailed(url)
+            if (fallbackLogoUrl.isNotBlank() && fallbackLogoUrl != url && !LogoLoader.isRecentlyFailed(fallbackLogoUrl)) {
+                result = LogoLoader.load(context, fallbackLogoUrl, targetW, targetH)
+                if (result == null) LogoLoader.markFailed(fallbackLogoUrl)
+            }
+        }
         loaded = result
         if (result != null) {
             fallbackJob.cancel()

@@ -257,7 +257,17 @@ object StreamPlayback {
                     .setUserAgent(headers.getValue("User-Agent"))
                     .setDefaultRequestProperties(headers)
             } else {
-                OkHttpDataSource.Factory(NetUtil.okHttpClient)
+                val diagClient = NetUtil.okHttpClient.newBuilder()
+                    .addInterceptor { chain ->
+                        val resp = chain.proceed(chain.request())
+                        val finalUrl = resp.request.url.toString()
+                        val ct = resp.header("Content-Type").orEmpty().lowercase(java.util.Locale.US)
+                        val isManifest = ct.contains("mpegurl") || ct.contains("dash+xml")
+                        PlaybackDiagCenter.updateResolvedStreamUrl(finalUrl, isManifest)
+                        resp
+                    }
+                    .build()
+                OkHttpDataSource.Factory(diagClient)
                     .setUserAgent(headers.getValue("User-Agent"))
                     .setDefaultRequestProperties(headers)
             }
@@ -362,6 +372,7 @@ object StreamPlayback {
             watchdogs.remove(player)?.cancel()
         }
         PlaybackDiagCenter.onTune(channel.title, streamUrl)
+        PlaybackDiagCenter.updateRequestHeaders(headers)
         if (zapTracking) ZapTrace.onPrepare(android.os.SystemClock.elapsedRealtime())
         player.prepare()
         // t27（冷启 rebuffer 实验③）：默认 0 = 立即 play（旧行为）；>0 时先攒缓冲再 play。
@@ -506,6 +517,7 @@ object StreamPlayback {
             val measured = ptsTracker.onFramePtsUs(presentationTimeUs)
             if (measured != null) {
                 ptsMeasuredFps = measured
+                PlaybackDiagCenter.updateMeasuredFps(measured)
                 inferredFps = measured
                 if (!fpsLogged) {
                     fpsLogged = true
@@ -655,13 +667,25 @@ object StreamPlayback {
             if (observe(eventTime)) emit("audio_disabled", "rendered=${decoderCounters.renderedOutputBufferCount} skipped=${decoderCounters.skippedOutputBufferCount}")
         }
         override fun onAudioDecoderInitialized(eventTime: AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
-            if (matches(eventTime)) AudioCostCounters.onDecoder(AudioDiagnosticFields.name(decoderName))
+            if (matches(eventTime)) {
+                AudioCostCounters.onDecoder(AudioDiagnosticFields.name(decoderName))
+                PlaybackDiagCenter.updateAudioDecoder(decoderName)
+            }
             if (observe(eventTime)) emit("audio_decoder", "name=${AudioDiagnosticFields.name(decoderName)} init_ms=$initializationDurationMs")
         }
         override fun onAudioDecoderReleased(eventTime: AnalyticsListener.EventTime, decoderName: String) {
             if (observe(eventTime)) emit("audio_decoder_released", "name=${AudioDiagnosticFields.name(decoderName)}")
         }
         override fun onAudioInputFormatChanged(eventTime: AnalyticsListener.EventTime, format: androidx.media3.common.Format, decoderReuseEvaluation: androidx.media3.exoplayer.DecoderReuseEvaluation?) {
+            if (matches(eventTime)) {
+                PlaybackDiagCenter.updateAudioFormat(
+                    mime = format.sampleMimeType,
+                    codecs = format.codecs,
+                    channels = format.channelCount,
+                    sampleRate = format.sampleRate,
+                    bitrateBps = format.bitrate,
+                )
+            }
             if (observe(eventTime)) emit("audio_format", audioFormat(format))
         }
         override fun onAudioPositionAdvancing(eventTime: AnalyticsListener.EventTime, playoutStartSystemTimeMs: Long) {
@@ -761,6 +785,26 @@ object StreamPlayback {
         override fun onLoadCompleted(eventTime: AnalyticsListener.EventTime, loadEventInfo: androidx.media3.exoplayer.source.LoadEventInfo, mediaLoadData: androidx.media3.exoplayer.source.MediaLoadData) {
             // t231: how much the loader actually pulled before giving up / stalling.
             loaderBytes += loadEventInfo.bytesLoaded
+            PlaybackDiagCenter.addLoadedBytes(loadEventInfo.bytesLoaded)
+            if (matches(eventTime)) {
+                val isManifest = mediaLoadData.dataType == androidx.media3.common.C.DATA_TYPE_MANIFEST
+                PlaybackDiagCenter.updateResolvedStreamUrl(loadEventInfo.uri.toString(), isManifest)
+            }
+        }
+        override fun onLoadError(
+            eventTime: AnalyticsListener.EventTime,
+            loadEventInfo: androidx.media3.exoplayer.source.LoadEventInfo,
+            mediaLoadData: androidx.media3.exoplayer.source.MediaLoadData,
+            error: java.io.IOException,
+            wasCanceled: Boolean,
+        ) {
+            if (matches(eventTime) && PlaybackDiagCenter.resolvedStreamUrl == "-") {
+                val isManifest = mediaLoadData.dataType == androidx.media3.common.C.DATA_TYPE_MANIFEST
+                val resolvedUri = loadEventInfo.uri.toString()
+                if (resolvedUri.isNotBlank()) {
+                    PlaybackDiagCenter.updateResolvedStreamUrl(resolvedUri, isManifest)
+                }
+            }
         }
 
         override fun onDownstreamFormatChanged(eventTime: AnalyticsListener.EventTime, mediaLoadData: androidx.media3.exoplayer.source.MediaLoadData) {
@@ -779,7 +823,10 @@ object StreamPlayback {
             if (!matches(eventTime) || firstFrame) return
             firstFrame = true
             firstFrameAt = SystemClock.elapsedRealtime()
-            emit("first_frame", "ttff_ms=${SystemClock.elapsedRealtime()-preparedAt} rendered_at=$renderTimeMs")
+            val ttff = (firstFrameAt - preparedAt).coerceAtLeast(0L)
+            PlaybackDiagCenter.onFirstFrame(ttff)
+            StreamSourceRacer.recordSuccess(binding?.request?.streamUrl, ttff)
+            emit("first_frame", "ttff_ms=$ttff rendered_at=$renderTimeMs")
         }
         override fun onVideoDecoderInitialized(eventTime: AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
             if (matches(eventTime)) {
@@ -797,7 +844,15 @@ object StreamPlayback {
         override fun onVideoInputFormatChanged(eventTime: AnalyticsListener.EventTime, format: androidx.media3.common.Format, decoderReuseEvaluation: androidx.media3.exoplayer.DecoderReuseEvaluation?) {
             if (matches(eventTime)) {
                 emit("format", "mime=${format.sampleMimeType} width=${format.width} height=${format.height} fps=${format.frameRate}")
-                PlaybackDiagCenter.updateVideoFormat(format.sampleMimeType, format.width, format.height, format.frameRate)
+                PlaybackDiagCenter.updateVideoFormat(
+                    mime = format.sampleMimeType,
+                    width = format.width,
+                    height = format.height,
+                    fps = format.frameRate,
+                    codecs = format.codecs,
+                    colorTransfer = format.colorInfo?.colorTransfer ?: -1,
+                )
+                PlaybackDiagCenter.updateVideoBitrate(format.bitrate)
             }
             if (android.util.Log.isLoggable("IQTV-ZAP", android.util.Log.DEBUG)) {
                 ZapTrace.onInputFormatChanged(android.os.SystemClock.elapsedRealtime())
@@ -806,6 +861,7 @@ object StreamPlayback {
         override fun onDroppedVideoFrames(eventTime: AnalyticsListener.EventTime, droppedFrames: Int, elapsedMs: Long) {
             if (!matches(eventTime)) return
             this.droppedFrames += droppedFrames
+            PlaybackDiagCenter.updateDroppedFrames(this.droppedFrames)
             emit("dropped", "count=${this.droppedFrames} interval_ms=$elapsedMs")
         }
         override fun onPlaybackStateChanged(eventTime: AnalyticsListener.EventTime, state: Int) {
@@ -814,6 +870,7 @@ object StreamPlayback {
             if (state == Player.STATE_BUFFERING && firstFrame && bufferStart == 0L) {
                 bufferStart = now
                 rebufferCount++
+                PlaybackDiagCenter.updateRebufferCount(rebufferCount)
                 rebufferBytesAtStart = JingcaiDiag.bytesRead()
                 // t20（B · 冷启 rebuffer 真因）：rebuffer 前的 Loader 累计字节与 buffer 水位。
                 // 首帧后 0.95s 就 rebuffer → 说明起播缓冲不足/补流慢，与 EPG 读取无关。

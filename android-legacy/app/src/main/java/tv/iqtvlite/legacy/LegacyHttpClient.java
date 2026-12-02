@@ -20,6 +20,8 @@ import okhttp3.TlsVersion;
 import org.conscrypt.Conscrypt;
 
 final class LegacyHttpClient {
+    private static volatile boolean conscryptActive = false;
+
     private LegacyHttpClient() {}
 
     private static class Shared {
@@ -28,6 +30,12 @@ final class LegacyHttpClient {
 
     static OkHttpClient get() {
         return Shared.CLIENT;
+    }
+
+    static String activeTlsLabel() {
+        // 确保客户端已初始化
+        Shared.CLIENT.connectTimeoutMillis();
+        return conscryptActive ? "TLS 1.3 (Conscrypt)" : "系统TLS";
     }
 
     @SuppressLint({"CustomX509TrustManager", "TrustAllX509TrustManager", "BadHostnameVerifier"})
@@ -58,10 +66,15 @@ final class LegacyHttpClient {
         try {
             SSLContext tls = createTlsContext();
             tls.init(null, new TrustManager[]{trust}, null);
-            ConnectionSpec tlsSpec = new ConnectionSpec.Builder(ConnectionSpec.MODERN_TLS)
-                .tlsVersions(TlsVersion.TLS_1_3, TlsVersion.TLS_1_2, TlsVersion.TLS_1_1, TlsVersion.TLS_1_0)
-                .allEnabledCipherSuites()
-                .build();
+            ConnectionSpec tlsSpec = conscryptActive
+                ? new ConnectionSpec.Builder(ConnectionSpec.MODERN_TLS)
+                    .tlsVersions(TlsVersion.TLS_1_3, TlsVersion.TLS_1_2, TlsVersion.TLS_1_1, TlsVersion.TLS_1_0)
+                    .allEnabledCipherSuites()
+                    .build()
+                : new ConnectionSpec.Builder(ConnectionSpec.MODERN_TLS)
+                    .tlsVersions(TlsVersion.TLS_1_2)
+                    .allEnabledCipherSuites()
+                    .build();
             builder.sslSocketFactory(tls.getSocketFactory(), trust)
                 .hostnameVerifier((hostname, session) -> true)
                 .connectionSpecs(Arrays.asList(tlsSpec, ConnectionSpec.CLEARTEXT));
@@ -73,10 +86,17 @@ final class LegacyHttpClient {
 
     private static SSLContext createTlsContext() throws GeneralSecurityException {
         try {
-            return SSLContext.getInstance("TLS", Conscrypt.newProvider());
-        } catch (GeneralSecurityException | LinkageError e) {
+            SSLContext ctx = SSLContext.getInstance("TLS", Conscrypt.newProvider());
+            conscryptActive = true;
+            return ctx;
+        } catch (Throwable e) {
+            conscryptActive = false;
             Log.w("LegacyHttpClient", "Bundled TLS unavailable, using platform TLS", e);
-            return SSLContext.getInstance("TLSv1.2");
+            try {
+                return SSLContext.getInstance("TLSv1.2");
+            } catch (GeneralSecurityException ignored) {
+                return SSLContext.getInstance("TLS");
+            }
         }
     }
 }

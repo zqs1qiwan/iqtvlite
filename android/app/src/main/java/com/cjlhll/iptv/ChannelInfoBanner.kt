@@ -713,26 +713,12 @@ private fun RecentCardTile(
                 .height(logoSlotH),
             contentAlignment = Alignment.Center,
         ) {
-            if (hasLogo) {
-                ChannelLogo(
-                    logoUrl = logoUrl,
-                    fallbackTitle = "",
-                    width = cardLogoW,
-                    height = cardLogoH,
-                )
-            } else {
-                Text(
-                    text = title.take(4),
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        fontSize = (titleSp + 1.2f).sp,
-                        fontWeight = FontWeight.SemiBold,
-                    ),
-                    color = if (isHighlighted) TvDesignTokens.TextPrimary else TvDesignTokens.TextSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                )
-            }
+            ChannelLogo(
+                logoUrl = logoUrl,
+                fallbackTitle = title,
+                width = cardLogoW,
+                height = cardLogoH,
+            )
         }
         Spacer(modifier = Modifier.height(2.dp))
         Text(

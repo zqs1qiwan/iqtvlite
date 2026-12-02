@@ -123,7 +123,8 @@ class PlayerActivity : ComponentActivity() {
     private var onInfoCardFocusedAction: ((InfoCardPolicy.FocusedKeyAction) -> Boolean)? = null
     private var onExtraBack: (() -> Boolean)? = null
     private var isInPipMode by mutableStateOf(false)
-    private var playbackError by mutableStateOf<PlaybackErrorScreenState?>(null)
+    private var playbackError: PlaybackErrorScreenState? = null
+    private var playbackErrorStageView: PlaybackErrorStageView? = null
     private var uiTransparencyPctState by mutableIntStateOf(18)
     private var isInAppPipActive by mutableStateOf(false)
     private var onSwapPip: (() -> Boolean)? = null
@@ -240,19 +241,11 @@ class PlayerActivity : ComponentActivity() {
             videoView,
             FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         )
-        // A failed channel occupies the video layer. Navigation always draws above it.
-        val errorSurface = ComposeView(this).apply {
-            isFocusable = false
-            setContent {
-                playbackError?.takeUnless { isInPipMode }?.let { error ->
-                    MaterialTheme(colorScheme = TvDesignTokens.colorScheme()) {
-                        PlaybackErrorScreen(error)
-                    }
-                }
-            }
-        }
+        // 原生轻量级终态报错画布（无第二棵 Compose 树）：平时 GONE，报错时如无信号画面位于视频层，导航抽屉与菜单自然叠在其上。
+        val errorStageView = PlaybackErrorStageView(this)
+        playbackErrorStageView = errorStageView
         rootLayout.addView(
-            errorSurface,
+            errorStageView,
             FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         )
         // 应用内双台画中画小窗（TextureView，居中在主画面之上、抽屉与 Compose 之下，零 Z-order 穿透）
@@ -395,7 +388,10 @@ class PlayerActivity : ComponentActivity() {
                             digitMatchSelectedIndex = digitMatchSelectedIndex,
                             setOnDigitMatchJump = { onDigitMatchJump = it },
                             onChannelGroupsChanged = { activeChannelGroups = it },
-                            onPlaybackErrorChanged = { playbackError = it },
+                            onPlaybackErrorChanged = { err ->
+                                playbackError = err
+                                playbackErrorStageView?.render(if (isInPipMode) null else err)
+                            },
                         ),
                         infoCard = InfoCardCallbacks(
                             setOpenInfoCardFromOkController = { onOpenInfoCardFromOk = it },
@@ -524,6 +520,7 @@ class PlayerActivity : ComponentActivity() {
     ) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         isInPipMode = isInPictureInPictureMode
+        playbackErrorStageView?.render(if (isInPictureInPictureMode) null else playbackError)
         if (isInPictureInPictureMode) {
             uiController.closeAll()
             closeDrawerSynced()
@@ -1057,7 +1054,8 @@ fun VideoPlayerScreen(
     var sleepTimerRemainingMs by remember { mutableLongStateOf(0L) }
 
     var videoAspectMode by remember { mutableStateOf(Prefs.getVideoAspectMode(context)) }
-    LaunchedEffect(videoAspectMode) { playerView.resizeMode = videoAspectMode.resizeModeValue }
+    var channelAspectVersion by remember { mutableIntStateOf(0) }
+    var perfHudEnabled by remember { mutableStateOf(Prefs.isPerfHudEnabled(context)) }
     LaunchedEffect(channelGroups) { playback.onChannelGroupsChanged(channelGroups) }
 
     var autoUpdatePlaylist by remember { mutableStateOf(Prefs.getAutoUpdatePlaylist(context)) }
@@ -1417,10 +1415,17 @@ fun VideoPlayerScreen(
         return player
     }
 
+    fun clearStaleVideoFrameToBlack(p: ExoPlayer?) {
+        playerView.setKeepContentOnPlayerReset(false)
+        playerView.setShutterBackgroundColor(Color.BLACK)
+        runCatching { p?.stop() }
+        runCatching { p?.clearMediaItems() }
+    }
+
     DisposableEffect(Unit) {
         StreamPlayback.setRebuildHandler { _, soft -> rebuildPlayer(soft) }
         StreamPlayback.setWatchdogGiveUpHandler { _, msg ->
-            runCatching { player?.stop() }
+            clearStaleVideoFrameToBlack(player)
             channelSwitch.hide()
             val chTitle = rebuildState[0]?.channel?.title
                 ?: playingGroup?.displayTitle
@@ -1521,6 +1526,8 @@ fun VideoPlayerScreen(
                 override fun onRenderedFirstFrame() {
                     ZapTrace.onFirstFrame(SystemClock.elapsedRealtime())
                     firstFrameRendered = true
+                    playerView.setKeepContentOnPlayerReset(true)
+                    playerView.setShutterBackgroundColor(Color.TRANSPARENT)
                     if (Log.isLoggable(ZAP_TAG, Log.DEBUG)) {
                         ZapTrace.summaryLineOnce()?.let { Log.d(ZAP_TAG, it) }
                     }
@@ -1700,7 +1707,7 @@ fun VideoPlayerScreen(
     // 播放错误自动恢复：单次选台限总预算且最多刷新源 1 次；耗尽后立即停播、解除看门狗并展示明确报错码，杜绝无限循环与重建串源
     fun stopWithTerminalError(p: ExoPlayer, failed: PreparedPlayback, failure: PlaybackFailure) {
         StreamPlayback.cancelWatchdog(p)
-        runCatching { p.stop() }
+        clearStaleVideoFrameToBlack(p)
         channelSwitch.hide()
         val chTitle = failed.request.channel.title.ifBlank { AppStrings.tr(appLanguage, "当前频道", "Current channel") }
         val codeText = when {
@@ -1721,6 +1728,7 @@ fun VideoPlayerScreen(
     LaunchedEffect(Unit) {
         for (failure in playbackErrorEvents) {
             val failed = failure.playback
+            StreamSourceRacer.recordFailure(failed.request.channel.url)
             val p = player ?: continue
             if (!playbackIntent.isCurrent(failed) || p.currentMediaItem?.mediaId != failed.mediaId) continue
             if (failed.request.isCatchup) {
@@ -1979,19 +1987,37 @@ fun VideoPlayerScreen(
      * 优先选已知延迟最低且健康的线路，无缓存时立即起播默认线路（0ms 额外等待），
      * 若实际起播失败由 playbackErrorEvents 自动无缝切备用线路。
      */
+    var variantRaceJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+
     fun playGroupAuto(groupIndex: Int) {
+        variantRaceJob?.cancel()
+        variantRaceJob = null
         val group = channelGroups.getOrNull(groupIndex) ?: return
         if (group.variants.isEmpty()) return
-        val bestIdx = if (group.variants.size == 1) {
-            0
-        } else {
-            val cachedReachable = group.variants.indexOfFirst { v ->
-                SourceLatencyProber.hasFreshCache(v.channel.url) &&
-                    SourceLatencyProber.cachedLatencyMs(v.channel.url) != null
-            }
-            if (cachedReachable >= 0) cachedReachable else group.defaultVariantIndex.coerceIn(0, group.variants.lastIndex)
+        if (group.variants.size == 1 || StreamSourceRacer.hasRecentHealthy(group.variants)) {
+            val bestIdx = StreamSourceRacer.pickFastVariantIndex(group.variants, group.defaultVariantIndex)
+            playGroupVariant(groupIndex, bestIdx, armZap = true)
+            return
         }
-        playGroupVariant(groupIndex, bestIdx, armZap = true)
+        val cachedReachable = group.variants.indexOfFirst { v ->
+            !StreamSourceRacer.isCoolingDown(v.channel.url) &&
+                SourceLatencyProber.hasFreshCache(v.channel.url) &&
+                SourceLatencyProber.cachedLatencyMs(v.channel.url) != null
+        }
+        if (cachedReachable >= 0) {
+            playGroupVariant(groupIndex, cachedReachable, armZap = true)
+            return
+        }
+        channelSwitch.show()
+        variantRaceJob = scope.launch {
+            val winnerIdx = StreamSourceRacer.raceBestVariantIndex(
+                variants = group.variants,
+                defaultIndex = group.defaultVariantIndex,
+                globalUserAgent = globalUserAgent,
+                globalCustomHeaders = globalCustomHeaders,
+            )
+            playGroupVariant(groupIndex, winnerIdx, armZap = true)
+        }
     }
 
     fun playChannel(channel: Channel) {
@@ -2136,7 +2162,16 @@ fun VideoPlayerScreen(
         return true
     }
 
-    val bannerQuickActions = remember(playingGroup, playingVariantIndex, videoAspectMode, appLanguage, inAppPipActive, audioOnlyMode, favoriteUrls, currentChannel) {
+    val currentChannelAspectKey = remember(playingGroup, currentChannel) {
+        currentChannel?.let { ChannelGrouper.channelIdentityKey(it) } ?: playingGroup?.key
+    }
+    val channelAspectOverride = remember(currentChannelAspectKey, channelAspectVersion, videoAspectMode) {
+        currentChannelAspectKey?.let { Prefs.getChannelAspectMode(context, it) }
+    }
+    val effectiveAspectMode = channelAspectOverride ?: videoAspectMode
+    LaunchedEffect(effectiveAspectMode) { playerView.resizeMode = effectiveAspectMode.resizeModeValue }
+
+    val bannerQuickActions = remember(playingGroup, playingVariantIndex, effectiveAspectMode, channelAspectOverride, appLanguage, inAppPipActive, audioOnlyMode, favoriteUrls, currentChannel) {
         buildList {
             add(
                 InfoCardQuickAction(
@@ -2171,8 +2206,13 @@ fun VideoPlayerScreen(
             add(
                 InfoCardQuickAction(
                     id = InfoCardQuickActionId.ASPECT,
-                    label = videoAspectMode.shortLabel(appLanguage),
-                    description = AppStrings.tr(appLanguage, "画面比例：${videoAspectMode.localizedLabel(appLanguage)}", "Aspect ratio: ${videoAspectMode.localizedLabel(appLanguage)}"),
+                    label = effectiveAspectMode.shortLabel(appLanguage),
+                    description = AppStrings.tr(
+                        appLanguage,
+                        "本台画面比例：${effectiveAspectMode.localizedLabel(appLanguage)}",
+                        "Channel aspect: ${effectiveAspectMode.localizedLabel(appLanguage)}",
+                    ),
+                    active = channelAspectOverride != null,
                 )
             )
             add(
@@ -2231,9 +2271,24 @@ fun VideoPlayerScreen(
             }
             InfoCardQuickActionId.SOURCE -> uiController.openQualityDialog(currentGroupIndex)
             InfoCardQuickActionId.ASPECT -> {
-                val next = videoAspectMode.next()
-                videoAspectMode = next
-                Prefs.setVideoAspectMode(context, next)
+                val next = effectiveAspectMode.next()
+                val chKey = currentChannelAspectKey
+                if (!chKey.isNullOrBlank()) {
+                    Prefs.setChannelAspectMode(context, chKey, if (next == videoAspectMode) null else next)
+                    channelAspectVersion++
+                    Toast.makeText(
+                        context,
+                        if (next == videoAspectMode) {
+                            AppStrings.tr(appLanguage, "本台画面比例：跟随全局默认（${next.localizedLabel(appLanguage)}）", "Channel aspect: Global default (${next.localizedLabel(appLanguage)})")
+                        } else {
+                            AppStrings.tr(appLanguage, "本台画面比例：${next.localizedLabel(appLanguage)}", "Channel aspect: ${next.localizedLabel(appLanguage)}")
+                        },
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                } else {
+                    videoAspectMode = next
+                    Prefs.setVideoAspectMode(context, next)
+                }
                 uiController.noteInfoCardInteraction(promoteManual = true)
             }
             InfoCardQuickActionId.AUDIO -> uiController.openAudioDialog()
@@ -2758,6 +2813,16 @@ fun VideoPlayerScreen(
             )
         }
 
+        if (perfHudEnabled && !playback.isInPipMode && !drawerOpen && !searchDialogOpen) {
+            PlayerPerfHudOverlay(
+                player = player,
+                lang = appLanguage,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(top = 18.dp, start = 24.dp),
+            )
+        }
+
         ChannelSwitchOverlay(
             controller = channelSwitch,
             modifier = Modifier
@@ -2841,6 +2906,8 @@ fun VideoPlayerScreen(
             showFavoritesGroup = showFavoritesGroup,
             showAllChannelsGroup = showAllChannelsGroup,
             videoDecoderMode = videoDecoderMode,
+            videoAspectMode = videoAspectMode,
+            perfHudEnabled = perfHudEnabled,
             rebuildOn4kZap = rebuildOn4kZap,
             defaultSubtitlesEnabled = defaultSubtitlesEnabled,
             subtitlePreferredLang = subtitlePreferredLang,
@@ -3456,6 +3523,23 @@ fun VideoPlayerScreen(
                     Prefs.setVideoDecoderMode(context, mode)
                     notifySettings(AppStrings.tr(appLanguage, "解码器设置将在下次换台生效", "Decoder change applies on next zap"))
                 },
+                onCycleGlobalAspectMode = {
+                    val next = videoAspectMode.next()
+                    videoAspectMode = next
+                    Prefs.setVideoAspectMode(context, next)
+                    channelAspectVersion++
+                    notifySettings(
+                        AppStrings.tr(
+                            appLanguage,
+                            "全局默认画面比例：${next.localizedLabel(appLanguage)}",
+                            "Default aspect ratio: ${next.localizedLabel(appLanguage)}",
+                        )
+                    )
+                },
+                onTogglePerfHud = { enabled ->
+                    perfHudEnabled = enabled
+                    Prefs.setPerfHudEnabled(context, enabled)
+                },
                 onToggleRebuild4kZap = { enabled ->
                     rebuildOn4kZap = enabled
                     Prefs.setRebuildOn4kZap(context, enabled)
@@ -3548,7 +3632,9 @@ fun VideoPlayerScreen(
                     autoCheckUpdate = Prefs.isAutoCheckUpdateEnabled(context)
                     globalUserAgent = Prefs.getGlobalUserAgent(context)
                     globalCustomHeaders = Prefs.getGlobalCustomHeaders(context)
+                    Prefs.clearAllChannelAspectOverrides(context)
                     videoAspectMode = Prefs.getVideoAspectMode(context)
+                    channelAspectVersion++
                     ipStackPreference = Prefs.getIpStackPreference(context)
                     dnsMode = Prefs.getDnsMode(context)
                     epgOffsetMinutes = Prefs.getEpgOffsetMinutes(context)

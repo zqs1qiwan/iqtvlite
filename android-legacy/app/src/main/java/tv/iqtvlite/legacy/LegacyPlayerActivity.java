@@ -4,7 +4,10 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
@@ -161,6 +164,7 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
     private List<LegacyChannelGroup.Entry> digitMatches = Collections.emptyList();
     private int digitSelectedMatch = 0;
     private LinearLayout loadingBox;
+    private View loadingErrorIcon;
     private ProgressBar loadingSpinner;
     private TextView loadingText;
 
@@ -510,12 +514,21 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
         digLp.rightMargin = dp(28);
         rootContainer.addView(digitOsdBox, digLp);
 
-        // 切台加载提示（对齐主线 ChannelSwitchOverlay：浅蓝细转圈 + 带阴影文字，出错时显示底框）
+        // 切台加载提示 + 终态熄屏报错画布（位于抽屉/菜单之下，1:1 对齐主线 Chrome 灰调熄屏风格）
         loadingBox = new LinearLayout(this);
         loadingBox.setOrientation(LinearLayout.HORIZONTAL);
-        loadingBox.setGravity(Gravity.CENTER_VERTICAL);
+        loadingBox.setGravity(Gravity.CENTER);
         loadingBox.setPadding(dp(12), dp(8), dp(12), dp(8));
+        loadingBox.setFocusable(false);
+        loadingBox.setFocusableInTouchMode(false);
+        loadingBox.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
         loadingBox.setVisibility(View.GONE);
+
+        loadingErrorIcon = new OffAirTvIconView(this);
+        loadingErrorIcon.setVisibility(View.GONE);
+        LinearLayout.LayoutParams errIconLp = new LinearLayout.LayoutParams(dp(56), dp(46));
+        errIconLp.bottomMargin = dp(14);
+        loadingBox.addView(loadingErrorIcon, errIconLp);
 
         loadingSpinner = new ProgressBar(this);
         if (Build.VERSION.SDK_INT >= 21) {
@@ -547,30 +560,30 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
         setContentView(rootContainer);
     }
 
-    /** 底部贴边全宽信息卡（1:1 复刻主线 ChannelInfoBanner 布局）。 */
+    /** 底部贴边全宽信息卡（1:1 像素级复刻主线 ChannelInfoBanner 布局）。 */
     private void buildInfoCard() {
         infoCard = new LinearLayout(this);
         infoCard.setOrientation(LinearLayout.VERTICAL);
         infoCard.setBackgroundColor(LegacyUiTokens.SURFACE_BANNER_ZAP);
-        infoCard.setPadding(dp(28), dp(14), dp(28), dp(16));
+        infoCard.setPadding(dp(28), dp(9), dp(28), dp(13));
         infoCard.setVisibility(View.GONE);
 
-        // 第一行：统一大小台标槽 + 台号台名 + 分组 + 紧凑信息胶囊
-        LinearLayout infoTop = new LinearLayout(this);
-        infoTop.setOrientation(LinearLayout.HORIZONTAL);
-        infoTop.setGravity(Gravity.CENTER_VERTICAL);
+        // 第一层：左 132dp×74dp 大台标（横跨上下两行） + 18dp 间距 + 右侧上下两行（台名/分组/徽章 + 当前/下一节目双栏）
+        LinearLayout bannerRow = new LinearLayout(this);
+        bannerRow.setOrientation(LinearLayout.HORIZONTAL);
+        bannerRow.setGravity(Gravity.CENTER_VERTICAL);
 
         FrameLayout infoLogoSlot = new FrameLayout(this);
-        LinearLayout.LayoutParams slotLp = new LinearLayout.LayoutParams(dp(58), dp(36));
-        slotLp.rightMargin = dp(14);
+        LinearLayout.LayoutParams slotLp = new LinearLayout.LayoutParams(dp(132), dp(74));
+        slotLp.rightMargin = dp(18);
         infoLogoSlot.setLayoutParams(slotLp);
 
         infoMonogramView = new TextView(this);
         infoMonogramView.setGravity(Gravity.CENTER);
         infoMonogramView.setTextColor(LegacyUiTokens.TEXT_SECONDARY);
-        infoMonogramView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        infoMonogramView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f);
         infoMonogramView.setTypeface(Typeface.DEFAULT_BOLD);
-        infoMonogramView.setBackground(LegacyUiTokens.pillPanel(this, LegacyUiTokens.SURFACE_INPUT, 3));
+        infoMonogramView.setBackground(LegacyUiTokens.pillPanel(this, LegacyUiTokens.SURFACE_INPUT, 5));
         infoLogoSlot.addView(infoMonogramView, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT
@@ -582,11 +595,19 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT
         ));
-        infoTop.addView(infoLogoSlot);
+        bannerRow.addView(infoLogoSlot);
+
+        LinearLayout rightCol = new LinearLayout(this);
+        rightCol.setOrientation(LinearLayout.VERTICAL);
+        rightCol.setPadding(0, dp(4), 0, 0);
+
+        LinearLayout infoTop = new LinearLayout(this);
+        infoTop.setOrientation(LinearLayout.HORIZONTAL);
+        infoTop.setGravity(Gravity.CENTER_VERTICAL);
 
         infoTitleView = new TextView(this);
         infoTitleView.setTextColor(LegacyUiTokens.TEXT_PRIMARY);
-        infoTitleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp(21));
+        infoTitleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp(22));
         infoTitleView.setTypeface(Typeface.DEFAULT_BOLD);
         infoTitleView.setSingleLine(true);
         infoTitleView.setEllipsize(TextUtils.TruncateAt.END);
@@ -598,7 +619,7 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
         infoGroupView = new TextView(this);
         infoGroupView.setTextColor(LegacyUiTokens.TEXT_SECONDARY);
         infoGroupView.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp(12.5f));
-        infoGroupView.setPadding(dp(10), 0, 0, 0);
+        infoGroupView.setPadding(dp(10), dp(4), 0, 0);
         infoGroupView.setSingleLine(true);
         infoTop.addView(infoGroupView, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
@@ -609,9 +630,9 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
             ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
         ));
-        infoCard.addView(infoTop);
+        rightCol.addView(infoTop);
 
-        // 第二行：56% 当前节目与 3dp 进度条 | 1dp 竖分割线 | 44% 接下来节目
+        // 第二行：56% 当前节目与 3dp 进度条 | 1dp×26dp 竖分割线 | 44% 下一节目
         LinearLayout epgSplit = new LinearLayout(this);
         epgSplit.setOrientation(LinearLayout.HORIZONTAL);
         epgSplit.setGravity(Gravity.TOP);
@@ -619,7 +640,7 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
         );
-        splitLp.topMargin = dp(8);
+        splitLp.topMargin = dp(7);
         epgSplit.setLayoutParams(splitLp);
 
         LinearLayout curCol = new LinearLayout(this);
@@ -631,7 +652,7 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
 
         infoCurProgramView = new TextView(this);
         infoCurProgramView.setTextColor(Color.parseColor("#E4EAF4"));
-        infoCurProgramView.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp(16));
+        infoCurProgramView.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp(16.5f));
         infoCurProgramView.setSingleLine(true);
         infoCurProgramView.setEllipsize(TextUtils.TruncateAt.END);
         curTopRow.addView(infoCurProgramView, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -646,7 +667,7 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
         infoProgressTrack = new FrameLayout(this);
         infoProgressTrack.setBackgroundColor(LegacyUiTokens.TRACK_BG);
         LinearLayout.LayoutParams trackLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(3));
-        trackLp.topMargin = dp(6);
+        trackLp.topMargin = dp(5);
         infoProgressTrack.setLayoutParams(trackLp);
         infoProgressFill = new View(this);
         infoProgressFill.setBackgroundColor(LegacyUiTokens.ACCENT_PLAYING);
@@ -670,13 +691,13 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
         nextTexts.setOrientation(LinearLayout.VERTICAL);
 
         infoNextLabelView = new TextView(this);
-        infoNextLabelView.setTextColor(LegacyUiTokens.TEXT_MUTED);
+        infoNextLabelView.setTextColor(Color.parseColor("#8C9BB0"));
         infoNextLabelView.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp(11f));
         nextTexts.addView(infoNextLabelView);
 
         infoNextProgramView = new TextView(this);
-        infoNextProgramView.setTextColor(LegacyUiTokens.TEXT_SECONDARY);
-        infoNextProgramView.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp(14f));
+        infoNextProgramView.setTextColor(Color.parseColor("#C5D0E0"));
+        infoNextProgramView.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp(14.5f));
         infoNextProgramView.setSingleLine(true);
         infoNextProgramView.setEllipsize(TextUtils.TruncateAt.END);
         nextTexts.addView(infoNextProgramView);
@@ -687,35 +708,34 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
         ));
         epgSplit.addView(infoNextCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.44f));
 
-        infoCard.addView(epgSplit);
+        rightCol.addView(epgSplit);
+        bannerRow.addView(rightCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+        infoCard.addView(bannerRow, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(84)));
 
         // 两段式第 1 段底部细引导条（IDLE 手动态可见，收起或聚焦控制台时隐藏）
         infoPeekCue = new View(this);
         infoPeekCue.setBackground(LegacyUiTokens.pillPanel(this, Color.parseColor("#66FFFFFF"), 2));
         LinearLayout.LayoutParams peekLp = new LinearLayout.LayoutParams(dp(36), dp(3));
         peekLp.gravity = Gravity.CENTER_HORIZONTAL;
-        peekLp.topMargin = dp(6);
+        peekLp.topMargin = dp(4);
         infoPeekCue.setVisibility(View.GONE);
         infoCard.addView(infoPeekCue, peekLp);
 
-        // 第二层：最近观看 + 快捷操作控制台（主动聚焦态展开，与主线 ChannelInfoBanner 1:1）
+        // 第二层：最左竖排「最近观看」导视条 + 5 张均分最近观看卡片 + 右侧底部对齐紧凑快捷按钮
         infoConsoleDivider = new View(this);
         infoConsoleDivider.setBackgroundColor(Color.parseColor("#14FFFFFF"));
         LinearLayout.LayoutParams divLp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             Math.max(1, dp(1))
         );
-        divLp.topMargin = dp(8);
+        divLp.topMargin = dp(7);
         infoConsoleDivider.setVisibility(View.GONE);
         infoCard.addView(infoConsoleDivider, divLp);
 
-        infoConsoleRow = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        ).width == ViewGroup.LayoutParams.MATCH_PARENT ? new LinearLayout(this) : null;
+        infoConsoleRow = new LinearLayout(this);
         infoConsoleRow.setOrientation(LinearLayout.HORIZONTAL);
-        infoConsoleRow.setGravity(Gravity.CENTER_VERTICAL);
-        infoConsoleRow.setPadding(0, dp(7), 0, dp(2));
+        infoConsoleRow.setGravity(Gravity.BOTTOM);
+        infoConsoleRow.setPadding(0, dp(6), 0, 0);
         infoConsoleRow.setVisibility(View.GONE);
 
         infoRecentContainer = new LinearLayout(this);
@@ -723,15 +743,14 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
         infoRecentContainer.setGravity(Gravity.CENTER_VERTICAL);
 
         TextView recentSideLabel = new TextView(this);
-        recentSideLabel.setText("最近\n观看");
-        recentSideLabel.setTextColor(LegacyUiTokens.TEXT_MUTED);
-        recentSideLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+        recentSideLabel.setText("最\n近\n观\n看");
+        recentSideLabel.setTextColor(Color.parseColor("#9AA8BC"));
+        recentSideLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f);
+        recentSideLabel.setLineSpacing(dp(1), 1.0f);
         recentSideLabel.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams sideLp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        sideLp.rightMargin = dp(8);
+        recentSideLabel.setBackground(LegacyUiTokens.pillPanel(this, Color.parseColor("#10FFFFFF"), 5));
+        LinearLayout.LayoutParams sideLp = new LinearLayout.LayoutParams(dp(22), dp(64));
+        sideLp.rightMargin = dp(6);
         infoRecentContainer.addView(recentSideLabel, sideLp);
 
         infoRecentCardsRow = new LinearLayout(this);
@@ -739,23 +758,23 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
         infoRecentCardsRow.setGravity(Gravity.CENTER_VERTICAL);
         infoRecentContainer.addView(infoRecentCardsRow, new LinearLayout.LayoutParams(
             0,
-            dp(62),
+            dp(64),
             1f
         ));
         infoConsoleRow.addView(infoRecentContainer, new LinearLayout.LayoutParams(
             0,
-            dp(62),
+            dp(64),
             1f
         ));
 
         infoQuickActionsRow = new LinearLayout(this);
         infoQuickActionsRow.setOrientation(LinearLayout.HORIZONTAL);
-        infoQuickActionsRow.setGravity(Gravity.CENTER_VERTICAL);
+        infoQuickActionsRow.setGravity(Gravity.BOTTOM);
         LinearLayout.LayoutParams qaLp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT,
-            dp(62)
+            dp(46)
         );
-        qaLp.leftMargin = dp(10);
+        qaLp.leftMargin = dp(8);
         infoConsoleRow.addView(infoQuickActionsRow, qaLp);
 
         infoCard.addView(infoConsoleRow);
@@ -1219,7 +1238,7 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
 
         DisplayMetrics dm = getResources().getDisplayMetrics();
         int leftW = Math.min(dp(312), Math.round(dm.widthPixels * 0.34f));
-        int rightW = Math.min(dp(348), Math.round(dm.widthPixels * 0.38f));
+        int rightW = Math.min(dp(296), Math.round(dm.widthPixels * 0.33f));
 
         LinearLayout container = new LinearLayout(this);
         container.setOrientation(LinearLayout.HORIZONTAL);
@@ -1414,16 +1433,11 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
         searchFooter.addView(makeSearchFooterHint("返回", "关闭"));
         leftCol.addView(searchFooter, footLp);
 
-        // 单像素纵向分割线
-        View verticalHairline = new View(this);
-        verticalHairline.setBackgroundColor(Color.parseColor("#24FFFFFF"));
-        container.addView(verticalHairline, new LinearLayout.LayoutParams(Math.max(1, dp(1)), ViewGroup.LayoutParams.MATCH_PARENT));
-
-        // 右栏（348dp）：半透结果列表（对齐主频道抽屉）
+        // 右栏（296dp）：半透结果列表（与左栏无缝拼接，紧凑布局不浪费屏幕空间）
         LinearLayout rightCol = new LinearLayout(this);
         rightCol.setOrientation(LinearLayout.VERTICAL);
         rightCol.setBackgroundColor(Color.parseColor("#C40F131A"));
-        rightCol.setPadding(dp(16), dp(22), dp(16), dp(20));
+        rightCol.setPadding(dp(12), dp(22), dp(12), dp(20));
 
         searchHeaderView = new TextView(this);
         searchHeaderView.setTextColor(Color.parseColor("#E07AA7FF"));
@@ -1492,7 +1506,7 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
         container.addView(rightCol, new LinearLayout.LayoutParams(rightW, ViewGroup.LayoutParams.MATCH_PARENT));
 
         searchModalOverlay.addView(container, new FrameLayout.LayoutParams(
-            leftW + Math.max(1, dp(1)) + rightW,
+            leftW + rightW,
             ViewGroup.LayoutParams.MATCH_PARENT,
             Gravity.START
         ));
@@ -1806,13 +1820,17 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
         } else if (settingsPage == PAGE_PLAYLISTS) {
             settingsTitleView.setText("← 节目列表");
             settingsRows.add(new SettingsRow(SettingsRow.ACT_SEARCH, "搜索频道", null, "全频道检索 ›", SettingsRow.TYPE_CHOICE, false));
-            String liveUrl = LegacyPrefs.getLiveUrl(this);
-            String curSourceSummary = (liveUrl.startsWith("http://") || liveUrl.startsWith("https://")) ? "在线播放源" : "本地导入";
+            List<LegacySource> allSources = LegacyPrefs.getSources(this);
+            LegacySource activeSrc = LegacyPrefs.getActiveSource(this);
+            String curSourceSummary = activeSrc != null
+                ? (activeSrc.name + (allSources.size() > 1 ? ("（" + allSources.size() + "源）") : ""))
+                : "播放源管理";
             settingsRows.add(new SettingsRow(SettingsRow.ACT_SOURCES_MANAGE, "节目列表管理", null, curSourceSummary + " ›", SettingsRow.TYPE_CHOICE, false));
+            String liveUrl = LegacyPrefs.getLiveUrl(this);
             if (liveUrl.startsWith("http://") || liveUrl.startsWith("https://")) {
                 settingsRows.add(new SettingsRow(
                     SettingsRow.ACT_REFRESH_PLAYLIST,
-                    "立即更新所有节目列表",
+                    "立即更新当前节目列表",
                     null,
                     refreshingPlaylist ? "更新中…" : allEntries.size() + " 个频道",
                     SettingsRow.TYPE_CHOICE,
@@ -1822,20 +1840,27 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
             settingsRows.add(new SettingsRow(SettingsRow.ACT_RECENT, "最近观看", null, LegacyPrefs.getRecentTitles(this).size() + " 条记录", SettingsRow.TYPE_CHOICE, false));
         } else if (settingsPage == PAGE_SOURCES_MANAGE) {
             settingsTitleView.setText("← 播放源管理");
-            String liveUrl = LegacyPrefs.getLiveUrl(this);
-            String curLabel = (liveUrl.startsWith("http://") || liveUrl.startsWith("https://"))
-                ? liveUrl
-                : "本地上传 / 扫码推送（" + allEntries.size() + " 台）";
-            settingsRows.add(new SettingsRow(
-                SettingsRow.ACT_REFRESH_PLAYLIST,
-                "当前播放源",
-                curLabel,
-                liveUrl.startsWith("http://") || liveUrl.startsWith("https://") ? "点击刷新" : "已加载",
-                SettingsRow.TYPE_CHOICE,
-                false
-            ));
+            List<LegacySource> allSources = LegacyPrefs.getSources(this);
+            String activeId = LegacyPrefs.getActiveSourceId(this);
+            for (LegacySource src : allSources) {
+                boolean isActive = src.id.equals(activeId);
+                String val = isActive
+                    ? (src.isLocal() ? "● 当前" : "● 当前 · 刷新")
+                    : "切换";
+                SettingsRow sRow = new SettingsRow(
+                    isActive ? SettingsRow.ACT_REFRESH_PLAYLIST : SettingsRow.ACT_SWITCH_SOURCE,
+                    src.name,
+                    src.isLocal() ? "本地导入源" : src.url,
+                    val,
+                    SettingsRow.TYPE_CHOICE,
+                    isActive
+                );
+                sRow.payload = src.id;
+                sRow.accentSummary = isActive;
+                settingsRows.add(sRow);
+            }
             settingsRows.add(new SettingsRow(SettingsRow.ACT_MANUAL_SOURCE, "手动输入添加播放源", "遥控器直接填写 URL 与 EPG 地址", "›", SettingsRow.TYPE_CHOICE, false));
-            settingsRows.add(new SettingsRow(SettingsRow.ACT_QR_CONFIG, "扫码网页添加 / 编辑播放源", "手机扫码浏览批量管理", "›", SettingsRow.TYPE_CHOICE, false));
+            settingsRows.add(new SettingsRow(SettingsRow.ACT_QR_CONFIG, "扫码网页添加 / 管理多源", "手机扫码浏览增删改切多源", "›", SettingsRow.TYPE_CHOICE, false));
         } else if (settingsPage == PAGE_GLOBAL_HEADERS) {
             settingsTitleView.setText("← 全局自定义 Header");
             int hdrCount = LegacyHeaders.parseCustomHeaders(globalCustomHeaders).size();
@@ -1911,7 +1936,7 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
             }
             boolean isFav = entry != null && favorites != null && favorites.contains(entry.title);
             settingsRows.add(new SettingsRow(SettingsRow.ACT_FAVORITE, "收藏当前频道", null, null, SettingsRow.TYPE_TOGGLE, isFav));
-            settingsRows.add(new SettingsRow(SettingsRow.ACT_ASPECT, "画面比例", null, LegacyPrefs.aspectLabel(aspectMode), SettingsRow.TYPE_CHOICE, false));
+            settingsRows.add(new SettingsRow(SettingsRow.ACT_ASPECT, "默认画面比例", null, LegacyPrefs.aspectLabel(aspectMode), SettingsRow.TYPE_CHOICE, false));
         } else if (settingsPage == PAGE_REMOTE) {
             settingsTitleView.setText("← 遥控设置");
             settingsRows.add(new SettingsRow(
@@ -1942,7 +1967,7 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
             settingsRows.add(new SettingsRow(SettingsRow.ACT_REMOTE_RESET, "恢复默认遥控设置", null, "一键重置", SettingsRow.TYPE_CHOICE, false));
         } else if (settingsPage == PAGE_ABOUT) {
             settingsTitleView.setText("← 关于与更新");
-            settingsRows.add(new SettingsRow(SettingsRow.ACT_NONE, "IQTV Lite", "版本 v" + BuildConfig.VERSION_NAME, null, SettingsRow.TYPE_BRAND_HEADER, false));
+            settingsRows.add(new SettingsRow(SettingsRow.ACT_NONE, "IQTV Lite", "版本 v" + BuildConfig.VERSION_NAME + " · " + LegacyHttpClient.activeTlsLabel(), null, SettingsRow.TYPE_BRAND_HEADER, false));
             settingsRows.add(new SettingsRow(SettingsRow.ACT_AUTO_CHECK_UPDATE, "启动时自动检查更新", null, null, SettingsRow.TYPE_TOGGLE, autoCheckUpdate));
             settingsRows.add(new SettingsRow(SettingsRow.ACT_UPDATE, "检查更新", null, formatUpdateStatus(), SettingsRow.TYPE_CHOICE, false));
         } else if (settingsPage == PAGE_SOURCE_MANUAL) {
@@ -2234,6 +2259,9 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
             case SettingsRow.ACT_REFRESH_PLAYLIST:
                 refreshPlaylistFromNetwork();
                 break;
+            case SettingsRow.ACT_SWITCH_SOURCE:
+                switchToSavedSource(row.payload);
+                break;
             case SettingsRow.ACT_REFRESH_EPG:
                 refreshEpgFromNetwork(true);
                 break;
@@ -2298,9 +2326,9 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
             chW = dp(312);
             progW = dp(248);
         } else {
-            grpW = dp(158);
+            grpW = dp(156);
             chW = dp(278);
-            progW = dp(220);
+            progW = dp(216);
         }
         groupsPane.getLayoutParams().width = grpW;
         channelsPane.getLayoutParams().width = chW;
@@ -2376,6 +2404,10 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
                     if (!LegacyPrefs.writePlaylistIfLiveUrlMatches(LegacyPlayerActivity.this, url, body)) {
                         throw new RuntimeException("源已变更或写入缓存失败");
                     }
+                    LegacySource activeSrc = LegacyPrefs.getActiveSource(LegacyPlayerActivity.this);
+                    if (activeSrc != null && url.equals(activeSrc.url)) {
+                        LegacyPrefs.writeSourcePlaylist(LegacyPlayerActivity.this, activeSrc, body);
+                    }
                     String extractedEpg = LegacyM3uParser.extractEpgUrl(body);
                     if (!extractedEpg.isEmpty() && LegacyPrefs.getEpgUrl(LegacyPlayerActivity.this).isEmpty()) {
                         LegacyPrefs.setEpgUrl(LegacyPlayerActivity.this, extractedEpg);
@@ -2402,6 +2434,35 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
                 }
             }
         }).start();
+    }
+
+    private void switchToSavedSource(String sourceId) {
+        if (sourceId == null || sourceId.trim().isEmpty()) return;
+        LegacySource target = LegacyPrefs.activateSource(this, sourceId);
+        if (target == null) {
+            Toast.makeText(this, "未找到该播放源", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String cached = LegacyPrefs.readSourcePlaylist(this, target);
+        if (cached != null && !cached.trim().isEmpty() && !LegacyM3uParser.parse(cached).isEmpty()) {
+            LegacyPrefs.setLastIndex(this, 0);
+            reloadPlaylistModel();
+            refreshAdapters();
+            rebuildSettingsRows();
+            if (!allEntries.isEmpty()) {
+                playChannel(0, 0);
+            }
+            closeOverlays();
+            Toast.makeText(this, "已切换至：" + target.name + "（" + allEntries.size() + "台）", Toast.LENGTH_SHORT).show();
+            refreshEpgFromNetwork(false);
+            return;
+        }
+        if (target.isLocal()) {
+            Toast.makeText(this, "本地源缓存已失效，请重新上传", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Toast.makeText(this, "正在切换至：" + target.name + "…", Toast.LENGTH_SHORT).show();
+        refreshPlaylistFromNetwork();
     }
 
     private void refreshEpgFromNetwork(final boolean userTriggered) {
@@ -2601,22 +2662,39 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
     private void showLoadingMessage(String msg, boolean isError) {
         handler.removeCallbacks(hideLoadingTask);
         if (isError) {
+            loadingBox.setOrientation(LinearLayout.VERTICAL);
+            loadingBox.setGravity(Gravity.CENTER);
+            loadingBox.setPadding(dp(36), 0, dp(36), 0);
             loadingSpinner.setVisibility(View.GONE);
-            loadingBox.setBackgroundColor(Color.BLACK);
+            if (loadingErrorIcon != null) loadingErrorIcon.setVisibility(View.VISIBLE);
+            loadingBox.setBackgroundColor(Color.parseColor("#0B0D10"));
             loadingBox.setLayoutParams(new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 Gravity.CENTER
             ));
             loadingText.setGravity(Gravity.CENTER);
+            loadingText.setTextColor(Color.parseColor("#8C94A2"));
+            loadingText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+            loadingText.setLineSpacing(dp(5), 1.0f);
+            loadingText.setShadowLayer(0f, 0f, 0f, Color.TRANSPARENT);
         } else {
+            loadingBox.setOrientation(LinearLayout.HORIZONTAL);
+            loadingBox.setGravity(Gravity.CENTER_VERTICAL);
+            loadingBox.setPadding(dp(12), dp(8), dp(12), dp(8));
             loadingSpinner.setVisibility(View.VISIBLE);
+            if (loadingErrorIcon != null) loadingErrorIcon.setVisibility(View.GONE);
             loadingBox.setBackground(null);
             loadingBox.setLayoutParams(new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.CENTER
             ));
+            loadingText.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+            loadingText.setTextColor(LegacyUiTokens.TEXT_PRIMARY);
+            loadingText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
+            loadingText.setLineSpacing(0f, 1.0f);
+            loadingText.setShadowLayer(6f, 0f, 0f, Color.parseColor("#C0000000"));
             handler.postDelayed(hideLoadingTask, 12000L);
         }
         loadingText.setText(msg);
@@ -2719,7 +2797,11 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
             MediaPlayer mp = new MediaPlayer();
             mp.setAudioStreamType(AudioManager.STREAM_MUSIC);
             mp.setDisplay(surfaceHolder);
-            mp.setDataSource(this, Uri.parse(targetUrl), headers);
+            String effectiveUrl = LegacyStreamProxy.getInstance().wrapIfHttps(targetUrl, headers);
+            Map<String, String> mpHeaders = effectiveUrl.equals(targetUrl)
+                ? headers
+                : Collections.<String, String>emptyMap();
+            mp.setDataSource(this, Uri.parse(effectiveUrl), mpHeaders);
             mp.setOnVideoSizeChangedListener(new MediaPlayer.OnVideoSizeChangedListener() {
                 @Override
                 public void onVideoSizeChanged(MediaPlayer player, int width, int height) {
@@ -2779,6 +2861,15 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
         }
     }
 
+    private int effectiveAspectMode() {
+        LegacyChannelGroup.Entry ce = currentEntry();
+        if (ce != null && !ce.title.isEmpty()) {
+            int override = LegacyPrefs.getChannelAspectMode(this, ce.title);
+            if (override >= 0) return override;
+        }
+        return aspectMode;
+    }
+
     private void applyAspectRatio() {
         if (rootContainer == null || surfaceView == null) return;
         int cw = rootContainer.getWidth();
@@ -2790,7 +2881,7 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
         }
         if (cw <= 0 || ch <= 0) return;
 
-        int[] dims = LegacyAspectMath.computeDimensions(aspectMode, cw, ch, videoWidth, videoHeight);
+        int[] dims = LegacyAspectMath.computeDimensions(effectiveAspectMode(), cw, ch, videoWidth, videoHeight);
         FrameLayout.LayoutParams lp = (dims[0] == cw && dims[1] == ch)
             ? new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER)
             : new FrameLayout.LayoutParams(dims[0], dims[1], Gravity.CENTER);
@@ -2839,7 +2930,7 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
         if (entry == null || infoCard == null) return;
 
         infoMonogramView.setText(monogramFor(entry.title));
-        logoLoader.load(infoLogoView, entry.logo, infoMonogramView);
+        logoLoader.load(infoLogoView, entry.logo, infoMonogramView, entry.title);
 
         infoTitleView.setText(entry.number + ". " + entry.title);
         infoGroupView.setText(entry.group);
@@ -2978,9 +3069,7 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
         infoQuickActionsRow.removeAllViews();
         infoConsoleFocusItems.clear();
 
-        DisplayMetrics dm = getResources().getDisplayMetrics();
-        int widthDp = Math.round(dm.widthPixels / Math.max(1f, dm.density));
-        int maxRecent = Math.max(0, Math.min(5, (widthDp - 440) / 104));
+        int maxRecent = 5;
 
         List<String> recentTitles = LegacyPrefs.getRecentTitles(this);
         LegacyChannelGroup.Entry curEntry = currentEntry();
@@ -2993,14 +3082,20 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
             if (entryIdx < 0) continue;
             final LegacyChannelGroup.Entry rEntry = allEntries.get(entryIdx);
             View card = makeInfoRecentCard(rEntry, entryIdx);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(96), dp(58));
-            lp.rightMargin = dp(6);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(64), 1f);
+            if (addedRecent < maxRecent - 1) lp.rightMargin = dp(6);
             infoRecentCardsRow.addView(card, lp);
             infoConsoleFocusItems.add(card);
             addedRecent++;
         }
+        for (int i = addedRecent; i < maxRecent; i++) {
+            View spacer = new View(this);
+            LinearLayout.LayoutParams spLp = new LinearLayout.LayoutParams(0, dp(64), 1f);
+            if (i < maxRecent - 1) spLp.rightMargin = dp(6);
+            infoRecentCardsRow.addView(spacer, spLp);
+        }
         if (infoRecentContainer != null) {
-            infoRecentContainer.setVisibility(addedRecent > 0 ? View.VISIBLE : View.GONE);
+            infoRecentContainer.setVisibility(addedRecent > 0 ? View.VISIBLE : View.INVISIBLE);
         }
 
         // 快捷控制条（严格对齐主线 InfoCardQuickAction 顺序；Android 4 不兼容项已安全跳过）
@@ -3043,11 +3138,28 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
             }
         }), makeQuickTileLp());
 
-        infoQuickActionsRow.addView(makeInfoQuickTile(LegacyPrefs.aspectLabel(aspectMode), false, new View.OnClickListener() {
+        final int curChOverride = (curEntry != null && !curEntry.title.isEmpty())
+            ? LegacyPrefs.getChannelAspectMode(this, curEntry.title)
+            : -1;
+        final int effectiveAspect = curChOverride >= 0 ? curChOverride : aspectMode;
+        infoQuickActionsRow.addView(makeInfoQuickTile(LegacyPrefs.aspectLabel(effectiveAspect), curChOverride >= 0, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                aspectMode = (aspectMode + 1) % 4;
-                LegacyPrefs.setAspectMode(LegacyPlayerActivity.this, aspectMode);
+                LegacyChannelGroup.Entry ce = currentEntry();
+                int next = (effectiveAspectMode() + 1) % 4;
+                if (ce != null && !ce.title.isEmpty()) {
+                    LegacyPrefs.setChannelAspectMode(LegacyPlayerActivity.this, ce.title, next == aspectMode ? -1 : next);
+                    Toast.makeText(
+                        LegacyPlayerActivity.this,
+                        next == aspectMode
+                            ? ("本台画面比例：跟随全局默认（" + LegacyPrefs.aspectLabel(next) + "）")
+                            : ("本台画面比例：" + LegacyPrefs.aspectLabel(next)),
+                        Toast.LENGTH_SHORT
+                    ).show();
+                } else {
+                    aspectMode = next;
+                    LegacyPrefs.setAspectMode(LegacyPlayerActivity.this, aspectMode);
+                }
                 applyAspectRatio();
                 expandInfoConsole(Math.max(0, infoConsoleFocusIndex));
             }
@@ -3059,7 +3171,7 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
                 hideInfoCard();
                 openSettingsDrawer();
             }
-        }), new LinearLayout.LayoutParams(dp(64), dp(58)));
+        }), new LinearLayout.LayoutParams(dp(50), dp(46)));
 
         for (int i = 0; i < infoQuickActionsRow.getChildCount(); i++) {
             infoConsoleFocusItems.add(infoQuickActionsRow.getChildAt(i));
@@ -3067,7 +3179,7 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
     }
 
     private LinearLayout.LayoutParams makeQuickTileLp() {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(64), dp(58));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(50), dp(46));
         lp.rightMargin = dp(6);
         return lp;
     }
@@ -3076,12 +3188,12 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setGravity(Gravity.CENTER);
-        card.setPadding(dp(5), dp(4), dp(5), dp(4));
+        card.setPadding(dp(4), dp(2), dp(4), dp(2));
         card.setFocusable(true);
         card.setClickable(true);
         card.setBackground(LegacyUiTokens.focusButtonBg(
             this,
-            Color.parseColor("#18202C"),
+            Color.parseColor("#14FFFFFF"),
             Color.parseColor("#334157")
         ));
 
@@ -3089,27 +3201,27 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
         TextView mono = new TextView(this);
         mono.setText(monogramFor(entry.title));
         mono.setTextColor(LegacyUiTokens.TEXT_SECONDARY);
-        mono.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+        mono.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
         mono.setTypeface(Typeface.DEFAULT_BOLD);
         mono.setGravity(Gravity.CENTER);
         slot.addView(mono, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         ImageView logo = new ImageView(this);
         logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        slot.addView(logo, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        logoLoader.load(logo, entry.logo, mono);
+        slot.addView(logo, new FrameLayout.LayoutParams(dp(72), dp(36), Gravity.CENTER));
+        logoLoader.load(logo, entry.logo, mono, entry.title);
 
-        card.addView(slot, new LinearLayout.LayoutParams(dp(44), dp(24)));
+        card.addView(slot, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42)));
 
         TextView name = new TextView(this);
         name.setText(entry.title);
-        name.setTextColor(LegacyUiTokens.TEXT_PRIMARY);
-        name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+        name.setTextColor(Color.parseColor("#D0D9E8"));
+        name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
         name.setGravity(Gravity.CENTER);
         name.setSingleLine(true);
         name.setEllipsize(TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams nLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        nLp.topMargin = dp(3);
+        nLp.topMargin = dp(2);
         card.addView(name, nLp);
 
         card.setOnClickListener(new View.OnClickListener() {
@@ -3126,18 +3238,18 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
         LinearLayout tile = new LinearLayout(this);
         tile.setOrientation(LinearLayout.VERTICAL);
         tile.setGravity(Gravity.CENTER);
-        tile.setPadding(dp(4), dp(6), dp(4), dp(6));
+        tile.setPadding(dp(3), dp(4), dp(3), dp(4));
         tile.setFocusable(true);
         tile.setClickable(true);
         tile.setBackground(LegacyUiTokens.focusButtonBg(
             this,
-            active ? Color.parseColor("#2B5C98FF") : Color.parseColor("#18202C"),
+            active ? Color.parseColor("#2B5C98FF") : Color.parseColor("#14FFFFFF"),
             active ? LegacyUiTokens.ACCENT_PLAYING : Color.parseColor("#334157")
         ));
         TextView tv = new TextView(this);
         tv.setText(label);
         tv.setTextColor(active ? LegacyUiTokens.BRAND_LITE_BLUE : LegacyUiTokens.TEXT_PRIMARY);
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
         tv.setTypeface(Typeface.DEFAULT_BOLD);
         tv.setGravity(Gravity.CENTER);
         tv.setSingleLine(true);
@@ -3410,13 +3522,23 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
                     if (parsed.isEmpty()) {
                         throw new RuntimeException("未识别到有效频道");
                     }
-                    LegacyPrefs.setLiveUrl(LegacyPlayerActivity.this, url);
                     String resolvedEpg = epgInputUrl;
                     if (resolvedEpg.isEmpty()) {
                         resolvedEpg = LegacyM3uParser.extractEpgUrl(body);
                     }
-                    LegacyPrefs.setEpgUrl(LegacyPlayerActivity.this, resolvedEpg);
-                    LegacyPrefs.writePlaylist(LegacyPlayerActivity.this, body);
+                    LegacySource saved = LegacyPrefs.upsertSource(
+                        LegacyPlayerActivity.this,
+                        "",
+                        "",
+                        url,
+                        resolvedEpg,
+                        true
+                    );
+                    if (saved != null) {
+                        LegacyPrefs.writeSourcePlaylist(LegacyPlayerActivity.this, saved, body);
+                    } else {
+                        LegacyPrefs.writePlaylist(LegacyPlayerActivity.this, body);
+                    }
                     LegacyPrefs.setLastIndex(LegacyPlayerActivity.this, 0);
                     LegacyPrefs.setLastTitle(LegacyPlayerActivity.this, parsed.get(0).title);
                     final String finalEpg = resolvedEpg;
@@ -3484,33 +3606,44 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
             new LegacyLanServer.Listener() {
                 @Override
                 public void onSourceUrlPushed(final String url) {
-                    handler.post(new Runnable() {
+                    handler.postDelayed(new Runnable() {
                         @Override
                         public void run() {
-                            if (overlayState == OVERLAY_SETTINGS && settingsPage == PAGE_WEB_QR) {
-                                openSettingsSubpage(PAGE_SOURCE_MANUAL);
-                                sourceUrlInput.setText(url);
-                                submitManualSourceFromDrawer();
+                            LegacySource active = LegacyPrefs.getActiveSource(LegacyPlayerActivity.this);
+                            String cached = active != null ? LegacyPrefs.readSourcePlaylist(LegacyPlayerActivity.this, active) : null;
+                            if (cached != null && !cached.trim().isEmpty() && !LegacyM3uParser.parse(cached).isEmpty()) {
+                                LegacyPrefs.setLastIndex(LegacyPlayerActivity.this, 0);
+                                reloadPlaylistModel();
+                                refreshAdapters();
+                                if (!allEntries.isEmpty()) playChannel(0, 0);
+                                Toast.makeText(
+                                    LegacyPlayerActivity.this,
+                                    "已切换至：" + (active != null ? active.name : url),
+                                    Toast.LENGTH_SHORT
+                                ).show();
+                                refreshEpgFromNetwork(false);
+                            } else {
+                                refreshPlaylistFromNetwork();
                             }
                         }
-                    });
+                    }, 200L);
                 }
 
                 @Override
                 public void onPlaylistUploaded(final int channelCount) {
-                    handler.post(new Runnable() {
+                    handler.postDelayed(new Runnable() {
                         @Override
                         public void run() {
                             reloadPlaylistModel();
-                            playChannel(0, 0);
-                            closeOverlays();
+                            refreshAdapters();
+                            if (!allEntries.isEmpty()) playChannel(0, 0);
                             Toast.makeText(
                                 LegacyPlayerActivity.this,
                                 "已扫码接收 " + channelCount + " 个频道并开播",
                                 Toast.LENGTH_SHORT
                             ).show();
                         }
-                    });
+                    }, 200L);
                 }
             },
             new LegacyLanServer.HeaderListener() {
@@ -3781,6 +3914,33 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
 
         // 与主线 NativeChannelDrawerView 一致的渐进式列切换逻辑
         if (overlayState == OVERLAY_CHANNELS) {
+            if (code == KeyEvent.KEYCODE_0 || code == KeyEvent.KEYCODE_NUMPAD_0) {
+                LegacyChannelGroup.Entry playing = currentEntry();
+                if (playing != null) {
+                    List<LegacyChannelGroup.Entry> tabEntries = currentTabEntries();
+                    int pos = tabEntries.indexOf(playing);
+                    if (pos < 0) {
+                        for (int i = 0; i < groupTabs.size(); i++) {
+                            if (groupTabs.get(i).type == LegacyChannelGroup.TAB_ALL) {
+                                selectedTabIndex = i;
+                                pos = groupTabs.get(i).entries.indexOf(playing);
+                                break;
+                            }
+                        }
+                    }
+                    if (pos >= 0) {
+                        collapseGroupsShowPrograms();
+                        hoveredChannelPos = pos;
+                        groupAdapter.notifyDataSetChanged();
+                        channelAdapter.notifyDataSetChanged();
+                        channelListView.setSelection(pos);
+                        channelListView.requestFocus();
+                        updateChannelsHeader();
+                        updateProgramsForPosition(pos);
+                    }
+                }
+                return true;
+            }
             if (activeColumn == COL_GROUPS) {
                 if (code == KeyEvent.KEYCODE_DPAD_RIGHT) {
                     collapseGroupsShowPrograms();
@@ -3996,26 +4156,39 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
         @Override
         public View getView(int position, View convertView, ViewGroup parent) {
             LinearLayout row;
+            TextView numView;
             FrameLayout logoSlot;
             TextView monoView;
             ImageView logoView;
             TextView titleView;
             TextView subView;
+            FrameLayout progTrack;
+            View progFill;
             TextView badgeView;
             if (convertView instanceof LinearLayout && convertView.getTag() instanceof Object[]) {
                 row = (LinearLayout) convertView;
                 Object[] holder = (Object[]) row.getTag();
-                logoSlot = (FrameLayout) holder[0];
-                monoView = (TextView) holder[1];
-                logoView = (ImageView) holder[2];
-                titleView = (TextView) holder[3];
-                subView = (TextView) holder[4];
-                badgeView = (TextView) holder[5];
+                numView = (TextView) holder[0];
+                logoSlot = (FrameLayout) holder[1];
+                monoView = (TextView) holder[2];
+                logoView = (ImageView) holder[3];
+                titleView = (TextView) holder[4];
+                subView = (TextView) holder[5];
+                progTrack = (FrameLayout) holder[6];
+                progFill = (View) holder[7];
+                badgeView = (TextView) holder[8];
             } else {
                 row = new LinearLayout(LegacyPlayerActivity.this);
                 row.setOrientation(LinearLayout.HORIZONTAL);
                 row.setGravity(Gravity.CENTER_VERTICAL);
-                row.setPadding(dp(14), dp(8), dp(14), dp(8));
+                row.setPadding(dp(8), dp(5), dp(10), dp(5));
+
+                numView = new TextView(LegacyPlayerActivity.this);
+                numView.setGravity(Gravity.CENTER);
+                numView.setSingleLine(true);
+                LinearLayout.LayoutParams numLp = new LinearLayout.LayoutParams(dp(24), ViewGroup.LayoutParams.WRAP_CONTENT);
+                numLp.rightMargin = dp(6);
+                row.addView(numView, numLp);
 
                 logoSlot = new FrameLayout(LegacyPlayerActivity.this);
                 LinearLayout.LayoutParams logoLp = new LinearLayout.LayoutParams(dp(58), dp(36));
@@ -4026,7 +4199,8 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
                 monoView.setGravity(Gravity.CENTER);
                 monoView.setTextColor(LegacyUiTokens.TEXT_SECONDARY);
                 monoView.setTypeface(Typeface.DEFAULT_BOLD);
-                monoView.setBackground(LegacyUiTokens.pillPanel(LegacyPlayerActivity.this, LegacyUiTokens.SURFACE_INPUT, 3));
+                monoView.setSingleLine(true);
+                monoView.setBackground(LegacyUiTokens.pillPanel(LegacyPlayerActivity.this, LegacyUiTokens.SURFACE_INPUT, 5));
                 logoSlot.addView(monoView, new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT
@@ -4041,6 +4215,7 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
 
                 LinearLayout col = new LinearLayout(LegacyPlayerActivity.this);
                 col.setOrientation(LinearLayout.VERTICAL);
+                col.setGravity(Gravity.CENTER_VERTICAL);
 
                 titleView = new TextView(LegacyPlayerActivity.this);
                 titleView.setSingleLine(true);
@@ -4050,7 +4225,20 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
                 subView = new TextView(LegacyPlayerActivity.this);
                 subView.setSingleLine(true);
                 subView.setEllipsize(TextUtils.TruncateAt.END);
+                subView.setPadding(0, dp(2), 0, 0);
                 col.addView(subView);
+
+                progTrack = new FrameLayout(LegacyPlayerActivity.this);
+                progTrack.setBackgroundColor(LegacyUiTokens.TRACK_BG);
+                LinearLayout.LayoutParams trackLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    Math.max(2, dp(2))
+                );
+                trackLp.topMargin = dp(4);
+                col.addView(progTrack, trackLp);
+
+                progFill = new View(LegacyPlayerActivity.this);
+                progTrack.addView(progFill, new FrameLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT));
 
                 row.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
@@ -4058,49 +4246,64 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
                 badgeView.setPadding(dp(6), 0, 0, 0);
                 row.addView(badgeView);
 
-                row.setTag(new Object[]{logoSlot, monoView, logoView, titleView, subView, badgeView});
+                row.setTag(new Object[]{numView, logoSlot, monoView, logoView, titleView, subView, progTrack, progFill, badgeView});
             }
 
             float scale = LegacyPrefs.uiScaleMultiplier(uiScale);
-            int rowHeight = Math.round(dp(64) * scale);
+            int rowHeight = Math.round(dp(66) * scale);
             row.setMinimumHeight(rowHeight);
-            logoSlot.getLayoutParams().width = Math.round(dp(56) * scale);
-            logoSlot.getLayoutParams().height = Math.round(dp(34) * scale);
+            logoSlot.getLayoutParams().width = Math.round(dp(58) * scale);
+            logoSlot.getLayoutParams().height = Math.round(dp(36) * scale);
 
             LegacyChannelGroup.Entry entry = currentTabEntries().get(position);
             boolean playing = currentEntry() == entry;
             boolean fav = favorites != null && favorites.contains(entry.title);
 
-            monoView.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp(11.5f));
+            numView.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp(12.5f));
+            numView.setText(Integer.toString(entry.number));
+            numView.setTextColor(playing ? LegacyUiTokens.ACCENT_PLAYING : LegacyUiTokens.TEXT_MUTED);
+
+            monoView.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp(10f));
             monoView.setText(monogramFor(entry.title));
-            logoLoader.load(logoView, entry.logo, monoView);
+            logoLoader.load(logoView, entry.logo, monoView, entry.title);
 
             titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp(14.5f));
-            titleView.setText(entry.number + ". " + entry.title);
+            titleView.setText(fav ? ("★ " + entry.title) : entry.title);
             titleView.setTextColor(playing ? LegacyUiTokens.ACCENT_PLAYING : LegacyUiTokens.TEXT_PRIMARY);
             titleView.setTypeface(playing ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
 
-            LegacyEpgStore.NowNext nn = epgStore.lookup(entry.tvgId, entry.tvgName, entry.title, epgNowMs());
-            subView.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp(11.5f));
+            long now = epgNowMs();
+            LegacyEpgStore.NowNext nn = epgStore.lookup(entry.tvgId, entry.tvgName, entry.title, now);
+            subView.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp(11f));
             if (nn != null && nn.current != null) {
                 subView.setText(nn.current.title);
                 subView.setTextColor(playing ? LegacyUiTokens.BRAND_LITE_BLUE : LegacyUiTokens.TEXT_SECONDARY);
+                long span = Math.max(1L, nn.current.stopMs - nn.current.startMs);
+                final float ratio = Math.max(0f, Math.min(1f, (float) (now - nn.current.startMs) / span));
+                progTrack.setVisibility(View.VISIBLE);
+                progFill.setBackgroundColor(playing ? LegacyUiTokens.ACCENT_PLAYING : Color.parseColor("#669EB4CC"));
+                final FrameLayout trackRef = progTrack;
+                final View fillRef = progFill;
+                trackRef.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        int w = trackRef.getWidth();
+                        if (w > 0) {
+                            ViewGroup.LayoutParams flp = fillRef.getLayoutParams();
+                            flp.width = Math.max(2, Math.round(w * ratio));
+                            fillRef.setLayoutParams(flp);
+                        }
+                    }
+                });
             } else {
                 subView.setText(entry.group);
                 subView.setTextColor(LegacyUiTokens.TEXT_MUTED);
+                progTrack.setVisibility(View.INVISIBLE);
             }
 
-            badgeView.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp(11f));
-            if (fav && entry.sources.size() > 1) {
-                badgeView.setText("★ " + entry.sources.size() + "源");
-                badgeView.setTextColor(LegacyUiTokens.BRAND_LITE_BLUE);
-                badgeView.setVisibility(View.VISIBLE);
-            } else if (fav) {
-                badgeView.setText("★");
-                badgeView.setTextColor(LegacyUiTokens.BRAND_LITE_BLUE);
-                badgeView.setVisibility(View.VISIBLE);
-            } else if (entry.sources.size() > 1) {
-                badgeView.setText(entry.sources.size() + " 源");
+            badgeView.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp(10.5f));
+            if (entry.sources.size() > 1) {
+                badgeView.setText(entry.sources.size() + "源");
                 badgeView.setTextColor(LegacyUiTokens.TEXT_MUTED);
                 badgeView.setVisibility(View.VISIBLE);
             } else {
@@ -4203,19 +4406,19 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
                 row = new LinearLayout(LegacyPlayerActivity.this);
                 row.setOrientation(LinearLayout.HORIZONTAL);
                 row.setGravity(Gravity.CENTER_VERTICAL);
-                row.setMinimumHeight(dp(50));
-                row.setPadding(dp(10), dp(8), dp(10), dp(8));
+                row.setMinimumHeight(dp(48));
+                row.setPadding(dp(8), dp(7), dp(8), dp(7));
 
                 numView = new TextView(LegacyPlayerActivity.this);
-                numView.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+                numView.setGravity(Gravity.CENTER);
                 numView.setSingleLine(true);
-                LinearLayout.LayoutParams numLp = new LinearLayout.LayoutParams(dp(34), ViewGroup.LayoutParams.WRAP_CONTENT);
-                numLp.rightMargin = dp(10);
+                LinearLayout.LayoutParams numLp = new LinearLayout.LayoutParams(dp(24), ViewGroup.LayoutParams.WRAP_CONTENT);
+                numLp.rightMargin = dp(6);
                 row.addView(numView, numLp);
 
                 FrameLayout slot = new FrameLayout(LegacyPlayerActivity.this);
                 LinearLayout.LayoutParams slotLp = new LinearLayout.LayoutParams(dp(44), dp(28));
-                slotLp.rightMargin = dp(10);
+                slotLp.rightMargin = dp(8);
                 row.addView(slot, slotLp);
 
                 monoView = new TextView(LegacyPlayerActivity.this);
@@ -4253,7 +4456,7 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
             numView.setTypeface(playing ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
             numView.setText(Integer.toString(e.number));
             monoView.setText(monogramFor(e.title));
-            logoLoader.load(logoView, e.logo, monoView);
+            logoLoader.load(logoView, e.logo, monoView, e.title);
             titleView.setText(e.title);
             titleView.setTextColor(playing ? LegacyUiTokens.ACCENT_PLAYING : LegacyUiTokens.TEXT_PRIMARY);
             titleView.setTypeface(playing ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
@@ -4324,7 +4527,7 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
             boolean playing = currentEntry() == e;
             monoView.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp(11.5f));
             monoView.setText(monogramFor(e.title));
-            logoLoader.load(logoView, e.logo, monoView);
+            logoLoader.load(logoView, e.logo, monoView, e.title);
             titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp(15.5f));
             titleView.setText(e.number + ". " + e.title);
             titleView.setTextColor(playing ? LegacyUiTokens.ACCENT_PLAYING : LegacyUiTokens.TEXT_PRIMARY);
@@ -4389,6 +4592,7 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
         static final int ACT_UA_POTPLAYER = 47;
         static final int ACT_UA_CHROME = 48;
         static final int ACT_INFO_OK_MODE = 49;
+        static final int ACT_SWITCH_SOURCE = 50;
 
         final int id;
         final String title;
@@ -4397,6 +4601,7 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
         final int type;
         final boolean checked;
         boolean accentSummary = false;
+        String payload = null;
 
         SettingsRow(int id, String title, String summary, String value, int type, boolean checked) {
             this.id = id;
@@ -4580,6 +4785,53 @@ public final class LegacyPlayerActivity extends Activity implements SurfaceHolde
                 valueView.setVisibility(View.VISIBLE);
             }
             return row;
+        }
+    }
+
+    /** 极简低饱和灰调“熄屏电视/无信号”矢量图标（与主线 PlaybackErrorStageView 1:1 一致）。 */
+    private static final class OffAirTvIconView extends View {
+        private final float density;
+        private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint accentPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF screenRect = new RectF();
+
+        OffAirTvIconView(Context context) {
+            super(context);
+            this.density = context.getResources().getDisplayMetrics().density;
+            strokePaint.setStyle(Paint.Style.STROKE);
+            strokePaint.setColor(Color.parseColor("#4E5663"));
+            strokePaint.setStrokeWidth(2.0f * density);
+            strokePaint.setStrokeCap(Paint.Cap.ROUND);
+            strokePaint.setStrokeJoin(Paint.Join.ROUND);
+
+            accentPaint.setStyle(Paint.Style.STROKE);
+            accentPaint.setColor(Color.parseColor("#3E4551"));
+            accentPaint.setStrokeWidth(1.8f * density);
+            accentPaint.setStrokeCap(Paint.Cap.ROUND);
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            float w = getWidth();
+            float h = getHeight();
+            if (w <= 0f || h <= 0f) return;
+            float pad = 2.5f * density;
+            float screenBottom = h * 0.78f;
+            float corner = 4.5f * density;
+
+            screenRect.set(pad, pad, w - pad, screenBottom);
+            canvas.drawRoundRect(screenRect, corner, corner, strokePaint);
+
+            float cx = w * 0.5f;
+            float standBottom = h - pad;
+            canvas.drawLine(cx, screenBottom, cx, standBottom, strokePaint);
+            canvas.drawLine(w * 0.30f, standBottom, w * 0.70f, standBottom, strokePaint);
+
+            float cy = (pad + screenBottom) * 0.5f;
+            float r = Math.min(w, screenBottom) * 0.20f;
+            canvas.drawLine(cx - r, cy + r, cx + r, cy - r, accentPaint);
+            canvas.drawLine(cx - r * 0.55f, cy - r * 0.55f, cx + r * 0.55f, cy + r * 0.55f, accentPaint);
         }
     }
 }

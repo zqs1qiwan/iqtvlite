@@ -16,9 +16,9 @@ on:
   workflow_dispatch:
     inputs:
       release_version:
-        description: Legacy versionName, `-legacy` suffix is enforced (e.g. 0.3.8-legacy)
+        description: Legacy versionName, `-legacy` suffix is enforced (e.g. 0.3.9-legacy)
         type: string
-        default: '0.3.8-legacy'
+        default: '0.3.9-legacy'
       release_version_code:
         description: Legacy versionCode integer (empty = derived from versionName, 0.3.4 -> 304)
         type: string
@@ -78,7 +78,7 @@ jobs:
           VALIDATION_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
           set -eu
-          VER_NAME="${{ inputs.release_version || '0.3.8-legacy' }}"
+          VER_NAME="${{ inputs.release_version || '0.3.9-legacy' }}"
           VER_NAME="${VER_NAME#v}"
           case "$VER_NAME" in
             *-legacy) ;;

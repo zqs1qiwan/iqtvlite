@@ -340,18 +340,10 @@ fun ChannelSearchDialog(
                     }
                 }
 
-                // 单像素纵向分割线
+                // ── 右栏（296dp）：半透结果列表（与左栏无缝拼接，紧凑布局不浪费屏幕空间） ──
                 Box(
                     modifier = Modifier
-                        .width(1.dp)
-                        .fillMaxHeight()
-                        .background(hairlineColor),
-                )
-
-                // ── 右栏（348dp）：半透结果列表（对齐主频道抽屉列表栏） ──
-                Box(
-                    modifier = Modifier
-                        .width(348.dp)
+                        .width(296.dp)
                         .fillMaxHeight(),
                 ) {
                     Box(
@@ -363,7 +355,7 @@ fun ChannelSearchDialog(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(horizontal = 16.dp, vertical = 22.dp),
+                            .padding(horizontal = 12.dp, vertical = 22.dp),
                     ) {
                         Text(
                             text = if (query.isBlank()) {
@@ -596,34 +588,34 @@ private fun SearchResultRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 50.dp)
+            .heightIn(min = 48.dp)
             .clip(SEARCH_ROW_SHAPE)
             .background(if (focused) TvDesignTokens.FocusSurface else Color.Transparent)
             .onFocusChanged { focused = it.isFocused }
             .focusable()
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            .padding(horizontal = 8.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = item.channelNumber.toString(),
             style = MaterialTheme.typography.labelLarge.copy(
-                fontSize = 13.sp,
+                fontSize = 12.5.sp,
                 fontWeight = FontWeight.Medium,
             ),
             color = numColor,
-            textAlign = TextAlign.End,
+            textAlign = TextAlign.Center,
             maxLines = 1,
-            modifier = Modifier.width(34.dp),
+            modifier = Modifier.width(24.dp),
         )
-        Spacer(modifier = Modifier.width(10.dp))
+        Spacer(modifier = Modifier.width(6.dp))
         ChannelLogo(
             logoUrl = item.channel.logoUrl,
             fallbackTitle = item.channel.title,
             width = 44.dp,
             height = 28.dp,
         )
-        Spacer(modifier = Modifier.width(10.dp))
+        Spacer(modifier = Modifier.width(8.dp))
         Text(
             text = item.channel.title,
             style = MaterialTheme.typography.bodyMedium.copy(
@@ -636,7 +628,7 @@ private fun SearchResultRow(
             modifier = Modifier.weight(1f),
         )
         item.channel.group?.takeIf { it.isNotBlank() }?.let { grp ->
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(6.dp))
             Text(
                 text = grp,
                 style = MaterialTheme.typography.labelSmall.copy(fontSize = (11.5f * textScale).sp),

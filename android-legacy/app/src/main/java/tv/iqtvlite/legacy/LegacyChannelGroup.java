@@ -94,33 +94,42 @@ public final class LegacyChannelGroup {
             return new Model(Collections.<Entry>emptyList(), Collections.<Tab>emptyList());
         }
 
-        // 按台名合并多线路，保持原始出现顺序
-        Map<String, List<LegacyChannel>> byTitle = new LinkedHashMap<String, List<LegacyChannel>>();
+        // 严格对齐主线 entryIndex 契约：一个条目就是一个独立频道，仅同一条目下的多条 URL 归属为备用线路，绝不跨条目合并
+        Map<String, List<LegacyChannel>> byEntry = new LinkedHashMap<String, List<LegacyChannel>>();
+        Map<String, String> primaryTitle = new LinkedHashMap<String, String>();
         Map<String, String> primaryGroup = new LinkedHashMap<String, String>();
+        int soloSeq = 0;
         for (LegacyChannel ch : rawList) {
             if (ch == null || ch.url.trim().isEmpty()) continue;
-            String titleKey = ch.title.trim().isEmpty() ? ch.url : ch.title.trim();
-            List<LegacyChannel> bucket = byTitle.get(titleKey);
+            String bucketKey = ch.entryIndex >= 0
+                ? ("entry:" + ch.entryIndex)
+                : ("solo:" + (soloSeq++));
+            String title = ch.title.trim().isEmpty() ? ch.url : ch.title.trim();
+            List<LegacyChannel> bucket = byEntry.get(bucketKey);
             if (bucket == null) {
                 bucket = new ArrayList<LegacyChannel>();
-                byTitle.put(titleKey, bucket);
-                primaryGroup.put(titleKey, ch.group.trim().isEmpty() ? "未分组" : ch.group.trim());
+                byEntry.put(bucketKey, bucket);
+                primaryTitle.put(bucketKey, title);
+                primaryGroup.put(bucketKey, ch.group.trim().isEmpty() ? "未分组" : ch.group.trim());
             }
             bucket.add(ch);
         }
 
-        List<Entry> allEntries = new ArrayList<Entry>(byTitle.size());
-        Map<String, Entry> entryByTitle = new LinkedHashMap<String, Entry>(byTitle.size());
+        List<Entry> allEntries = new ArrayList<Entry>(byEntry.size());
+        Map<String, Entry> entryByTitle = new LinkedHashMap<String, Entry>(byEntry.size());
         Map<String, List<Entry>> byGroup = new LinkedHashMap<String, List<Entry>>();
         List<Entry> favEntries = new ArrayList<Entry>();
 
         int num = 1;
-        for (Map.Entry<String, List<LegacyChannel>> item : byTitle.entrySet()) {
-            String title = item.getKey();
-            String grp = primaryGroup.get(title);
+        for (Map.Entry<String, List<LegacyChannel>> item : byEntry.entrySet()) {
+            String key = item.getKey();
+            String title = primaryTitle.get(key);
+            String grp = primaryGroup.get(key);
             Entry entry = new Entry(num++, title, grp, item.getValue());
             allEntries.add(entry);
-            entryByTitle.put(title, entry);
+            if (!entryByTitle.containsKey(title)) {
+                entryByTitle.put(title, entry);
+            }
 
             List<Entry> grpList = byGroup.get(grp);
             if (grpList == null) {

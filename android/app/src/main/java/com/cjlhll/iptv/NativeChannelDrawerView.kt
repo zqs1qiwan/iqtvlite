@@ -638,6 +638,9 @@ class NativeChannelDrawerView(context: Context) : LinearLayout(context) {
 
     fun handleKeyEvent(keyCode: Int): Boolean {
         if (!isOpen) return false
+        if (keyCode == KeyEvent.KEYCODE_0 || keyCode == KeyEvent.KEYCODE_NUMPAD_0) {
+            return jumpToPlayingChannel()
+        }
         return when (activeColumn) {
             DrawerColumn.Sources -> handleSourcesKey(keyCode)
             DrawerColumn.Groups -> handleGroupsKey(keyCode)
@@ -645,6 +648,43 @@ class NativeChannelDrawerView(context: Context) : LinearLayout(context) {
             DrawerColumn.Programs -> handleProgramsKey(keyCode)
             DrawerColumn.Dates -> handleDatesKey(keyCode)
         }
+    }
+
+    /** 抽屉内按数字 0 键：一键定位并滚动回当前正在播放的频道。 */
+    private fun jumpToPlayingChannel(): Boolean {
+        val selUrl = snapshot.selectedChannelUrl
+        val selKey = snapshot.selectedChannelKey
+        val idx = snapshot.channels.indexOfFirst { ch ->
+            (selKey != null && ChannelGrouper.channelIdentityKey(ch) == selKey) ||
+                (selUrl != null && ch.url == selUrl)
+        }
+        if (idx >= 0) {
+            sourcesPanel.visibility = GONE
+            showGroups = false
+            groupsPanel.visibility = GONE
+            showDates = false
+            datesPanel.visibility = GONE
+            programsPanel.visibility = VISIBLE
+            val prev = focusedChannelIndex
+            focusedChannelIndex = idx
+            setActiveColumnInternal(DrawerColumn.Channels)
+            notifyFocusMove(channelsAdapter, prev, focusedChannelIndex)
+            scrollChannelBounded(focusedChannelIndex)
+            channelsCountView.text = "${focusedChannelIndex + 1}/${snapshot.channels.size}"
+            refreshColumnHighlights()
+            scheduleEpgLoad(immediate = true)
+            return true
+        }
+        // 若当前分类下不含在播频道，切回「全部」分组以定位
+        if (snapshot.selectedGroup != SidebarState.ALL_GROUP && SidebarState.ALL_GROUP in snapshot.groups) {
+            showGroups = false
+            groupsPanel.visibility = GONE
+            programsPanel.visibility = VISIBLE
+            setActiveColumnInternal(DrawerColumn.Channels)
+            listener?.onSelectGroup(SidebarState.ALL_GROUP, false)
+            return true
+        }
+        return true
     }
 
     private fun handleSourcesKey(keyCode: Int): Boolean {
@@ -1578,12 +1618,14 @@ class NativeChannelDrawerView(context: Context) : LinearLayout(context) {
         }
 
         private fun bindLogo(holder: ChannelVH, ch: Channel) {
-            val url = ch.logoUrl?.trim().orEmpty()
-            holder.boundLogoUrl = url
+            val explicitUrl = ch.logoUrl?.trim().orEmpty()
+            val fallbackUrl = LogoLoader.defaultLogoUrlForTitle(ch.title)
+            val primaryUrl = if (explicitUrl.isNotEmpty()) explicitUrl else fallbackUrl
+            holder.boundLogoUrl = primaryUrl
             holder.logoJob?.cancel()
             holder.logoJob = null
 
-            if (url.isEmpty() || LogoLoader.logoLoadEnabledFlow.value == false) {
+            if (primaryUrl.isEmpty() || LogoLoader.logoLoadEnabledFlow.value == false) {
                 holder.logoImg.setImageDrawable(null)
                 holder.logoImg.visibility = GONE
                 holder.logoFallback.text = fallbackLogoChars(ch.title)
@@ -1591,7 +1633,8 @@ class NativeChannelDrawerView(context: Context) : LinearLayout(context) {
                 return
             }
 
-            val cached = LogoLoader.getInMemoryBitmap(url)
+            val cached = LogoLoader.getInMemoryBitmap(primaryUrl)
+                ?: (if (fallbackUrl.isNotEmpty() && fallbackUrl != primaryUrl) LogoLoader.getInMemoryBitmap(fallbackUrl) else null)
             if (cached != null) {
                 holder.logoImg.setImageBitmap(cached)
                 holder.logoImg.visibility = VISIBLE
@@ -1605,8 +1648,15 @@ class NativeChannelDrawerView(context: Context) : LinearLayout(context) {
             holder.logoFallback.visibility = VISIBLE
 
             holder.logoJob = scope.launch {
-                val bmp = LogoLoader.loadBitmap(context, url)
-                if (bmp != null && holder.boundLogoUrl == url) {
+                var bmp = if (LogoLoader.isRecentlyFailed(primaryUrl)) null else LogoLoader.loadBitmap(context, primaryUrl)
+                if (bmp == null) {
+                    LogoLoader.markFailed(primaryUrl)
+                    if (fallbackUrl.isNotEmpty() && fallbackUrl != primaryUrl && !LogoLoader.isRecentlyFailed(fallbackUrl)) {
+                        bmp = LogoLoader.loadBitmap(context, fallbackUrl)
+                        if (bmp == null) LogoLoader.markFailed(fallbackUrl)
+                    }
+                }
+                if (bmp != null && holder.boundLogoUrl == primaryUrl) {
                     holder.logoImg.setImageBitmap(bmp)
                     holder.logoImg.visibility = VISIBLE
                     holder.logoFallback.visibility = GONE

@@ -10,6 +10,8 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 public final class LegacyPrefs {
     public static final int ASPECT_AUTO = 0;
@@ -38,6 +40,7 @@ public final class LegacyPrefs {
     private static final String KEY_FAVORITES = "favorite_titles";
     private static final String KEY_RECENT_TITLES = "recent_titles";
     private static final String KEY_ASPECT_MODE = "aspect_mode";
+    private static final String KEY_CHANNEL_ASPECT_OVERRIDES = "channel_aspect_overrides_json";
     private static final String KEY_SHOW_CLOCK = "show_clock";
     private static final String KEY_AUTO_START = "auto_start_on_boot";
     private static final String KEY_RESUME_LAST = "resume_last_channel";
@@ -54,6 +57,8 @@ public final class LegacyPrefs {
     private static final String KEY_GLOBAL_UA = "global_user_agent";
     private static final String KEY_GLOBAL_HEADERS = "global_custom_headers";
     private static final String KEY_UI_SCALE = "ui_scale";
+    private static final String KEY_SOURCES_JSON = "playlist_sources_json";
+    private static final String KEY_ACTIVE_SOURCE_ID = "active_source_id";
     private static final String PLAYLIST_FILE = "legacy_playlist.m3u";
     private static final String EPG_CACHE_FILE = "legacy_epg_cache.txt";
     private static final Charset UTF8 = Charset.forName("UTF-8");
@@ -163,6 +168,44 @@ public final class LegacyPrefs {
 
     public static void setAspectMode(Context ctx, int mode) {
         prefs(ctx).edit().putInt(KEY_ASPECT_MODE, Math.max(ASPECT_AUTO, Math.min(ASPECT_4_3, mode))).apply();
+    }
+
+    /** 读取单频道专属画面比例覆盖；未单独设置返回 -1（跟随全局默认）。 */
+    public static int getChannelAspectMode(Context ctx, String channelKey) {
+        if (channelKey == null || channelKey.trim().isEmpty()) return -1;
+        String raw = prefs(ctx).getString(KEY_CHANNEL_ASPECT_OVERRIDES, "");
+        if (raw == null || raw.trim().isEmpty()) return -1;
+        try {
+            JSONObject obj = new JSONObject(raw);
+            if (!obj.has(channelKey.trim())) return -1;
+            int mode = obj.optInt(channelKey.trim(), -1);
+            return (mode >= ASPECT_AUTO && mode <= ASPECT_4_3) ? mode : -1;
+        } catch (Exception ignored) {
+            return -1;
+        }
+    }
+
+    /** 保存单频道专属画面比例覆盖；传入 -1 或等于全局默认时移除覆盖。 */
+    public static void setChannelAspectMode(Context ctx, String channelKey, int mode) {
+        if (channelKey == null || channelKey.trim().isEmpty()) return;
+        String k = channelKey.trim();
+        String raw = prefs(ctx).getString(KEY_CHANNEL_ASPECT_OVERRIDES, "");
+        JSONObject obj;
+        try {
+            obj = (raw == null || raw.trim().isEmpty()) ? new JSONObject() : new JSONObject(raw);
+        } catch (Exception ignored) {
+            obj = new JSONObject();
+        }
+        int globalDefault = getAspectMode(ctx);
+        if (mode < ASPECT_AUTO || mode > ASPECT_4_3 || mode == globalDefault) {
+            obj.remove(k);
+        } else {
+            try {
+                obj.put(k, mode);
+            } catch (Exception ignored) {
+            }
+        }
+        prefs(ctx).edit().putString(KEY_CHANNEL_ASPECT_OVERRIDES, obj.toString()).apply();
     }
 
     public static String aspectLabel(int mode) {
@@ -383,6 +426,7 @@ public final class LegacyPrefs {
     public static void resetAllDefaults(Context ctx) {
         prefs(ctx).edit()
             .remove(KEY_ASPECT_MODE)
+            .remove(KEY_CHANNEL_ASPECT_OVERRIDES)
             .remove(KEY_SHOW_CLOCK)
             .remove(KEY_AUTO_START)
             .remove(KEY_RESUME_LAST)
@@ -440,8 +484,42 @@ public final class LegacyPrefs {
     }
 
     public static String readPlaylist(Context ctx) {
+        LegacySource active = getActiveSource(ctx);
+        if (active != null) {
+            String perSource = readNamedPlaylist(ctx, active.fileName);
+            if (perSource != null && !perSource.trim().isEmpty()) {
+                return perSource;
+            }
+        }
+        return readNamedPlaylist(ctx, PLAYLIST_FILE);
+    }
+
+    private static boolean writeNamedPlaylist(Context ctx, String fileName, String content) {
+        if (content == null || fileName == null || fileName.trim().isEmpty()) return false;
         synchronized (PLAYLIST_IO_LOCK) {
-            File target = new File(ctx.getApplicationContext().getFilesDir(), PLAYLIST_FILE);
+            File dir = ctx.getApplicationContext().getFilesDir();
+            if (!dir.exists()) dir.mkdirs();
+            AtomicFile atomicFile = new AtomicFile(new File(dir, fileName));
+            FileOutputStream fos = null;
+            try {
+                fos = atomicFile.startWrite();
+                fos.write(content.getBytes(UTF8));
+                atomicFile.finishWrite(fos);
+                fos = null;
+                return true;
+            } catch (Exception ignored) {
+                if (fos != null) {
+                    atomicFile.failWrite(fos);
+                }
+                return false;
+            }
+        }
+    }
+
+    private static String readNamedPlaylist(Context ctx, String fileName) {
+        if (fileName == null || fileName.trim().isEmpty()) return null;
+        synchronized (PLAYLIST_IO_LOCK) {
+            File target = new File(ctx.getApplicationContext().getFilesDir(), fileName);
             AtomicFile atomicFile = new AtomicFile(target);
             if (!target.exists() && !new File(target.getPath() + ".bak").exists()) {
                 return null;
@@ -453,5 +531,193 @@ public final class LegacyPrefs {
                 return null;
             }
         }
+    }
+
+    public static boolean writeSourcePlaylist(Context ctx, LegacySource source, String content) {
+        if (source == null || content == null) return false;
+        boolean ok = writeNamedPlaylist(ctx, source.fileName, content);
+        if (ok) {
+            LegacySource active = getActiveSource(ctx);
+            if (active == null || source.id.equals(active.id)) {
+                writeNamedPlaylist(ctx, PLAYLIST_FILE, content);
+            }
+        }
+        return ok;
+    }
+
+    public static String readSourcePlaylist(Context ctx, LegacySource source) {
+        if (source == null) return null;
+        return readNamedPlaylist(ctx, source.fileName);
+    }
+
+    /** 读取全部播放源；若存在旧单源配置且尚未迁移，自动平滑迁移为首个播放源。 */
+    public static List<LegacySource> getSources(Context ctx) {
+        List<LegacySource> list = new ArrayList<LegacySource>();
+        String raw = prefs(ctx).getString(KEY_SOURCES_JSON, "");
+        if (raw != null && !raw.trim().isEmpty()) {
+            try {
+                JSONArray arr = new JSONArray(raw);
+                for (int i = 0; i < arr.length(); i++) {
+                    JSONObject o = arr.optJSONObject(i);
+                    if (o == null) continue;
+                    String id = o.optString("id", "").trim();
+                    String url = o.optString("url", "").trim();
+                    if (id.isEmpty() || url.isEmpty()) continue;
+                    list.add(new LegacySource(
+                        id,
+                        o.optString("name", ""),
+                        url,
+                        o.optString("epgUrl", ""),
+                        o.optString("fileName", "")
+                    ));
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        if (list.isEmpty()) {
+            String legacyUrl = getLiveUrl(ctx).trim();
+            if (!legacyUrl.isEmpty()) {
+                LegacySource migrated = new LegacySource(
+                    "default",
+                    LegacySource.defaultNameForUrl(legacyUrl),
+                    legacyUrl,
+                    getEpgUrl(ctx),
+                    PLAYLIST_FILE
+                );
+                list.add(migrated);
+                saveSources(ctx, list);
+                setActiveSourceIdInternal(ctx, migrated.id);
+            }
+        }
+        return list;
+    }
+
+    public static void saveSources(Context ctx, List<LegacySource> sources) {
+        JSONArray arr = new JSONArray();
+        if (sources != null) {
+            for (LegacySource s : sources) {
+                if (s == null || s.id.isEmpty() || s.url.isEmpty()) continue;
+                try {
+                    JSONObject o = new JSONObject();
+                    o.put("id", s.id);
+                    o.put("name", s.name);
+                    o.put("url", s.url);
+                    o.put("epgUrl", s.epgUrl);
+                    o.put("fileName", s.fileName);
+                    arr.put(o);
+                } catch (Exception ignored) {
+                }
+            }
+        }
+        prefs(ctx).edit().putString(KEY_SOURCES_JSON, arr.toString()).apply();
+    }
+
+    public static String getActiveSourceId(Context ctx) {
+        String id = prefs(ctx).getString(KEY_ACTIVE_SOURCE_ID, "");
+        if (id != null && !id.trim().isEmpty()) return id.trim();
+        List<LegacySource> list = getSources(ctx);
+        return list.isEmpty() ? "" : list.get(0).id;
+    }
+
+    private static void setActiveSourceIdInternal(Context ctx, String id) {
+        prefs(ctx).edit().putString(KEY_ACTIVE_SOURCE_ID, id == null ? "" : id.trim()).apply();
+    }
+
+    public static LegacySource getActiveSource(Context ctx) {
+        List<LegacySource> list = getSources(ctx);
+        if (list.isEmpty()) return null;
+        String activeId = prefs(ctx).getString(KEY_ACTIVE_SOURCE_ID, "");
+        for (LegacySource s : list) {
+            if (s.id.equals(activeId)) return s;
+        }
+        return list.get(0);
+    }
+
+    public static LegacySource activateSource(Context ctx, String sourceId) {
+        List<LegacySource> list = getSources(ctx);
+        for (LegacySource s : list) {
+            if (s.id.equals(sourceId)) {
+                setActiveSourceIdInternal(ctx, s.id);
+                setLiveUrl(ctx, s.url);
+                setEpgUrl(ctx, s.epgUrl);
+                String cached = readSourcePlaylist(ctx, s);
+                if (cached != null && !cached.trim().isEmpty()) {
+                    writeNamedPlaylist(ctx, PLAYLIST_FILE, cached);
+                }
+                return s;
+            }
+        }
+        return null;
+    }
+
+    /** 新增或按 URL/ID 更新播放源；若 activate=true 则同步设为当前激活源。 */
+    public static LegacySource upsertSource(
+        Context ctx,
+        String id,
+        String name,
+        String url,
+        String epgUrl,
+        boolean activate
+    ) {
+        if (url == null || url.trim().isEmpty()) return null;
+        String cleanUrl = url.trim();
+        String cleanEpg = epgUrl == null ? "" : epgUrl.trim();
+        List<LegacySource> list = getSources(ctx);
+        int matchIdx = -1;
+        for (int i = 0; i < list.size(); i++) {
+            LegacySource cur = list.get(i);
+            if ((id != null && !id.trim().isEmpty() && cur.id.equals(id.trim()))
+                || (!cleanUrl.startsWith("local://") && cur.url.equals(cleanUrl))) {
+                matchIdx = i;
+                break;
+            }
+        }
+        LegacySource saved;
+        if (matchIdx >= 0) {
+            LegacySource old = list.get(matchIdx);
+            String finalName = (name == null || name.trim().isEmpty()) ? old.name : name.trim();
+            String finalEpg = cleanEpg.isEmpty() ? old.epgUrl : cleanEpg;
+            saved = new LegacySource(old.id, finalName, cleanUrl, finalEpg, old.fileName);
+            list.set(matchIdx, saved);
+        } else {
+            String newId = (id != null && !id.trim().isEmpty()) ? id.trim() : LegacySource.newId(cleanUrl);
+            saved = new LegacySource(newId, name, cleanUrl, cleanEpg, "");
+            list.add(saved);
+        }
+        saveSources(ctx, list);
+        if (activate || list.size() == 1) {
+            setActiveSourceIdInternal(ctx, saved.id);
+            setLiveUrl(ctx, saved.url);
+            if (!saved.epgUrl.isEmpty()) setEpgUrl(ctx, saved.epgUrl);
+        }
+        return saved;
+    }
+
+    public static boolean deleteSource(Context ctx, String sourceId) {
+        if (sourceId == null || sourceId.trim().isEmpty()) return false;
+        List<LegacySource> list = getSources(ctx);
+        LegacySource removed = null;
+        for (int i = 0; i < list.size(); i++) {
+            if (list.get(i).id.equals(sourceId.trim())) {
+                removed = list.remove(i);
+                break;
+            }
+        }
+        if (removed == null) return false;
+        saveSources(ctx, list);
+        if (!PLAYLIST_FILE.equals(removed.fileName)) {
+            File f = new File(ctx.getApplicationContext().getFilesDir(), removed.fileName);
+            if (f.exists()) f.delete();
+        }
+        String activeId = prefs(ctx).getString(KEY_ACTIVE_SOURCE_ID, "");
+        if (removed.id.equals(activeId)) {
+            if (!list.isEmpty()) {
+                activateSource(ctx, list.get(0).id);
+            } else {
+                setActiveSourceIdInternal(ctx, "");
+                setLiveUrl(ctx, "");
+            }
+        }
+        return true;
     }
 }

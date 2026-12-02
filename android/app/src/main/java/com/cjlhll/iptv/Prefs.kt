@@ -1,6 +1,7 @@
 package com.cjlhll.iptv
 
 import android.content.Context
+import org.json.JSONObject
 import android.content.SharedPreferences
 
 object Prefs {
@@ -52,6 +53,8 @@ object Prefs {
     private const val KEY_GLOBAL_USER_AGENT = "pref_global_user_agent"
     private const val KEY_GLOBAL_CUSTOM_HEADERS = "pref_global_custom_headers"
     private const val KEY_VIDEO_ASPECT_MODE = "pref_video_aspect_mode"
+    private const val KEY_CHANNEL_ASPECT_OVERRIDES = "pref_channel_aspect_overrides_json"
+    private const val KEY_PERF_HUD_ENABLED = "pref_perf_hud_enabled"
     private const val KEY_AUTO_CHECK_UPDATE = "pref_auto_check_update"
     private const val KEY_AUTO_START_ON_BOOT = "pref_auto_start_on_boot"
     private const val KEY_RESUME_LAST_CHANNEL = "pref_resume_last_channel"
@@ -499,6 +502,48 @@ object Prefs {
 
     fun setVideoAspectMode(context: Context, mode: VideoAspectMode) {
         getPrefs(context).edit().putString(KEY_VIDEO_ASPECT_MODE, mode.id).apply()
+    }
+
+    /** 读取单频道专属画面比例覆盖；未单独设置时返回 null（跟随全局默认）。 */
+    fun getChannelAspectMode(context: Context, channelKey: String?): VideoAspectMode? {
+        val k = channelKey?.trim().orEmpty()
+        if (k.isEmpty()) return null
+        val raw = getPrefs(context).getString(KEY_CHANNEL_ASPECT_OVERRIDES, null).orEmpty()
+        if (raw.isBlank()) return null
+        return runCatching {
+            val obj = JSONObject(raw)
+            val id = obj.optString(k, "").trim()
+            if (id.isEmpty()) null else VideoAspectMode.parse(id)
+        }.getOrNull()
+    }
+
+    /** 保存单频道专属画面比例覆盖；若传入 null 或等于全局默认，则清除该频道覆盖。 */
+    fun setChannelAspectMode(context: Context, channelKey: String?, mode: VideoAspectMode?) {
+        val k = channelKey?.trim().orEmpty()
+        if (k.isEmpty()) return
+        val prefs = getPrefs(context)
+        val obj = runCatching {
+            val raw = prefs.getString(KEY_CHANNEL_ASPECT_OVERRIDES, null).orEmpty()
+            if (raw.isBlank()) JSONObject() else JSONObject(raw)
+        }.getOrElse { JSONObject() }
+        val globalDefault = getVideoAspectMode(context)
+        if (mode == null || mode == globalDefault) {
+            obj.remove(k)
+        } else {
+            obj.put(k, mode.id)
+        }
+        prefs.edit().putString(KEY_CHANNEL_ASPECT_OVERRIDES, obj.toString()).apply()
+    }
+
+    fun clearAllChannelAspectOverrides(context: Context) {
+        getPrefs(context).edit().remove(KEY_CHANNEL_ASPECT_OVERRIDES).apply()
+    }
+
+    fun isPerfHudEnabled(context: Context): Boolean =
+        getPrefs(context).getBoolean(KEY_PERF_HUD_ENABLED, false)
+
+    fun setPerfHudEnabled(context: Context, enabled: Boolean) {
+        getPrefs(context).edit().putBoolean(KEY_PERF_HUD_ENABLED, enabled).apply()
     }
 
     fun isAutoCheckUpdateEnabled(context: Context): Boolean =

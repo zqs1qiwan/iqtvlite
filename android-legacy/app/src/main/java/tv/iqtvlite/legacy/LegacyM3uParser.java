@@ -36,6 +36,9 @@ public final class LegacyM3uParser {
         String currentTvgId = "";
         String currentTvgName = "";
         Map<String, String> currentHeaders = new LinkedHashMap<String, String>();
+        int nextEntryIndex = 0;
+        int activeEntryIndex = -1;
+        boolean inExtinfEntry = false;
 
         BufferedReader reader = new BufferedReader(new StringReader(content));
         String rawLine;
@@ -51,6 +54,9 @@ public final class LegacyM3uParser {
                 }
 
                 if (line.startsWith("#EXTINF")) {
+                    activeEntryIndex = nextEntryIndex++;
+                    inExtinfEntry = true;
+                    currentTitle = null;
                     currentUa = "";
                     currentRef = "";
                     currentLogo = "";
@@ -145,17 +151,31 @@ public final class LegacyM3uParser {
                     continue;
                 }
 
-                // TXT 列表支持：分组名,#genre# 或 频道名,http://...
+                // TXT 列表支持：分组名,#genre# 或 频道名,http://...（支持同一条目内用 # 分隔多线路）
                 if (!isStreamUrl(line) && line.indexOf(',') > 0) {
                     int comma = line.indexOf(',');
                     String left = line.substring(0, comma).trim();
                     String right = line.substring(comma + 1).trim();
                     if ("#genre#".equalsIgnoreCase(right)) {
+                        inExtinfEntry = false;
+                        activeEntryIndex = -1;
                         if (!left.isEmpty()) currentGroup = left;
                         continue;
                     }
-                    if (isStreamUrl(right)) {
-                        addStream(out, left.isEmpty() ? "未命名频道" : left, right, currentGroup, currentUa, currentRef, currentLogo, currentTvgId, currentTvgName, currentHeaders);
+                    String[] multiUrls = right.split("#");
+                    boolean anyValid = false;
+                    int txtEntryIdx = -1;
+                    for (String candidate : multiUrls) {
+                        String cand = candidate.trim();
+                        if (isStreamUrl(cand)) {
+                            if (txtEntryIdx < 0) txtEntryIdx = nextEntryIndex++;
+                            addStream(out, left.isEmpty() ? "未命名频道" : left, cand, currentGroup, currentUa, currentRef, currentLogo, currentTvgId, currentTvgName, currentHeaders, txtEntryIdx);
+                            anyValid = true;
+                        }
+                    }
+                    if (anyValid) {
+                        inExtinfEntry = false;
+                        activeEntryIndex = -1;
                         currentTitle = null;
                         currentUa = "";
                         currentRef = "";
@@ -168,15 +188,20 @@ public final class LegacyM3uParser {
                 }
 
                 if (isStreamUrl(line)) {
-                    String title = (currentTitle != null && !currentTitle.isEmpty()) ? currentTitle : "频道 " + (out.size() + 1);
-                    addStream(out, title, line, currentGroup, currentUa, currentRef, currentLogo, currentTvgId, currentTvgName, currentHeaders);
-                    currentTitle = null;
-                    currentUa = "";
-                    currentRef = "";
-                    currentLogo = "";
-                    currentTvgId = "";
-                    currentTvgName = "";
-                    currentHeaders.clear();
+                    int entryIdx = inExtinfEntry && activeEntryIndex >= 0 ? activeEntryIndex : nextEntryIndex++;
+                    String title = (inExtinfEntry && currentTitle != null && !currentTitle.isEmpty())
+                        ? currentTitle
+                        : "频道 " + (entryIdx + 1);
+                    addStream(out, title, line, currentGroup, currentUa, currentRef, currentLogo, currentTvgId, currentTvgName, currentHeaders, entryIdx);
+                    if (!inExtinfEntry) {
+                        currentTitle = null;
+                        currentUa = "";
+                        currentRef = "";
+                        currentLogo = "";
+                        currentTvgId = "";
+                        currentTvgName = "";
+                        currentHeaders.clear();
+                    }
                 }
             }
         } catch (IOException ignored) {
@@ -225,7 +250,8 @@ public final class LegacyM3uParser {
         String logo,
         String tvgId,
         String tvgName,
-        Map<String, String> extHeaders
+        Map<String, String> extHeaders,
+        int entryIndex
     ) {
         String cleanUrl = rawUrl;
         Map<String, String> merged = new LinkedHashMap<String, String>();
@@ -261,7 +287,7 @@ public final class LegacyM3uParser {
             }
         }
         if (!cleanUrl.isEmpty()) {
-            out.add(new LegacyChannel(title, cleanUrl, group, ua, ref, logo, tvgId, tvgName, merged));
+            out.add(new LegacyChannel(title, cleanUrl, group, ua, ref, logo, tvgId, tvgName, merged, entryIndex));
         }
     }
 

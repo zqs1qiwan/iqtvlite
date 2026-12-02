@@ -44,19 +44,27 @@ public class LegacyM3uParserTest {
     }
 
     @Test
-    public void mergesDuplicateTitlesAndBuildsFavoriteTabs() {
+    public void groupsMultiUrlWithinSingleExtinfAndKeepsDistinctEntriesSeparate() {
         String sample = "#EXTM3U\n"
-            + "#EXTINF:-1 tvg-logo=\"https://img.example/c1.png\" group-title=\"央视\",CCTV-1\nhttp://a.example/1.m3u8\n"
-            + "#EXTINF:-1 group-title=\"央视\",CCTV-1\nhttp://b.example/1.m3u8\n"
-            + "#EXTINF:-1 group-title=\"卫视\",北京卫视\nhttp://c.example/bj.m3u8\n";
+            + "#EXTINF:-1 tvg-logo=\"https://img.example/c1.png\" group-title=\"央视\",CCTV-1\n"
+            + "http://a.example/1.m3u8\n"
+            + "http://b.example/1.m3u8\n"
+            + "#EXTINF:-1 group-title=\"央视\",CCTV-1\n"
+            + "http://c.example/1_alt.m3u8\n"
+            + "#EXTINF:-1 group-title=\"卫视\",北京卫视\n"
+            + "http://d.example/bj.m3u8\n";
         List<LegacyChannel> raw = LegacyM3uParser.parse(sample);
         LegacyChannelGroup.Model model = LegacyChannelGroup.build(raw, Collections.singleton("北京卫视"));
 
-        Assert.assertEquals(2, model.allEntries.size());
+        // 3 个独立 #EXTINF 条目 = 3 个独立频道；第 1 个条目下有 2 条 URL 合并为多线路
+        Assert.assertEquals(3, model.allEntries.size());
         Assert.assertEquals(2, model.allEntries.get(0).sources.size());
+        Assert.assertEquals(1, model.allEntries.get(1).sources.size());
+        Assert.assertEquals(1, model.allEntries.get(2).sources.size());
         Assert.assertEquals("https://img.example/c1.png", model.allEntries.get(0).logo);
         Assert.assertEquals(1, model.allEntries.get(0).number);
         Assert.assertEquals(2, model.allEntries.get(1).number);
+        Assert.assertEquals(3, model.allEntries.get(2).number);
 
         Assert.assertEquals(4, model.tabs.size());
         Assert.assertEquals(LegacyChannelGroup.TAB_FAVORITES, model.tabs.get(0).type);

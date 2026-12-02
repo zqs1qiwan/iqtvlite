@@ -158,6 +158,8 @@ data class SettingsUiState(
     val showFavoritesGroup: Boolean = true,
     val showAllChannelsGroup: Boolean = true,
     val videoDecoderMode: String = "HARDWARE",
+    val videoAspectMode: VideoAspectMode = VideoAspectMode.FIT,
+    val perfHudEnabled: Boolean = false,
     val rebuildOn4kZap: Boolean = false,
     val defaultSubtitlesEnabled: Boolean = true,
     val subtitlePreferredLang: String = "auto",
@@ -235,6 +237,8 @@ data class SettingsActions(
     val onToggleShowFavoritesGroup: (Boolean) -> Unit = {},
     val onToggleShowAllGroup: (Boolean) -> Unit = {},
     val onSelectVideoDecoderMode: (String) -> Unit = {},
+    val onCycleGlobalAspectMode: () -> Unit = {},
+    val onTogglePerfHud: (Boolean) -> Unit = {},
     val onToggleRebuild4kZap: (Boolean) -> Unit = {},
     val onToggleDefaultSubtitles: (Boolean) -> Unit = {},
     val onSelectSubtitlePreferredLang: (String) -> Unit = {},
@@ -631,6 +635,8 @@ fun SettingsDrawer(
                         lang = lang,
                         bufferLabel = playbackBufferLabel,
                         videoDecoderMode = state.videoDecoderMode,
+                        videoAspectMode = state.videoAspectMode,
+                        perfHudEnabled = state.perfHudEnabled,
                         currentChannelTitle = state.currentChannelTitle,
                         channelDecoderOverride = state.channelDecoderOverride,
                         autoFrameRateEnabled = state.autoFrameRateEnabled,
@@ -651,6 +657,8 @@ fun SettingsDrawer(
                         jingcaiLabel = state.jingcaiExperiment.localizedLabel(lang),
                         onOpenBufferPicker = { actions.onOpenPicker(PICKER_PLAYBACK_BUFFER) },
                         onOpenVideoDecoderPicker = { actions.onOpenPicker(PICKER_VIDEO_DECODER) },
+                        onCycleGlobalAspectMode = actions.onCycleGlobalAspectMode,
+                        onTogglePerfHud = actions.onTogglePerfHud,
                         onOpenChannelDecoderPicker = { actions.onOpenPicker(PICKER_CHANNEL_DECODER) },
                         onToggleAutoFrameRate = actions.onToggleAutoFrameRate,
                         onToggleRebuild4kZap = actions.onToggleRebuild4kZap,
@@ -3058,6 +3066,8 @@ private fun SettingsPlaybackPage(
     lang: AppLang,
     bufferLabel: String,
     videoDecoderMode: String,
+    videoAspectMode: VideoAspectMode,
+    perfHudEnabled: Boolean,
     currentChannelTitle: String,
     channelDecoderOverride: String,
     autoFrameRateEnabled: Boolean,
@@ -3078,6 +3088,8 @@ private fun SettingsPlaybackPage(
     jingcaiLabel: String,
     onOpenBufferPicker: () -> Unit,
     onOpenVideoDecoderPicker: () -> Unit,
+    onCycleGlobalAspectMode: () -> Unit,
+    onTogglePerfHud: (Boolean) -> Unit,
     onOpenChannelDecoderPicker: () -> Unit,
     onToggleAutoFrameRate: (Boolean) -> Unit,
     onToggleRebuild4kZap: (Boolean) -> Unit,
@@ -3120,6 +3132,16 @@ private fun SettingsPlaybackPage(
                 .testTag(SETTINGS_LIST_TAG)
         ) {
             SettingsGroupHeader(t("解码与缓冲", "Decoder & Buffer"))
+            SettingsChoiceRow(
+                title = t("默认画面比例", "Default Aspect Ratio"),
+                value = videoAspectMode.localizedLabel(lang),
+                textScale = textScale,
+                focusRequester = requesterOf("settings_playback_aspect"),
+                tag = "settings_playback_aspect",
+                onFocused = onFocused,
+                onClick = onCycleGlobalAspectMode,
+            )
+            RowGap()
             SettingsChoiceRow(
                 title = t("缓冲大小", "Buffer Size"),
                 value = bufferLabel,
@@ -3285,6 +3307,16 @@ private fun SettingsPlaybackPage(
                 tag = "settings_jingcai_experiment",
                 onFocused = onFocused,
                 onClick = onOpenJingcaiPicker,
+            )
+            RowGap()
+            SettingsToggleRow(
+                title = t("实时性能浮层 (HUD)", "Performance HUD Overlay"),
+                checked = perfHudEnabled,
+                textScale = textScale,
+                focusRequester = requesterOf("settings_perf_hud"),
+                tag = "settings_perf_hud",
+                onFocused = onFocused,
+                onClick = { onTogglePerfHud(!perfHudEnabled) },
             )
             RowGap()
             SettingsItem(
