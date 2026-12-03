@@ -281,9 +281,7 @@ object StreamPlayback {
             channel.title.contains("4K", ignoreCase = true) ||
             channel.group.orEmpty().contains("4K", ignoreCase = true)
         val effectiveSearchBytes = if (isHighBitrateLive) maxOf(baseSearchBytes, 2_632_000) else baseSearchBytes
-        val extractors = androidx.media3.extractor.DefaultExtractorsFactory()
-            .setTsSubtitleFormats(captions)
-            .setTsExtractorTimestampSearchBytes(effectiveSearchBytes)
+        val extractors = ProgressiveTsExtractors(captions, effectiveSearchBytes)
         // t20/t38：实读字节计数（直播永不 complete，不能用 onLoadCompleted.bytesLoaded）。
         // t38：时间轴实验（A/B/AUTO）额外做包级改写；其余模式 pipeline = null（纯计数、零改写）。
         JingcaiDiag.reset(experiment)

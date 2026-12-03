@@ -1,7 +1,7 @@
 name: IQTV Lite Build & Release
 
 permissions:
-  contents: write   # 允许 push tag 时创建 Release 并上传 APK
+  contents: read
 
 on:
   push:
@@ -20,11 +20,11 @@ on:
       release_version:
         description: Production versionName (e.g. 0.1.2, 0.3.9)
         type: string
-        default: '0.3.9'
+        default: '0.3.10'
       release_version_code:
         description: Production versionCode integer (e.g. 102, 309)
         type: string
-        default: '309'
+        default: '310'
       publish_github_release:
         description: Also publish GitHub Releases (v<version> & latest; requires RELEASE_KEYSTORE_* secrets)
         type: boolean
@@ -34,12 +34,48 @@ on:
         type: boolean
         default: false
 
+concurrency:
+  group: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_github_release && 'iqtvlite-mainline-publish' || github.run_id }}
+  cancel-in-progress: false
+
 jobs:
   build-apk:
     name: Build IQTV Lite APK
     runs-on: ubuntu-latest
+    outputs:
+      release_version: ${{ steps.release_inputs.outputs.version }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Validate release inputs
+        id: release_inputs
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          BUILD_RELEASE: ${{ inputs.build_release_apk }}
+          PUBLISH_RELEASE: ${{ inputs.publish_github_release }}
+          RELEASE_VERSION: ${{ inputs.release_version }}
+          RELEASE_VERSION_CODE: ${{ inputs.release_version_code }}
+        run: |
+          if [[ "$PUBLISH_RELEASE" == true && ( "$BUILD_RELEASE" != true || "$GITHUB_REF" != refs/heads/main ) ]]; then
+            echo '::error::Publishing requires a production build from main.'
+            exit 1
+          fi
+          if [[ "$BUILD_RELEASE" != true ]]; then
+            exit 0
+          fi
+          version="${RELEASE_VERSION#v}"
+          if [[ ! "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ || ! "$RELEASE_VERSION_CODE" =~ ^[1-9][0-9]*$ ]]; then
+            echo '::error::Use a numeric X.Y.Z version and a positive integer versionCode.'
+            exit 1
+          fi
+          if [[ "$PUBLISH_RELEASE" == true ]]; then
+            existing_tag="$(git ls-remote --tags origin "refs/tags/v$version")"
+            if [[ -n "$existing_tag" ]]; then
+              echo "::error::Tag v$version already exists. Use a new version."
+              exit 1
+            fi
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       # ── Rust → Android .so ────────────────────────────────────────────
       - uses: dtolnay/rust-toolchain@stable
@@ -83,6 +119,7 @@ jobs:
       # 稳定签名（同证书可覆盖升级；正式发版推荐配 RELEASE_KEYSTORE_*，并兼容 VALIDATION_* / ANDROID_SIGNING_*）。
       - name: Prepare stable release / validation signing (optional)
         id: signing
+        if: github.event_name != 'pull_request'
         env:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
           VALIDATION_KEYSTORE_BASE64: ${{ secrets.VALIDATION_KEYSTORE_BASE64 }}
@@ -161,6 +198,8 @@ jobs:
           python3 scripts/check_info_card.py
           python3 scripts/check_settings_ia.py
           python3 scripts/check_settings_scroll.py
+          python3 scripts/check_player_threading.py
+          python3 scripts/check_refresh_paths.py
           python3 scripts/check_perf_policy.py
           python3 scripts/check_jingcai_timeline.py
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK"
@@ -267,14 +306,12 @@ jobs:
           fi
 
       - name: Build official release APK (manual dispatch)
-        id: release_build
         if: github.event_name == 'workflow_dispatch' && inputs.build_release_apk
+        env:
+          VER_NAME: ${{ steps.release_inputs.outputs.version }}
+          VER_CODE: ${{ inputs.release_version_code }}
         run: |
           set -eu
-          VER_NAME="${{ inputs.release_version }}"
-          VER_NAME="${VER_NAME#v}"
-          VER_CODE="${{ inputs.release_version_code }}"
-          echo "version=$VER_NAME" >> "$GITHUB_OUTPUT"
           (cd android && ./gradlew :app:assembleRelease -PISOLATED_TEST_PACKAGE=false -PENABLE_ABI_SPLITS=false -PAPP_VERSION_NAME="$VER_NAME" -PAPP_VERSION_CODE="$VER_CODE" --stacktrace)
           REL_DIR="android/app/build/outputs/apk/release"
           UNI_APK="$REL_DIR/app-release.apk"
@@ -283,10 +320,42 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$UNI_APK"
           BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$UNI_APK")"
           echo "$BADGING" | grep -E 'package:|native-code:|sdkVersion|targetSdkVersion|application-label:'
-          echo "$BADGING" | grep -q "package: name='tv.iqtvlite.app'"
+          grep -Fq "package: name='tv.iqtvlite.app' versionCode='$VER_CODE' versionName='$VER_NAME'" <<< "$BADGING"
           mkdir -p "$RUNNER_TEMP/release-assets"
           cp "$UNI_APK" "$RUNNER_TEMP/release-assets/IQTV-Lite-v${VER_NAME}.apk"
           cp "$UNI_APK" "$RUNNER_TEMP/release-assets/IQTV-Lite-latest.apk"
+          (cd "$RUNNER_TEMP/release-assets" && sha256sum IQTV-Lite-*.apk > SHA256SUMS.txt)
+
+      - name: Verify upgrade from current production release
+        if: github.event_name == 'workflow_dispatch' && inputs.build_release_apk && inputs.publish_github_release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VER_NAME: ${{ steps.release_inputs.outputs.version }}
+          VER_CODE: ${{ inputs.release_version_code }}
+        run: |
+          set -euo pipefail
+          previous="$(gh release view --json tagName --jq .tagName)"
+          if [[ ! "$previous" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ || "$previous" == "v$VER_NAME" || "$(printf '%s\n' "${previous#v}" "$VER_NAME" | sort -V | tail -1)" != "$VER_NAME" ]]; then
+            echo '::error::Production version must advance the current mainline release.'
+            exit 1
+          fi
+          gh release download "$previous" --pattern "IQTV-Lite-$previous.apk" --output "$RUNNER_TEMP/previous.apk"
+          aapt="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          previous_code="$("$aapt" dump badging "$RUNNER_TEMP/previous.apk" | sed -n "s/^package: name='tv.iqtvlite.app' versionCode='\([0-9]*\)'.*/\1/p")"
+          if [[ -z "$previous_code" || "$VER_CODE" -le "$previous_code" ]]; then
+            echo '::error::Production versionCode must advance the current mainline APK.'
+            exit 1
+          fi
+          signer() {
+            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$1" |
+              sed -n 's/^Signer #[0-9]* certificate SHA-256 digest: //p'
+          }
+          previous_signer="$(signer "$RUNNER_TEMP/previous.apk")"
+          new_signer="$(signer "$RUNNER_TEMP/release-assets/IQTV-Lite-v$VER_NAME.apk")"
+          if [[ -z "$previous_signer" || "$new_signer" != "$previous_signer" ]]; then
+            echo '::error::Production signing certificate differs from the current release.'
+            exit 1
+          fi
 
       - name: Upload official release APK artifact (manual dispatch)
         if: github.event_name == 'workflow_dispatch' && inputs.build_release_apk
@@ -295,40 +364,53 @@ jobs:
           name: iqtvlite-release-apk
           path: |
             ${{ runner.temp }}/release-assets/IQTV-Lite-*.apk
+            ${{ runner.temp }}/release-assets/SHA256SUMS.txt
           retention-days: 90
           if-no-files-found: error
 
+  publish-apk:
+    name: Publish signed mainline APK
+    needs: build-apk
+    if: github.event_name == 'workflow_dispatch' && inputs.build_release_apk && inputs.publish_github_release && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: iqtvlite-release-apk
+          path: ${{ runner.temp }}/release-assets
+      - name: Verify published bytes
+        working-directory: ${{ runner.temp }}/release-assets
+        run: sha256sum --check SHA256SUMS.txt
+      - name: Publish versioned GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ needs.build-apk.outputs.release_version }}
+          target_commitish: ${{ github.sha }}
+          name: IQTV Lite v${{ needs.build-apk.outputs.release_version }}
+          make_latest: true
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            ${{ runner.temp }}/release-assets/IQTV-Lite-*.apk
+            ${{ runner.temp }}/release-assets/SHA256SUMS.txt
       - name: Move rolling latest tag to released commit
-        if: github.event_name == 'workflow_dispatch' && inputs.build_release_apk && inputs.publish_github_release
         run: |
           git tag -f latest "$GITHUB_SHA"
           git push origin refs/tags/latest --force
 
-      - name: Publish GitHub Release v<version> (manual dispatch)
-        if: github.event_name == 'workflow_dispatch' && inputs.build_release_apk && inputs.publish_github_release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v${{ steps.release_build.outputs.version }}
-          name: IQTV Lite v${{ steps.release_build.outputs.version }}
-          make_latest: true
-          files: |
-            ${{ runner.temp }}/release-assets/IQTV-Lite-v${{ steps.release_build.outputs.version }}.apk
-            ${{ runner.temp }}/release-assets/IQTV-Lite-latest.apk
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Publish GitHub Release latest (manual dispatch)
-        if: github.event_name == 'workflow_dispatch' && inputs.build_release_apk && inputs.publish_github_release
+      - name: Update rolling GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
-          name: IQTV Lite Latest (v${{ steps.release_build.outputs.version }})
+          name: IQTV Lite Latest (v${{ needs.build-apk.outputs.release_version }})
           make_latest: false
+          fail_on_unmatched_files: true
           files: |
-            ${{ runner.temp }}/release-assets/IQTV-Lite-latest.apk
-            ${{ runner.temp }}/release-assets/IQTV-Lite-v${{ steps.release_build.outputs.version }}.apk
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+            ${{ runner.temp }}/release-assets/IQTV-Lite-*.apk
+            ${{ runner.temp }}/release-assets/SHA256SUMS.txt
 
   build-ffmpeg-audio:
     name: Build Media3 FFmpeg audio AAR
