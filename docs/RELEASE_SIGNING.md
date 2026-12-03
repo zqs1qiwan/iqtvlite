@@ -43,6 +43,8 @@ keytool -genkeypair -v -keystore iqtvlite-release.jks -keyalg RSA -keysize 2048 
 
 ## 3. 手动触发构建与发版
 
+通过 PR 合入 `main`，等 PR 的 Rust 和 Android 检查通过。PR 正文用 `Refs #编号` 关联问题，让待发布的问题保持开启。正式 APK 发布后，核对版本、签名、两个下载入口及校验和，再在 Issue 回复发布链接并关闭。
+
 打开仓库 **`Actions`** → 选择 **`IQTV Lite Build & Release`** → 点击 **`Run workflow`**：
 
 - **`release_version`**：正式版本名称，例如 `0.1.1`（发布 Release 时会自动加 `v` 前缀生成 `v0.1.1`）。
@@ -50,7 +52,7 @@ keytool -genkeypair -v -keystore iqtvlite-release.jks -keyalg RSA -keysize 2048 
 - **`build_release_apk`**：保持勾选（构建 `tv.iqtvlite.app` 正式包并上传至工作流产物 `iqtvlite-release-apk`）。
 - **`publish_github_release`**：
   - 不勾选：仅运行单测、静态检查并生成工作流内可下载的正式签名 APK，适合发版前验证。
-  - 勾选：自动创建/更新 GitHub Release **`v<release_version>`**（设为 `Latest`）并同步更新 **`latest`** 滚动 Release 与对应 Tag，供应用内「设置 → 关于 → 检查更新」拉取。
+  - 勾选：从 `main` 发布。工作流校验包名、版本、上一版正式 APK 的签名和递增版本号，再发布带 `SHA256SUMS.txt` 的版本化 Release，并更新 `latest` 滚动入口。发布使用本次工作流构建并校验的 APK，已存在的版本标签会阻止发布。
 
 ---
 
