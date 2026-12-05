@@ -13,7 +13,8 @@
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-2563EB.svg?style=flat-square" alt="License: GPLv3" /></a>
     <a href="https://github.com/zqs1qiwan/iqtvlite/releases/latest"><img src="https://img.shields.io/github/v/release/zqs1qiwan/iqtvlite?style=flat-square&color=16A34A&label=Release" alt="Latest Release" /></a>
     <a href="https://github.com/zqs1qiwan/iqtvlite/actions/workflows/apk.yml"><img src="https://github.com/zqs1qiwan/iqtvlite/actions/workflows/apk.yml/badge.svg" alt="Android CI" /></a>
-    <img src="https://img.shields.io/badge/Android%20TV-7.0%2B-3DDC84?style=flat-square" alt="Android TV 7.0+" />
+    <img src="https://img.shields.io/badge/%E9%80%9A%E7%94%A8%E7%89%88-Android%207.0%2B-3DDC84?style=flat-square" alt="通用版 Android TV 7.0+" />
+    <img src="https://img.shields.io/badge/Legacy-Android%204.2%2B-16A34A?style=flat-square" alt="Legacy Android 4.2+" />
     <img src="https://img.shields.io/badge/Core-Kotlin%20%2B%20Rust-F97316?style=flat-square" alt="Kotlin + Rust" />
     <a href="https://zqs1qiwan.github.io/iqtvlite/#zh/home"><img src="https://img.shields.io/badge/%E4%BD%BF%E7%94%A8%E6%96%87%E6%A1%A3-Wiki-0EA5E9?style=flat-square" alt="使用文档 Wiki" /></a>
   </p>
@@ -47,10 +48,12 @@
 ### 🔊 音频路由延迟与人声增强
 - **分设备音画延迟微调（`±500 ms`）**：按 **本机扬声器 / 蓝牙音频 / HDMI 功放** 分别独立记忆延迟数值，解决蓝牙/Soundbar 声画不同步。
 - **最高 150% 响度增益**：零第三方依赖的软限幅 PCM 增益算法（`100%–150%`），未开启增益与延迟时处理器完全旁路（`0 CPU / 0 堆分配`）。
+- **HDMI / eARC 源码直通与解码器偏好**：可将 AC-3 / E-AC-3 / Atmos / DTS / TrueHD 原始码流直通给功放或回音壁（直通时音量增益与延迟不生效），并单独指定非直通时的 PCM 解码优先级；内置 AC-3 帧重同步，修复错乱帧导致的杂音/无声。
 
 ### 🌐 网络协议栈、DoH 与 EPG
 - **原生直连 `rtp://` / `udp://` 组播引擎**：内置非阻塞接收线程 + **4 MB 环形缓冲区** + 动态 `WifiLock`/`MulticastLock`，直连运营商组播流且全面兼容 HTTP/udpxy 单播。
 - **IPv6 / IPv4 双栈优先级**：默认优先 IPv6 并支持失败自动无缝回退 IPv4（可在设置或手机 Web 端切换为 IPv4 优先）。
+- **同台多线路智能竞速择优**：同频道的多个 HTTP(S) 线路并发探测、首个可用者胜出并取消其余；近期健康线路按首帧耗时直接起播、失败线路指数退避冷却，秒级避开坏源。
 - **零外部依赖加密 DNS（DoH）**：内置 **系统默认（默认）**、**阿里 DoH（`223.5.5.5`）**、**腾讯 DoH（`doh.pub`）** 与 **Cloudflare DoH（`1.1.1.1`）**，带 256 条 TTL 缓存、局域网/IP 自动跳过与系统 DNS 兜底回退。
 - **SQLite EPG 索引 + `±12h` 时区偏移**：XMLTV 后台写入本地索引库实现毫秒换台查表，支持无需重新拉取或修改数据库的实时 `±12 小时` 时区纠偏。
 
@@ -58,6 +61,7 @@
 - **家庭局域网免密扫码后台 &amp; 本地上传**：手机扫码即可管理多播放源、**直接上传手机本地 `.m3u / .txt` 文件**离线开播、手机搜台一键推送、调整全局请求头、DoH 与 JSON 完整配置备份还原。
 - **极速搜台与定时休眠**：内置支持中文拼音首字母（如 `bjws`）、台号与关键词的电视搜台弹窗，以及 `15–120 分钟` 睡眠定时关闭与开机自动启动。
 - **实时码流诊断与日志下载**：电视端可在设置内查看实时解码器、分辨率/帧率、AFR、音频路由、DoH 命中与 **RTP 丢包率**；手机端支持点击「导出播放诊断日志」（`GET /api/diag`）直接保存排查。
+- **YouTube 风格实时性能浮层（Stats for Nerds）**：可在设置中开启，播放画面叠加每秒采样的实时/标称码率、分辨率/FPS/AFR、编解码器与 HDR、缓冲/首帧、丢帧/卡顿与组播丢包率，独立组件采样、几乎不增加主界面开销。
 
 ---
 

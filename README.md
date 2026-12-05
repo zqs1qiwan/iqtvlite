@@ -13,7 +13,8 @@
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-2563EB.svg?style=flat-square" alt="License: GPLv3" /></a>
     <a href="https://github.com/zqs1qiwan/iqtvlite/releases/latest"><img src="https://img.shields.io/github/v/release/zqs1qiwan/iqtvlite?style=flat-square&color=16A34A&label=Release" alt="Latest Release" /></a>
     <a href="https://github.com/zqs1qiwan/iqtvlite/actions/workflows/apk.yml"><img src="https://github.com/zqs1qiwan/iqtvlite/actions/workflows/apk.yml/badge.svg" alt="Android CI" /></a>
-    <img src="https://img.shields.io/badge/Android%20TV-7.0%2B-3DDC84?style=flat-square" alt="Android TV 7.0+" />
+    <img src="https://img.shields.io/badge/Universal-Android%207.0%2B-3DDC84?style=flat-square" alt="Universal Android TV 7.0+" />
+    <img src="https://img.shields.io/badge/Legacy-Android%204.2%2B-16A34A?style=flat-square" alt="Legacy Android 4.2+" />
     <img src="https://img.shields.io/badge/Core-Kotlin%20%2B%20Rust-F97316?style=flat-square" alt="Kotlin + Rust" />
     <a href="https://zqs1qiwan.github.io/iqtvlite/#en/home"><img src="https://img.shields.io/badge/User%20Wiki-GitHub%20Pages-0EA5E9?style=flat-square" alt="User Wiki" /></a>
   </p>
@@ -47,10 +48,12 @@
 ### 🔊 Audio Tuning
 - **Per-Route Audio Delay (`±500 ms`)**: Independent lip-sync offsets remembered per output device (**Speaker**, **Bluetooth Audio**, **HDMI / ARC**).
 - **150% Volume Boost**: Zero-dependency soft-clipped PCM loudness gain (`100%–150%`) with exact bypass (`0` CPU / `0` allocations) when untouched.
+- **HDMI / eARC Passthrough & Decoder Preference**: Send raw AC-3 / E-AC-3 / Atmos / DTS / TrueHD bitstreams to an AV receiver or soundbar (boost/delay bypassed in passthrough), or set the PCM decoder priority for non-passthrough playback; built-in AC-3 frame resync fixes noise/silence from malformed frames.
 
 ### 🌐 Networking, Multicast &amp; EPG
 - **Direct `rtp://` / `udp://` Multicast Engine**: Dedicated non-blocking socket reader with a **4 MB ring buffer** and dynamic Wi-Fi multicast locks alongside standard HTTP/udpxy support.
 - **Dual-Stack IPv6 / IPv4 Preference**: Configurable IPv6-first (default) or IPv4-first resolution with seamless secondary-family fallback.
+- **Multi-Source Racing**: HTTP(S) variants of one channel are probed concurrently (first healthy host wins, rest cancelled); recently healthy variants start directly by time-to-first-frame, and failing ones enter exponential-backoff cooldown.
 - **Zero-Dependency RFC 8484 Encrypted DNS (DoH)**: Built-in **System DNS (Default)**, **AliDNS (`223.5.5.5`)**, **Tencent DNSPod (`doh.pub`)**, and **Cloudflare (`1.1.1.1`)** with a 256-entry TTL cache, LAN/IP bypass, and automatic system fallback.
 - **SQLite EPG + `±12h` Guide Offset**: Off-thread XMLTV indexing into SQLite for millisecond channel switching, plus instant query-time timezone offset (`-12h .. +12h`).
 
@@ -58,6 +61,7 @@
 - **Zero-PIN Home LAN WebUI &amp; Local Upload**: Scan the TV QR code from your phone to push URLs, **upload local `.m3u / .txt` files** offline, search &amp; trigger playback, edit global User-Agent / HTTP headers, tune network/EPG settings, and **export/restore full JSON backups**.
 - **Channel Search &amp; Sleep Timer**: Built-in Pinyin-initial / keyword / number channel search overlay (`Search` quick action) plus `15–120 min` Sleep Timer countdown and Boot Auto-Start.
 - **Live Stream Diagnostics &amp; `/api/diag`**: Real-time TV overlay (codec, FPS, decoder, AFR, audio route, DoH counters, RTP packet loss) plus one-click JSON diagnostics download from the WebUI (`GET /api/diag`).
+- **YouTube-style Performance HUD (Stats for Nerds)**: Optional in-play overlay sampled once per second — live/nominal bitrate, resolution/FPS/AFR, codecs/HDR, buffer/time-to-first-frame, dropped frames/stalls, RTP loss. Uses a standalone composable with minimal recomposition cost.
 
 ---
 

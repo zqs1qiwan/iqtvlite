@@ -40,7 +40,8 @@ window.WIKI_DATA = {
           <p class="hero-subtitle">专为智能电视与机顶盒（含 512MB–1GB 入门老盒子）打造。遥控器直觉操控 · 4K HDR / AFR 匹配 · 原生直连 RTP/UDP 组播 · 手机扫码免密配置。</p>
           <div class="hero-badges">
             <span class="hero-badge" data-latest-version="badge">最新版本 Latest</span>
-            <span class="hero-badge">Android TV 7.0+ (API 24+)</span>
+            <span class="hero-badge">通用版 Android TV 7.0+ (API 24+)</span>
+            <span class="hero-badge">Legacy 老安卓 4.2+ (API 17+)</span>
             <span class="hero-badge">双架构安装包 ~8.7 MB</span>
             <span class="hero-badge">Kotlin + Rust Core</span>
             <span class="hero-badge">GPLv3 开源</span>
@@ -240,6 +241,7 @@ window.WIKI_DATA = {
         <h1>播放源格式、请求头与原生组播</h1>
         <h2>1. 同台多线路聚合 vs 独立频道（4K 不混淆）</h2>
         <p>在同一个 <code>#EXTINF</code> 下连续写入多个 URL，IQTV Lite 会合并为单一频道下的「线路 1/N」（支持自动容灾与手动切换）；独立编写 <code>#EXTINF</code> 的频道（即使 <code>tvg-id</code> 相同，如 4K 与普通高清）会严格保留为独立条目。</p>
+        <ul><li><strong>多线路智能竞速择优：</strong>同一频道的多条 HTTP(S) 线路会自动并发探测（最多 3 个不同主机），首个返回 2xx/206 的线路胜出并立即取消其余探测；30 分钟内出过首帧且未冷却的线路按首帧耗时直接择优、零等待起播，失败线路进入指数退避冷却，避免反复卡在坏源上。</li></ul>
 <pre><code>#EXTINF:-1 tvg-id="cctv1" group-title="央视",CCTV-1 综合
 https://cdn1.example.com/cctv1.m3u8|User-Agent=VLC
 https://cdn2.example.com/cctv1.m3u8|Referer=https://example.com/
@@ -286,7 +288,13 @@ rtp://239.3.1.240:8000</code></pre>
           <li>自动识别当前音频输出路由（<strong>本机扬声器 / 蓝牙音频 / HDMI 功放</strong>），各自独立记忆 <code>-500ms ~ +500ms</code> 音画同步延迟。</li>
           <li>提供 <code>100% ~ 150%</code> 软限幅人声增益（避免破音爆音）；处于默认 <code>0ms / 100%</code> 时处理器完全旁路，<strong>0 CPU 与 0 内存分配开销</strong>。</li>
         </ul>
-        <h2>4. 纯音频收听与多画面</h2>
+        <h2>4. HDMI / eARC 源码直通与音频解码器偏好</h2>
+        <ul>
+          <li>在 <strong>「设置 → 播放解码 → 音频直通 (Passthrough)」</strong> 可选择<strong>自动 / 强制直通 (HDMI/eARC) / 关闭 (PCM 解码)</strong>：强制直通时把 AC-3 / E-AC-3 / Atmos / DTS / TrueHD 原始码流交给功放或回音壁解码，此时音量增益与音画延迟不生效。</li>
+          <li><strong>「设置 → 播放解码 → 音频解码」</strong> 可指定非直通状态下的 PCM 解码优先级（自动 / 软件 FFmpeg / 系统 MediaCodec）；「自动」为系统优先、不支持的格式回退 FFmpeg。</li>
+          <li>针对部分 TS 源里 AC-3 帧长度字段错乱导致的杂音/无声，已加入 AC-3 帧重同步逻辑，配合精准码率查询避免误判损坏帧。</li>
+        </ul>
+        <h2>5. 纯音频收听与多画面</h2>
         <ul>
           <li>在信息卡快捷栏点击 <strong>「仅听音频」</strong> 可直接禁用视频轨解码并显示熄画电台提示卡，省电防电视烧屏。</li>
           <li>点击 <strong>「多画面」</strong> 可在右下角同屏监看第二个频道，按 <code>→</code> 一键互换大小窗。</li>
@@ -338,6 +346,7 @@ rtp://239.3.1.240:8000</code></pre>
         <h2>2. 实时码流诊断与日志导出</h2>
         <ul>
           <li><strong>电视端实时查看：</strong>进入 <code>设置 → 播放解码 → 实时码流诊断与日志</code>，每秒自动刷新当前视频编码/分辨率/实测帧率、正在使用的硬/软解码器名称、AFR 目标刷新率、音频路由增益/延迟、DoH 命中/回退计数以及 <strong>RTP 组播收包/丢包率</strong>，并附带最近关键事件流。</li>
+          <li><strong>实时性能浮层（Stats for Nerds）：</strong>在 <code>设置 → 播放解码 → 实时性能浮层 (HUD)</code> 开启后，播放画面叠加每秒采样的性能面板，含真实/标称码率、分辨率/FPS/AFR、视频编码/HDR/解码器、音频编码/声道/采样率/码率、缓冲/首帧耗时、丢帧/卡顿与组播丢包率，借 <code>TrafficStats</code> 统计实时码率（兼容 HTTP/HLS/RTSP/组播），独立 Composable 每秒刷新、几乎不增加主界面重组开销。</li>
           <li><strong>手机端一键导出诊断：</strong>在手机 WebUI「遥控系统」页底部点击 <strong>「导出播放诊断日志」</strong>（对应接口 <code>GET /api/diag</code>），即可直接下载结构化 JSON 诊断包用于反馈与排查，完全无需电脑或 ADB。</li>
         </ul>
       `
@@ -379,7 +388,8 @@ rtp://239.3.1.240:8000</code></pre>
           <p class="hero-subtitle">Built with Jetpack Compose for TV, Media3, and a Rust native core for snappy channel surfing even on 512 MB–1 GB TV boxes — with 4K HDR, native RTP/UDP multicast, and Zero-PIN phone QR setup.</p>
           <div class="hero-badges">
             <span class="hero-badge" data-latest-version="badge">Latest Release</span>
-            <span class="hero-badge">Android TV 7.0+ (API 24+)</span>
+            <span class="hero-badge">Universal Android TV 7.0+ (API 24+)</span>
+            <span class="hero-badge">Legacy Android 4.2+ (API 17+)</span>
             <span class="hero-badge">Universal APK ~8.7 MB</span>
             <span class="hero-badge">Kotlin + Rust Core</span>
             <span class="hero-badge">GPLv3 Open Source</span>
@@ -474,7 +484,7 @@ rtp://239.3.1.240:8000</code></pre>
       title: "Getting Started",
       html: `
         <h1>Getting Started with IQTV Lite</h1>
-        <p class="lead">IQTV Lite is a lightweight, fast-zapping <strong>Live TV player for Android TV and set-top boxes</strong> (Android 7.0+ / API 24+, built for low-RAM TV hardware as well as modern 4K HDR sets).</p>
+        <p class="lead">IQTV Lite is a lightweight, fast-zapping <strong>Live TV player for Android TV and set-top boxes</strong> (Universal Android 7.0+ / API 24+, Legacy Android 4.2+ / API 17+; built for low-RAM TV hardware as well as modern 4K HDR sets).</p>
         <div class="callout warn">
           <strong>Player Only:</strong> IQTV Lite includes no built-in TV channels, playlists, EPG feeds, or subscriptions. You bring your own legal sources.
         </div>
@@ -578,6 +588,7 @@ rtp://239.3.1.240:8000</code></pre>
         <h1>Playlists, HTTP Headers &amp; Native Multicast</h1>
         <h2>1. Multi-Variant Aggregation vs. Separate Channels</h2>
         <p>Multiple URLs stacked directly beneath one <code>#EXTINF</code> entry are grouped into a single channel with <code>Src 1/N</code> failover. Separate <code>#EXTINF</code> entries always stay distinct (so 4K and HD feeds never merge).</p>
+        <ul><li><strong>Multi-source racing:</strong> HTTP(S) variants of the same channel are probed concurrently (up to 3 different hosts); the first 2xx/206 response wins and cancels the rest. Variants that produced a first frame within 30 minutes and are not cooling down are picked directly by time-to-first-frame for zero-wait startup; failed variants enter exponential-backoff cooldown.</li></ul>
 <pre><code>#EXTINF:-1 tvg-id="cctv1" group-title="National",CCTV-1
 https://cdn1.example.com/cctv1.m3u8|User-Agent=VLC
 https://cdn2.example.com/cctv1.m3u8|Referer=https://example.com/
@@ -618,7 +629,13 @@ rtp://239.3.1.240:8000</code></pre>
           <li>Stores separate A/V sync delays (<code>-500ms .. +500ms</code>) per output route: <strong>Speaker</strong>, <strong>Bluetooth Audio</strong>, and <strong>HDMI / ARC</strong>.</li>
           <li>Soft-clipped linear PCM boost up to <strong>150%</strong>; completely bypassed (<code>0% CPU overhead</code>) when at <code>0ms / 100%</code>.</li>
         </ul>
-        <h2>4. Audio-Only Mode &amp; Dual-Screen Multi-view</h2>
+        <h2>4. HDMI / eARC Passthrough &amp; Audio Decoder Preference</h2>
+        <ul>
+          <li>Under <strong>Settings → Playback → Audio Passthrough</strong>, choose <em>Auto</em>, <em>Force Passthrough (HDMI/eARC)</em>, or <em>Off (PCM)</em>. Forced passthrough sends raw AC-3 / E-AC-3 / Atmos / DTS / TrueHD bitstreams to an external AV receiver or soundbar; volume boost and A/V delay are bypassed while passthrough is active.</li>
+          <li><strong>Settings → Playback → Audio Decoder</strong> sets the PCM decode priority when not in passthrough (Auto / Software FFmpeg / System MediaCodec); Auto prefers the system decoder and falls back to FFmpeg for unsupported formats.</li>
+          <li>Malformed AC-3 frame length fields in some TS feeds (causing noise or silence) are handled by an AC-3 frame resync pass with accurate bitrate lookup.</li>
+        </ul>
+        <h2>5. Audio-Only Mode &amp; Dual-Screen Multi-view</h2>
         <p>Toggle <strong>Audio Only</strong> in the info-card action bar to disable video decoding and listen like radio, or launch <strong>Multi-view</strong> PiP to watch two live channels side-by-side.</p>
       `
     },
@@ -656,6 +673,7 @@ rtp://239.3.1.240:8000</code></pre>
         <h2>2. Live Stream Diagnostics &amp; <code>/api/diag</code> Export</h2>
         <ul>
           <li><strong>On TV:</strong> Open <strong>Settings → Playback → Live Stream Diagnostics</strong> for 1-second live telemetry (codec, resolution, FPS, decoder name/HW status, AFR mode, audio route/boost/delay, DoH hits/fallbacks, and RTP packet loss %).</li>
+          <li><strong>Performance HUD (Stats for Nerds):</strong> Enable <strong>Settings → Playback → Performance HUD Overlay</strong> to overlay a 1-second-sampled panel over playback: live/nominal bitrate, resolution/FPS/AFR, video codec/HDR/decoder, audio codec/channels/sample-rate/bitrate, buffer/time-to-first-frame, dropped frames/stalls, and RTP loss. Bitrate uses <code>TrafficStats</code> (HTTP/HLS/RTSP/multicast) in a standalone composable with minimal recomposition cost.</li>
           <li><strong>Over LAN:</strong> Click <strong>Export Playback Diagnostics</strong> in the WebUI Remote &amp; System tab (or fetch <code>GET /api/diag</code>) to download a complete JSON bundle without needing ADB.</li>
         </ul>
       `
