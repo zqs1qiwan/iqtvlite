@@ -1,696 +1,204 @@
-window.WIKI_META = {
-  zh: {
-    navHeading: "使用指南目录",
-    searchPlaceholder: "搜索功能、按键、DoH、AFR、组播...",
-    switchToLabel: "English",
-    downloadLabel: "下载 APK",
-    readmeLabel: "GitHub 中文主页",
-    readmeHref: "https://github.com/zqs1qiwan/iqtvlite/blob/main/README.zh-CN.md",
-    prevLabel: "上一节",
-    nextLabel: "下一节",
-    searchHitsTitle: "搜索结果",
-    noSearchHits: "未找到匹配的 Wiki 章节，请尝试其他关键词。",
-    disclaimer: "IQTV Lite 是开源、纯本地播放内核工具，不内置任何直播源、订阅链接或影视内容（GPLv3）。"
-  },
-  en: {
-    navHeading: "Documentation",
-    searchPlaceholder: "Search features, keys, DoH, AFR, multicast...",
-    switchToLabel: "简体中文",
-    downloadLabel: "Download APK",
-    readmeLabel: "English README",
-    readmeHref: "https://github.com/zqs1qiwan/iqtvlite/blob/main/README.md",
-    prevLabel: "Previous",
-    nextLabel: "Next",
-    searchHitsTitle: "Search Results",
-    noSearchHits: "No matching wiki pages found.",
-    disclaimer: "IQTV Lite is an open-source, player-only Android TV app (GPLv3). It bundles no channels, playlists, or streams."
-  }
-};
+window.WIKI_META = {"zh": {"navHeading": "文档目录", "searchPlaceholder": "搜索功能、请求头、按键、DoH、AFR...", "switchToLabel": "English", "downloadLabel": "下载 APK", "readmeLabel": "GitHub 中文主页", "readmeHref": "https://github.com/zqs1qiwan/iqtvlite/blob/main/README.zh-CN.md", "prevLabel": "上一节", "nextLabel": "下一节", "searchHitsTitle": "搜索结果", "noSearchHits": "未找到匹配的章节，请尝试其他关键词。", "disclaimer": "IQTV Lite 是开源、纯本地播放内核工具，不内置任何直播源、订阅链接或影视内容（GPLv3）。", "onThisPage": "本页目录", "groups": ["开始使用", "频道与节目单", "播放与解码", "网络与请求头", "工具与排障"]}, "en": {"navHeading": "Documentation", "searchPlaceholder": "Search features, headers, keys, DoH, AFR...", "switchToLabel": "简体中文", "downloadLabel": "Download APK", "readmeLabel": "English README", "readmeHref": "https://github.com/zqs1qiwan/iqtvlite/blob/main/README.md", "prevLabel": "Previous", "nextLabel": "Next", "searchHitsTitle": "Search Results", "noSearchHits": "No matching sections found. Try another keyword.", "disclaimer": "IQTV Lite is an open-source, player-only Android TV app (GPLv3). It bundles no channels, playlists, or streams.", "onThisPage": "On this page", "groups": ["Getting Started", "Channels & EPG", "Playback & Decoding", "Network & Headers", "Tools & Troubleshooting"]}};
 
 window.WIKI_DATA = {
-  zh: [
+  "zh": [
     {
       id: "home",
       icon: "🏠",
       title: "首页概览",
-      html: `
-        <section class="hero-card">
-          <img src="assets/logo-white-transparent.png" alt="IQTV Lite" class="hero-logo" />
-          <h1 class="hero-title">纯净、轻量、极速换台的 Android TV 直播播放器</h1>
-          <p class="hero-subtitle">专为智能电视与机顶盒（含 512MB–1GB 入门老盒子）打造。遥控器直觉操控 · 4K HDR / AFR 匹配 · 原生直连 RTP/UDP 组播 · 手机扫码免密配置。</p>
-          <div class="hero-badges">
-            <span class="hero-badge" data-latest-version="badge">最新版本 Latest</span>
-            <span class="hero-badge">通用版 Android TV 7.0+ (API 24+)</span>
-            <span class="hero-badge">Legacy 老安卓 4.2+ (API 17+)</span>
-            <span class="hero-badge">双架构安装包 ~8.7 MB</span>
-            <span class="hero-badge">Kotlin + Rust Core</span>
-            <span class="hero-badge">GPLv3 开源</span>
-          </div>
-          <div class="hero-actions">
-            <div class="dl-dropdown">
-              <button type="button" class="hero-btn primary dl-toggle">⬇ 下载最新 APK <span data-latest-version="paren"></span> ▾</button>
-              <div class="dl-menu">
-                <a href="https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-latest.apk" target="_blank" rel="noopener"><strong>通用版（推荐）</strong><span>Android 7.0+ · 64 位 + 32 位</span></a>
-                <a href="https://github.com/zqs1qiwan/iqtvlite/releases/download/legacy-latest/IQTV-Lite-android4-legacy-latest.apk" target="_blank" rel="noopener"><strong>老安卓 32 位</strong><span>Android 4.2 ~ 6.0</span></a>
-              </div>
-            </div>
-            <a class="hero-btn secondary" href="#zh/getting-started">🚀 快速开始</a>
-            <a class="hero-btn" href="https://github.com/zqs1qiwan/iqtvlite/releases" target="_blank" rel="noopener">📦 全部版本 Releases</a>
-            <a class="hero-btn" href="https://github.com/zqs1qiwan/iqtvlite" target="_blank" rel="noopener">⭐ GitHub 仓库</a>
-          </div>
-        </section>
-
-        <div class="callout warn">
-          <strong>纯播放器声明：</strong>IQTV Lite 不内置任何电视频道、播放源或订阅服务，用户需自行导入合法的 M3U / TXT 直播源与 XMLTV 节目单。
-        </div>
-
-        <h2>⚡ 3 步快速开始</h2>
-        <div class="quickstart-strip">
-          <div class="qs-step">
-            <div class="qs-num">1</div>
-            <h3>选择版本并安装</h3>
-            <p>按设备系统选用<strong>通用版</strong>（Android 7.0+）或<strong>老安卓 32 位版</strong>（Android 4.2 ~ 6.0），通过 U 盘或 ADB 安装至电视盒子。</p>
-          </div>
-          <div class="qs-step">
-            <div class="qs-num">2</div>
-            <h3>选择语言与导入直播源</h3>
-            <p>首次开机选好中/英界面后，可用手机扫码推送、直接上传本地 <code>.m3u/.txt</code> 文件或遥控器手动输入订阅。</p>
-          </div>
-          <div class="qs-step">
-            <div class="qs-num">3</div>
-            <h3>搜台、休眠与全遥控畅看</h3>
-            <p>冷启直入直播；支持拼音首字母极速搜台、<code>↑/↓</code> 秒换台、<code>OK</code> 双段控制台与定时休眠关闭。</p>
-          </div>
-        </div>
-
-        <h2>✨ 核心能力一览</h2>
-        <div class="feature-grid">
-          <div class="feature-card">
-            <div class="feature-icon">🎬</div>
-            <h3>硬解优先与 AFR 帧率匹配</h3>
-            <p>优先调度 4K HEVC/HDR 硬件解码并支持单频道强制软/硬解记忆；稳定 1,200ms 后无损匹配电视刷新率。</p>
-          </div>
-          <div class="feature-card">
-            <div class="feature-icon">📡</div>
-            <h3>原生直连 RTP/UDP 组播</h3>
-            <p>内置非阻塞套接字与 4MB 环形缓冲区直接收包，同时全面支持 HTTP / HLS / udpxy 单播与多源自动备选故障转移。</p>
-          </div>
-          <div class="feature-card">
-            <div class="feature-icon">🔎</div>
-            <h3>拼音搜台与本地文件直传</h3>
-            <p>支持中文拼音首字母（如 <code>bjws</code>）及台号关键词搜台；手机扫码支持直接上传本地 <code>M3U/TXT</code> 文件离线保存。</p>
-          </div>
-          <div class="feature-card">
-            <div class="feature-icon">📱</div>
-            <h3>免密扫码控制台与备份</h3>
-            <p>同 Wi-Fi 手机扫码即可管理多播放源、搜台点播、全局 UA/Header、网络与 EPG 选项，支持 JSON 备份与诊断导出。</p>
-          </div>
-          <div class="feature-card">
-            <div class="feature-icon">⏰</div>
-            <h3>音频 DSP、休眠定时与自启</h3>
-            <p>分设备 ±500ms 延迟与 150% 响度增益、纯音频听电视；支持 15–120 分钟定时休眠关闭与开机自动启动。</p>
-          </div>
-          <div class="feature-card">
-            <div class="feature-icon">⚡</div>
-            <h3>Baseline Profile 与低占用</h3>
-            <p>内置 ART AOT 启动预编译与 SQLite EPG（±12h 偏移），针对 512MB–1GB 入门老盒子严控内存与流畅度。</p>
-          </div>
-        </div>
-
-        <h2>📸 实机界面预览（点击放大 · <a href="#zh/ui-remote">查看全部截图与按键说明 →</a>）</h2>
-        <div class="shot-grid">
-          <figure class="shot-card">
-            <img src="assets/screenshots/first-run-setup.png" alt="首次开机引导与扫码导入" loading="lazy" />
-            <figcaption>首次使用设置 · 手机扫码推送自动开播 / 手动输入源地址</figcaption>
-          </figure>
-          <figure class="shot-card">
-            <img src="assets/screenshots/player-infocard.png" alt="播放器底部两段式信息栏" loading="lazy" />
-            <figcaption>全屏播放与两段式底部控制台 · 最近观看 + 8 项快捷调节</figcaption>
-          </figure>
-        </div>
-      `
+      group: 0,
+      html: "<h1>纯净、轻量、极速换台的 Android TV 直播播放器</h1>\n<p class=\"lead\">IQTV Lite 是面向智能电视与机顶盒的原生 Android TV 播放器。遥控器直觉操控、4K HDR / AFR、原生直连 RTP/UDP 组播、手机扫码免密配置，同时照顾 512MB 入门老盒子与 4K HDR 电视。</p>\n<div class=\"callout warn\">\n  <strong>纯播放器声明：</strong>IQTV Lite 不内置任何电视频道、播放源或订阅服务，需自行导入合法的 M3U / TXT 直播源与 XMLTV 节目单。\n</div>\n<h2>选哪个安装包</h2>\n<table>\n  <thead><tr><th>版本</th><th>系统要求</th><th>说明</th></tr></thead>\n  <tbody>\n    <tr><td><strong>通用版 Universal（推荐）</strong></td><td>Android TV 7.0+（API 24+）</td><td>单包含 32/64 位，Kotlin + Rust 核心，功能完整</td></tr>\n    <tr><td><strong>Legacy 老安卓版</strong></td><td>Android 4.2 ~ 6.0（API 17–23）</td><td>独立 32 位兼容版，针对低内存老盒子，UI 与主线 1:1 对齐；从 <code>legacy-latest</code> 通道下载</td></tr>\n  </tbody>\n</table>\n<h2>三步快速开始</h2>\n<ol>\n  <li><strong>安装：</strong>下载对应 APK，通过 U 盘或 <code>adb install -r</code> 安装到电视/盒子。</li>\n  <li><strong>导入直播源：</strong>首次开机选择语言后，用手机扫码推送订阅，或手动填写 M3U / TXT 地址。</li>\n  <li><strong>开看：</strong>冷启直达直播，拼音首字母搜台、方向键秒换台、OK 呼出控制台。</li>\n</ol>\n<h2>本 Wiki 怎么用</h2>\n<ul>\n  <li>左侧导航按<strong>五个分组</strong>折叠，点分组标题展开/收起；当前所在分组自动展开。</li>\n  <li>右侧「本页目录」列出本页所有小节，点击可跳转；页面较宽时目录显示在正文左侧。</li>\n  <li>顶部搜索框可跨全部中英文页面检索，例如搜 <code>Referer</code>、<code>AFR</code>、<code>时区</code>。</li>\n  <li>右上角可切换 <strong>English / 简体中文</strong>，下载按钮下拉可选通用版 / Legacy。</li>\n</ul>\n<h2>功能地图</h2>\n<table>\n  <thead><tr><th>想做什么</th><th>去看哪一页</th></tr></thead>\n  <tbody>\n    <tr><td>第一次装好，怎么导入源</td><td>快速上手与安装</td></tr>\n    <tr><td>直播源格式、多线路、组播</td><td>播放源与线路</td></tr>\n    <tr><td>Referer / UA / 请求头写哪、谁生效</td><td><strong>HTTP 请求头完全指南</strong></td></tr>\n    <tr><td>搜台、换台、路由键、休眠</td><td>遥控器与按键</td></tr>\n    <tr><td>解码、AFR、eARC、画面比例</td><td>播放与解码 / 音频与画面</td></tr>\n    <tr><td>节目单时区、DoH、IPv6</td><td>EPG 节目单 / 网络与加密 DNS</td></tr>\n    <tr><td>手机扫码管理、备份、诊断</td><td>手机 WebUI / 诊断与性能</td></tr>\n    <tr><td>某个设置项找不到</td><td>设置项全集</td></tr>\n  </tbody>\n</table>"
     },
     {
-      id: "getting-started",
-      icon: "🚀",
+      id: "install",
+      icon: "📥",
       title: "快速上手与安装",
-      html: `
-        <h1>快速上手 IQTV Lite</h1>
-        <p class="lead">IQTV Lite 是一款专为 <strong>Android TV 与电视盒子（含 512MB–1GB 入门老盒子）</strong> 打造的轻量、纯净直播电视播放器，主打开机直达播放、秒级换台、遥控器优先交互与家庭局域网组播优化。</p>
-        <div class="callout warn">
-          <strong>纯播放器声明：</strong>IQTV Lite 不内置任何电视频道、播放源或订阅服务，用户需自行添加合法直播源（M3U / TXT / 组播 / XMLTV EPG）。
-        </div>
-        <h2>系统要求</h2>
-        <ul>
-          <li><strong>系统版本：</strong>主线版支持 <strong>Android 7.0（API 24）及以上</strong>（覆盖主流智能电视与盒装设备）；<strong>Android 4.2 ~ 6.0（API 17–23）</strong> 老盒子请下载 <strong>老设备兼容版（Legacy APK）</strong>。</li>
-          <li><strong>CPU 架构：</strong>官方单包同时包含 <code>armeabi-v7a</code>（32 位老盒子）与 <code>arm64-v8a</code>，正式版体积约 <strong>8.7 MB</strong>。</li>
-          <li><strong>交互方式：</strong>完整适配红外/蓝牙电视遥控器方向键（D-Pad）、实体频道 +/- 键与数字直达选台。</li>
-        </ul>
-        <h2>安装与首次开机引导</h2>
-        <ol>
-          <li>前往 <a href="https://github.com/zqs1qiwan/iqtvlite/releases/latest" target="_blank" rel="noopener">GitHub Releases 最新版本</a> 下载最新版 <code>IQTV-Lite-latest.apk</code>（或对应版本号安装包）。</li>
-          <li>通过 U 盘安装或使用 <code>adb install -r IQTV-Lite-latest.apk</code> 推送到电视/盒子。</li>
-          <li>后续更新可直接在电视端进入 <strong>「设置 → 关于与更新 → 检查更新」</strong>，自动在应用内下载并拉起系统安装。</li>
-        </ol>
-        <h2>首次开机两步向导</h2>
-        <p>首次启动应用且尚未配置直播源时，会自动进入两步极简引导流程，之后每次启动都会直接全屏播放上次频道：</p>
-        <ol>
-          <li><strong>第 1 步 · 选择语言：</strong>选择 <strong>简体中文</strong> 或 <strong>English</strong>（日后仍可在系统设置中随时切换）。</li>
-          <li><strong>第 2 步 · 首次使用设置：</strong>左侧提供<strong>手机扫码快速导入</strong>，同一 Wi-Fi 下扫码填写并保存源地址后，电视端将<strong>自动解析并立即开播</strong>；右侧支持遥控器<strong>手动输入直播源地址（M3U / TXT）与可选 EPG 地址</strong>（留空则自动识别列表内的 <code>x-tvg-url</code>），确认后点击<strong>「保存并开始播放」</strong>。</li>
-        </ol>
-        <div class="shot-grid">
-          <figure class="shot-card">
-            <img src="assets/screenshots/first-run-language.png" alt="首次开机第 1 步 · 语言选择" loading="lazy" />
-            <figcaption>第 1 步 · 首次启动语言选择（简体中文 / English）</figcaption>
-          </figure>
-          <figure class="shot-card">
-            <img src="assets/screenshots/first-run-setup.png" alt="首次开机第 2 步 · 首次使用设置" loading="lazy" />
-            <figcaption>第 2 步 · 首次使用设置（手机扫码自动开播 + 手动输入直播源/EPG）</figcaption>
-          </figure>
-        </div>
-        <div class="callout">
-          <strong>提示：</strong>进入播放器后，多播放源切换、全局请求头、DoH 节点与完整 JSON 配置备份均可在底部或菜单进入 <strong>「设置 → 通用 → 手机扫码管理与备份」</strong> 完成。
-        </div>
-      `
+      group: 0,
+      html: "<h1>快速上手与安装</h1>\n<p class=\"lead\">从选包、安装到首次开机导入直播源，跟着本文走一遍即可开播。</p>\n<h2>1. 系统要求</h2>\n<table>\n  <thead><tr><th>项</th><th>要求</th></tr></thead>\n  <tbody>\n    <tr><td>系统版本</td><td>通用版 Android 7.0（API 24）+；Legacy 版 Android 4.2–6.0（API 17–23）</td></tr>\n    <tr><td>CPU 架构</td><td>通用版单包含 <code>armeabi-v7a</code>（32 位）与 <code>arm64-v8a</code>；Legacy 为 32 位</td></tr>\n    <tr><td>遥控</td><td>优先适配红外/蓝牙遥控器方向键（D-Pad）、实体频道 +/- 键与数字键直达</td></tr>\n    <tr><td>网络</td><td>同局域网内可用手机扫码配置；直播源需可达（公网或家庭 IPTV VLAN）</td></tr>\n  </tbody>\n</table>\n<h2>2. 下载与安装</h2>\n<ol>\n  <li>通用版：<a href=\"https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-latest.apk\" target=\"_blank\" rel=\"noopener\">IQTV-Lite-latest.apk</a>（Android 7.0+，64 位 + 32 位）</li>\n  <li>Legacy 老安卓版：<a href=\"https://github.com/zqs1qiwan/iqtvlite/releases/download/legacy-latest/IQTV-Lite-android4-legacy-latest.apk\" target=\"_blank\" rel=\"noopener\">IQTV-Lite-android4-legacy-latest.apk</a>（Android 4.2 ~ 6.0）</li>\n  <li>通过 U 盘安装到电视/盒子，或执行 <code>adb install -r IQTV-Lite-latest.apk</code>。</li>\n</ol>\n<div class=\"callout\">\n  <strong>在线更新：</strong>设置 → 关于与更新 → 检查更新。应用会从 GitHub Releases 拉取主线包；Legacy 版走自己的 <code>legacy-latest</code> 通道，两者互不干扰。详见「更新与后台自动」。\n</div>\n<h2>3. 首次开机两步向导</h2>\n<ol>\n  <li><strong>第 1 步 · 语言：</strong>选择 简体中文 / English，随时可在 设置 → 外观 → 语言 修改。</li>\n  <li><strong>第 2 步 · 首次使用设置：</strong>同一 Wi-Fi 下用手机扫码推送直播源，电视将<strong>自动加载开播</strong>；或在右侧手动填写直播源地址（M3U / TXT）与可选的 EPG 节目单地址后点「保存并开始播放」。EPG 地址留空时会自动从 <code>x-tvg-url</code> 识别。</li>\n</ol>\n<h2>4. 只是想先验证一下</h2>\n<p>没有订阅也可以先在手机 WebUI 里上传本地 <code>.m3u / .txt</code> 文件直接开播，无需搭设链接。详见「手机 WebUI」。</p>\n<h2>5. 装好后去哪</h2>\n<ul>\n  <li>遥控按键与搜台：遥控器与按键</li>\n  <li>请求头/防盗链：HTTP 请求头完全指南</li>\n  <li>画面/音频不舒服：播放与解码、音频与画面</li>\n  <li>全部设置项：设置项全集</li>\n</ul>"
     },
     {
-      id: "ui-remote",
-      icon: "📺",
-      title: "界面导览与遥控按键",
-      html: `
-        <h1>界面导览与遥控按键</h1>
-        <p class="lead">所有浮层与抽屉采用电视端高对比曜石暗色卡片与真居中焦点设计，点击下方任意截图可放大查看细节。</p>
-        <div class="shot-grid">
-          <figure class="shot-card">
-            <img src="assets/screenshots/player-infocard.png" alt="底部信息栏与快捷控制" loading="lazy" />
-            <figcaption>底部两段式信息栏 · 最近观看 + 8 项本台快捷控制（含纯音频模式）</figcaption>
-          </figure>
-          <figure class="shot-card">
-            <img src="assets/screenshots/channel-drawer.png" alt="频道列表与节目单" loading="lazy" />
-            <figcaption>左侧分栏选台抽屉 · 频道号、实时台标与当前/预告 EPG 进度</figcaption>
-          </figure>
-          <figure class="shot-card">
-            <img src="assets/screenshots/drawer-groups-sources.png" alt="分组与多源切换" loading="lazy" />
-            <figcaption>按 ← 逐级展开分组列与多播放源列表</figcaption>
-          </figure>
-          <figure class="shot-card">
-            <img src="assets/screenshots/numeric-jump.png" alt="数字键直达换台" loading="lazy" />
-            <figcaption>数字键直达换台 · 右上角实时匹配候选频道与上下方向键选择</figcaption>
-          </figure>
-          <figure class="shot-card">
-            <img src="assets/screenshots/settings.png" alt="设置中心首页" loading="lazy" />
-            <figcaption>7 大分类设置中心与首页实时摘要</figcaption>
-          </figure>
-          <figure class="shot-card">
-            <img src="assets/screenshots/settings-playback.png" alt="播放与解码设置" loading="lazy" />
-            <figcaption>播放与解码设置 · 单频道解码覆盖、AFR、音量增益与延迟</figcaption>
-          </figure>
-          <figure class="shot-card">
-            <img src="assets/screenshots/stream-diag.png" alt="实时码流诊断" loading="lazy" />
-            <figcaption>实时码流诊断视图 · 编码格式、分辨率、解码器、DoH 与组播丢包</figcaption>
-          </figure>
-          <figure class="shot-card">
-            <img src="assets/screenshots/webui-qr.png" alt="手机扫码控制台" loading="lazy" />
-            <figcaption>手机扫码直连局域网 Web 控制台 · 多源管理与配置备份</figcaption>
-          </figure>
-          <figure class="shot-card">
-            <img src="assets/screenshots/about-updates.png" alt="关于与更新" loading="lazy" />
-            <figcaption>关于与在线更新 · 内联检查版本与一键下载安装包</figcaption>
-          </figure>
-        </div>
-        <h2>默认遥控器快捷键</h2>
-        <table>
-          <thead><tr><th>按键</th><th>全屏默认行为</th><th>说明</th></tr></thead>
-          <tbody>
-            <tr><td><code>↑</code> / <code>↓</code></td><td>上一台 / 下一台</td><td>切换频道并在底部弹出信息卡（可自定义改作打开频道抽屉）</td></tr>
-            <tr><td><code>OK</code> / <code>确认</code></td><td>呼出两段式信息栏</td><td>第 1 次看台标与节目；第 2 次或按 <code>↓</code> 展开最近频道与快捷栏（收藏 / 换源 / 画面比例 / 音轨 / 仅听音频 / 字幕 / 多画面 / 设置）</td></tr>
-            <tr><td><code>←</code></td><td>逐级打开选台抽屉</td><td>第 1 次进频道与 EPG；第 2 次进分组；第 3 次展开多播放源</td></tr>
-            <tr><td><code>→</code></td><td>一键返回上一频道</td><td>在应用内双画面（画中画）开启时自动用于「互换主副画面」</td></tr>
-            <tr><td><code>0–9</code></td><td>数字直达选台</td><td>右上角弹出实时编号联想匹配，停顿或按 OK 跳转</td></tr>
-            <tr><td><code>Back</code></td><td>逐级收起 / 双击退出</td><td>有弹窗先关闭最上层浮层；全屏双击 Back 退出应用</td></tr>
-          </tbody>
-        </table>
-        <p>所有功能均可在 <strong>「设置 → 遥控设置」</strong> 自由录制独立<strong>短按</strong>或<strong>长按</strong>实体键绑定。</p>
-      `
-    },
-    {
-      id: "sources-multicast",
+      id: "sources",
       icon: "📡",
-      title: "播放源与组播配置",
-      html: `
-        <h1>播放源格式、请求头与原生组播</h1>
-        <h2>1. 同台多线路聚合 vs 独立频道（4K 不混淆）</h2>
-        <p>在同一个 <code>#EXTINF</code> 下连续写入多个 URL，IQTV Lite 会合并为单一频道下的「线路 1/N」（支持自动容灾与手动切换）；独立编写 <code>#EXTINF</code> 的频道（即使 <code>tvg-id</code> 相同，如 4K 与普通高清）会严格保留为独立条目。</p>
-        <ul><li><strong>多线路智能竞速择优：</strong>同一频道的多条 HTTP(S) 线路会自动并发探测（最多 3 个不同主机），首个返回 2xx/206 的线路胜出并立即取消其余探测；30 分钟内出过首帧且未冷却的线路按首帧耗时直接择优、零等待起播，失败线路进入指数退避冷却，避免反复卡在坏源上。</li></ul>
-<pre><code>#EXTINF:-1 tvg-id="cctv1" group-title="央视",CCTV-1 综合
-https://cdn1.example.com/cctv1.m3u8|User-Agent=VLC
-https://cdn2.example.com/cctv1.m3u8|Referer=https://example.com/
-
-#EXTINF:-1 tvg-id="btv4k" group-title="4K频道",北京卫视4K HDR
-rtp://239.3.1.240:8000</code></pre>
-        <h2>2. HTTP 请求头生效优先级</h2>
-        <ol>
-          <li><strong>单地址后缀 <code>|</code> 参数（最高优先级）</strong>：例如 <code>https://live.example.com/a.m3u8|User-Agent=VLC&amp;Referer=https://a.com/&amp;Cookie=sid=1</code></li>
-          <li><strong><code>#EXTINF</code> / <code>#EXTVLCOPT</code> / <code>#KODIPROP</code> 行内声明</strong>：如 <code>http-user-agent</code>、<code>http-referer</code></li>
-          <li><strong>源级或全局设置</strong>：在扫码 Web 控制台「请求头」标签页配置的全局 UA 与多行自定义 Header</li>
-          <li><strong>内置兜底默认 UA</strong>：<code>VLC/3.0.20 LibVLC/3.0.20</code></li>
-        </ol>
-        <h2>3. 原生直连 RTP / UDP 组播引擎</h2>
-        <ul>
-          <li>支持直接填写原生 <code>rtp://239.x.x.x:port</code> 或 <code>udp://@239.x.x.x:port</code>（无需依赖路由器 udpxy，同时也兼容 <code>http://ip:port/rtp/...</code>）。</li>
-          <li>底层内置非阻塞独立收包线程 + <strong>4 MB 环形缓冲区</strong> + 动态 <strong>WifiLock / MulticastLock</strong>，专治内网 Wi-Fi 4K HDR 组播抖动丢包与花屏卡顿。</li>
-          <li>如果您的家庭宽带仅通过网线连接 IPTV VLAN 路由器，在支持原生组播的网络下可实现零转换开销极速换台。</li>
-        </ul>
-      `
+      title: "播放源与线路",
+      group: 1,
+      html: "<h1>播放源格式、多源管理与线路</h1>\n<p class=\"lead\">本文讲播放源怎么加、M3U 里同台多线路怎么聚合、线速怎么择优、组播直连怎么写。请求头的完整规则单独见「HTTP 请求头完全指南」。</p>\n<h2>1. 添加与管理播放源</h2>\n<ul>\n  <li>入口：设置 → 节目列表 → 节目列表管理，可手动输入 URL 或用手机 WebUI 批量维护。</li>\n  <li>每个源有独立名称、URL、EPG 地址、专属 UA 和「是否在选台列表显示」开关；至少保留 1 个可见源。</li>\n  <li>EPG 地址留空时自动从 M3U 头的 <code>x-tvg-url</code> 识别，再兜底内置默认源。</li>\n</ul>\n<h2>2. 同台多线路聚合 vs 独立频道</h2>\n<p>在同一个 <code>#EXTINF</code> 下连续写多个 URL，会合并为单一频道下的「线路 1/N」，支持自动容灾与手动切换；独立写 <code>#EXTINF</code> 的条目（即使 <code>tvg-id</code> 相同，如 4K 与普通高清）严格保持独立。</p>\n<pre><code>#EXTINF:-1 tvg-id=\"cctv1\" group-title=\"央视\",CCTV-1 综合\nhttp://cdn1.example.com/cctv1.m3u8|User-Agent=VLC\nhttp://cdn2.example.com/cctv1.m3u8|Referer=https://example.com/\n\n#EXTINF:-1 tvg-id=\"btv4k\" group-title=\"4K频道\",北京卫视4K HDR\nrtp://239.3.1.240:8000</code></pre>\n<h2>3. 线路手动切换与测速</h2>\n<ul>\n  <li>播放中打开「线路选择 / Select Source」弹窗，每行显示线路名与延迟（<code>Nms</code> / 测速中 / 超时），当前线路标注「· 当前」。</li>\n  <li>协议不同探测方式不同：<code>rtp://</code>/<code>udp://</code> 收一个组播/单播 UDP 包，<code>rtsp://</code> 做 TCP 连接探测（默认端口 554），HTTP(S) 先 HEAD、失败再取前 1KB。延迟结果缓存 10 分钟。</li>\n  <li>测速不阻塞换台：无缓存时先用默认线路立即起播，起播失败再切备用线路。</li>\n</ul>\n<h2>4. 多线路智能竞速择优</h2>\n<table>\n  <thead><tr><th>项</th><th>值</th></tr></thead>\n  <tbody>\n    <tr><td>近期健康窗口</td><td>30 分钟内出过首帧且未冷却的线路直接择优，零等待</td></tr>\n    <tr><td>并发探测</td><td>最多 3 个不同主机；<code>Range: bytes=0-4095</code> 只取前 4KB</td></tr>\n    <tr><td>探测超时</td><td>2200 ms（总超时 2500 ms）</td></tr>\n    <tr><td>胜出条件</td><td>首个返回 2xx/206 的线路胜出，立即取消其余探测</td></tr>\n    <tr><td>失败退避</td><td>30 s → 60 s → 180 s → 300 s 指数退避，避免反复卡坏源</td></tr>\n    <tr><td>健康记录上限</td><td>256 条（LRU）</td></tr>\n  </tbody>\n</table>\n<h2>5. 原生直连 RTP / UDP 组播</h2>\n<ul>\n  <li>直接写 <code>rtp://239.x.x.x:port</code> 或 <code>udp://@239.x.x.x:port</code>，无需 udpxy，也兼容 <code>http://ip:port/rtp/...</code>。</li>\n  <li>非阻塞独立收包线程 + 4 MB 环形缓冲区 + 动态 WifiLock/MulticastLock，专治 Wi-Fi 4K HDR 组播抖动。</li>\n  <li>组播丢包率可在实时诊断里看；≥15% 时错误页会提示改用有线网或开启路由器无线组播增强。</li>\n</ul>\n<h2>6. 自动更新与本地上传</h2>\n<ul>\n  <li>播放列表自动更新周期默认「启动时」，可选每 2/4/6/8/12/16/24/48/72 小时或关闭；失败按 5 分钟起倍增、30 分钟封顶退避。</li>\n  <li>手机 WebUI 可直接上传本地 M3U/TXT（≤8 MB）推送到电视离线保存并开播。</li>\n</ul>"
     },
     {
-      id: "playback-audio",
-      icon: "🎛️",
-      title: "解码策略、AFR 与音频调校",
-      html: `
-        <h1>播放解码、自动帧率与音频 DSP</h1>
-        <h2>1. 硬件优先、逐级回退解码梯队 + 单频道覆盖</h2>
-        <ul>
-          <li>默认所有频道均优先调度设备 <strong>MediaCodec 硬件解码</strong>（含对部分 Android 9 机顶盒 <code>media_codecs.xml</code> 上限误判的 4K HEVC/HDR 自动纠偏）。</li>
-          <li>若切台出现异常，8 秒看门狗自动执行「重建解码器 → 软解（含 FFmpeg 音视频扩展）」，但下一台仍自动重置回硬解，绝不污染后续 4K 频道。</li>
-          <li>在 <strong>「设置 → 播放解码 → 本频道解码」</strong> 可针对特定顽固频道记住「强制硬解」或「强制软解」，下次切入零等待立即生效。</li>
-          <li>老旧盒子切换 4K 频道出现短暂花屏/绿屏，可开启 <strong>4K 切台防花屏</strong>。</li>
-        </ul>
-        <h2>2. 自动帧率匹配（AFR / Auto Frame Rate）</h2>
-        <p>国内直播常混合 <code>25fps</code>（1080i50 卫视）与 <code>50fps</code>（4K HDR）流。开启 <strong>「自动帧率匹配 (AFR)」</strong> 后：</p>
-        <ul>
-          <li>在流帧率稳定 <strong>1,200 ms</strong> 后才向显示设备请求切换最匹配的刷新率（优先 1:1 匹配如 23.976Hz，或精确整数倍如 <code>25fps → 50Hz</code>），不会因快速按上下键导致 HDMI 频繁黑屏。</li>
-          <li>始终保持当前分辨率，绝不擅自把 4K 降回 1080p；退出全屏或关闭开关自动恢复电视默认模式。</li>
-        </ul>
-        <h2>3. 分设备音频延迟（±500ms）与 150% 响度增益</h2>
-        <ul>
-          <li>通过零额外第三方依赖的原生 Media3 <code>AudioSyncBoostProcessor</code> 实现。</li>
-          <li>自动识别当前音频输出路由（<strong>本机扬声器 / 蓝牙音频 / HDMI 功放</strong>），各自独立记忆 <code>-500ms ~ +500ms</code> 音画同步延迟。</li>
-          <li>提供 <code>100% ~ 150%</code> 软限幅人声增益（避免破音爆音）；处于默认 <code>0ms / 100%</code> 时处理器完全旁路，<strong>0 CPU 与 0 内存分配开销</strong>。</li>
-        </ul>
-        <h2>4. HDMI / eARC 源码直通与音频解码器偏好</h2>
-        <ul>
-          <li>在 <strong>「设置 → 播放解码 → 音频直通 (Passthrough)」</strong> 可选择<strong>自动 / 强制直通 (HDMI/eARC) / 关闭 (PCM 解码)</strong>：强制直通时把 AC-3 / E-AC-3 / Atmos / DTS / TrueHD 原始码流交给功放或回音壁解码，此时音量增益与音画延迟不生效。</li>
-          <li><strong>「设置 → 播放解码 → 音频解码」</strong> 可指定非直通状态下的 PCM 解码优先级（自动 / 软件 FFmpeg / 系统 MediaCodec）；「自动」为系统优先、不支持的格式回退 FFmpeg。</li>
-          <li>针对部分 TS 源里 AC-3 帧长度字段错乱导致的杂音/无声，已加入 AC-3 帧重同步逻辑，配合精准码率查询避免误判损坏帧。</li>
-        </ul>
-        <h2>5. 纯音频收听与多画面</h2>
-        <ul>
-          <li>在信息卡快捷栏点击 <strong>「仅听音频」</strong> 可直接禁用视频轨解码并显示熄画电台提示卡，省电防电视烧屏。</li>
-          <li>点击 <strong>「多画面」</strong> 可在右下角同屏监看第二个频道，按 <code>→</code> 一键互换大小窗。</li>
-        </ul>
-      `
+      id: "epg",
+      icon: "📅",
+      title: "EPG 节目单",
+      group: 1,
+      html: "<h1>EPG 节目单与时区纠偏</h1>\n<p class=\"lead\">EPG 显示节目预告、支撑「接下来」与回看。本文讲 EPG 从哪来、时区怎么调、缓存保留多久、节目单列怎么用。</p>\n<h2>1. EPG 源从哪来</h2>\n<p>生效顺序：<strong>手动配置的 EPG 地址 → 播放列表 <code>#EXTM3U</code> 头的 <code>x-tvg-url</code> 自动识别 → 内置兜底 <code>https://epg.laobaitv.net</code></strong>。主源下载失败时会回退到内置兜底源（已是兜底源或已有缓存则直接报错）。</p>\n<ul>\n  <li>手动配置入口：添加/编辑播放源时填写 EPG 地址；留空即自动识别。</li>\n  <li>下载上限 32 MiB，解析走原生层（gzip / XMLTV），写入 SQLite 索引。</li>\n</ul>\n<h2>2. 时区偏移怎么调（重点）</h2>\n<p>路径：设置 → 节目预告 → 节目预告策略 → <strong>EPG 时区偏移 / EPG Timezone Offset</strong>。</p>\n<table>\n  <thead><tr><th>项</th><th>值</th></tr></thead>\n  <tbody>\n    <tr><td>默认值</td><td>0（不偏移）</td></tr>\n    <tr><td>可选档位</td><td>-720 / -480 / -240 / -120 / -60 / -30 / 0 / 30 / 60 / 120 / 240 / 480 / 720 分钟（±12 小时）</td></tr>\n    <tr><td>正值含义</td><td>节目显示时间整体 +N 分钟，并用「现在 − N 分钟」匹配原始时段；负值反向</td></tr>\n    <tr><td>影响范围</td><td>只改查询与展示，不改入库；「接下来」窗口 6 小时</td></tr>\n    <tr><td>生效时机</td><td>选完立即生效，无需重新下载或重解析 XMLTV</td></tr>\n  </tbody>\n</table>\n<div class=\"callout\"><strong>什么时候用：</strong>节目单时间整体比实际快/慢固定小时数时，用此偏移对齐。想临时看后面时段的节目也可用它平移。</div>\n<h2>3. 缓存与保留天数</h2>\n<ul>\n  <li>数据库 <code>epg_index_v2.db</code>，三张表 meta / aliases / programs + 两个索引；冷启只载入别名索引（目标 &lt;20ms、&lt;1MB），换台毫秒级查表。</li>\n  <li>保留天数默认 7 天，可选 1/3/5/7/14/21 天（路径：设置 → 节目预告 → 节目预告策略 → 保存之前节目预告的天数）。同源更新只删过期与重叠，换源全清。</li>\n  <li>频道名归一化会把 CCTV / 央视 / 套数 / 画质后缀等做别名匹配，解决播放列表与 EPG 频道对不上的问题。</li>\n</ul>\n<h2>4. 节目单列怎么用</h2>\n<p>在选台抽屉的「节目 / Programs」列查看当天节目，方向键上下选节目，OK 的行为：</p>\n<ul>\n  <li>已播完 → 进入回看；进行中 → 切到该频道；未播 → 提示「该节目尚未播出」；不支持回看 → 提示「当前频道不支持回看」。</li>\n  <li>→ 展开日期列切换不同日期；← 收起回频道列。</li>\n  <li>回看中原生按键：← 快退、→ 快进、OK/↑/↓ 显示信息、Back 返回直播。</li>\n</ul>\n<h2>5. 更新频率</h2>\n<p>设置 → 节目预告 → 节目预告策略 → 更新频率，默认「启动时」；可选每 2/4/8/16/24/48/72 小时（EPG 比播放列表少 H6/H12 两档）。另有「节目列表更改时更新」开关（默认开），保存新源时顺带刷新 EPG。可点「立即更新节目预告」手动刷新。</p>"
     },
     {
-      id: "network-epg",
+      id: "remote",
+      icon: "🎮",
+      title: "遥控器与按键",
+      group: 1,
+      html: "<h1>遥控器按键、自定义绑定与搜台</h1>\n<p class=\"lead\">IQTV Lite 是遥控器优先设计。本文给出全部默认按键、可绑定的功能、搜台/数字直达/最近观看/信息卡的用法。</p>\n<h2>1. 默认按键</h2>\n<table>\n  <thead><tr><th>按键</th><th>短按</th><th>长按</th></tr></thead>\n  <tbody>\n    <tr><td>↑ / ↓</td><td>上一个 / 下一个频道</td><td>—</td></tr>\n    <tr><td>OK</td><td>显示信息卡</td><td>—</td></tr>\n    <tr><td>←</td><td>打开频道列表（选台抽屉）</td><td>—</td></tr>\n    <tr><td>→</td><td>切换上一频道</td><td>—</td></tr>\n    <tr><td>Back</td><td>逐层收起；播放器内双击（2 秒内）退出</td><td>返回直播</td></tr>\n    <tr><td>0–9</td><td>数字直达输入频道号</td><td>—</td></tr>\n    <tr><td>搜索键（KEY_SEARCH）</td><td>打开搜索弹窗</td><td>—</td></tr>\n    <tr><td>频道 +/-（实体键 166/167）</td><td>上/下一个频道（可在设置关闭）</td><td>—</td></tr>\n  </tbody>\n</table>\n<h2>2. 自定义按键绑定</h2>\n<p>路径：设置 → 遥控设置 → 功能按键指定。可为每个功能分别指定短按/长按键，或清除绑定。可绑定功能共 12 项：上一个/下一个频道、打开频道列表、搜索频道、打开设置、显示信息卡、最近观看、切换上一频道、返回直播、快退、快进、退出应用。</p>\n<ul>\n  <li>进入「指定短按/长按」后按遥控器任意键即绑定（按 Back 取消）；若该键已被其他功能占用会自动移除旧绑定。</li>\n  <li>快捷预设：上下键（换台 / 呼出频道列表）、OK 键（显示信息卡 / 打开频道列表）、数字键（直接跳台 / 需按 OK 确认）、频道 +/- 键开关。</li>\n  <li>设置入口默认无独立快捷键，统一从 OK 信息卡的齿轮进入；可把彩键/MENU 绑成「打开设置」。</li>\n  <li>「恢复默认遥控配置」回到出厂映射；「重置全部自定义映射」只清自定义绑定。</li>\n</ul>\n<h2>3. 搜索弹窗</h2>\n<ul>\n  <li>打开：默认按搜索键；或在遥控设置里把任意键绑成「搜索频道」。</li>\n  <li>支持<strong>拼音首字母</strong>（如 <code>bjws</code>→北京卫视、<code>hnws</code>→湖南卫视、<code>cctv5</code>）、台名、台号匹配，按分数排序。</li>\n  <li>遥控器数字键直接输台号，字母通过屏幕 6×6 键盘按 OK 输入；退格/清空可用；Back 关闭。</li>\n</ul>\n<h2>4. 数字直达</h2>\n<table>\n  <thead><tr><th>项</th><th>值</th></tr></thead>\n  <tbody>\n    <tr><td>最大位数</td><td>6 位</td></tr>\n    <tr><td>超时</td><td>3 秒无输入后提交</td></tr>\n    <tr><td>直接跳台模式</td><td>超时自动跳到输入号码</td></tr>\n    <tr><td>需 OK 确认模式</td><td>超时只清屏，需按 OK 才跳</td></tr>\n    <tr><td>OK</td><td>两种模式都立即跳转</td></tr>\n  </tbody>\n</table>\n<h2>5. 最近观看</h2>\n<ul>\n  <li>最多 10 条，按频道组去重（同台切线路不新增），最新在前；默认无按键绑定，需在遥控设置里把某键绑为「最近观看」。</li>\n  <li>弹窗显示「台号. 台名」，当前台高亮，可清空历史。</li>\n  <li>「切换上一频道」（→ 默认）跳到最近一条与当前不同的频道。</li>\n</ul>\n<h2>6. 信息卡两段式 OK</h2>\n<p>设置 → 外观 → 信息卡 OK 行为，默认「两段式」：第一次 OK 出信息卡，第二次 OK 进入最近观看快切条；「直达」模式一次 OK 即聚焦快切条。聚焦态：OK 切台、←/→ 移动、↑ 或 Back 退聚焦。信息卡右上角显示分辨率 &gt; 帧率 &gt; 声道，下方是技术行、节目行、时间行与「← 频道列表 / → 设置」提示。信息面板消失时间默认 5 秒（3/5/8/12/15 秒可选）。</p>\n<h2>7. 选台抽屉逐级展开</h2>\n<p>按 ← 打开，焦点在频道列，以当前播放台定位。列顺序：播放源 → 分组 → 频道 → 节目 → 日期。核心按键：</p>\n<table>\n  <thead><tr><th>当前列</th><th>OK</th><th>→</th><th>←</th></tr></thead>\n  <tbody>\n    <tr><td>频道</td><td>选中切台（抽屉保持打开）</td><td>进入节目列</td><td>逐级展开分组列，再向左展开播放源列</td></tr>\n    <tr><td>分组</td><td>收起回到频道列</td><td>回频道列</td><td>展开播放源或关闭抽屉</td></tr>\n    <tr><td>播放源</td><td>切换播放源</td><td>收起进分组</td><td>关闭抽屉</td></tr>\n    <tr><td>节目</td><td>回看/切台/提示</td><td>展开日期列</td><td>收起回频道列</td></tr>\n  </tbody>\n</table>\n<p>抽屉内按 0 一键滚回当前播放频道；单次 Back 关整个抽屉。设有「全部 / 收藏夹 / 普通分组」三类，收藏可在频道列用 MENU/BBOOKMARK 键切换。</p>\n<h2>8. Back 键分层与休眠</h2>\n<p>Back 按优先级逐层处理：更新弹窗 → 搜索 → 字幕 → 音频 → 最近 → 线路框 → 频道抽屉 → 设置二级 → 设置一级 → 信息卡聚焦 → 信息卡 → 画中画 → 回看 → 播放器（双击退出，由通用页「双击返回键退出」开关控制，默认开）。</p>\n<p>休眠定时：设置 → 通用 → 启动与系统 → 定时休眠关闭，可选 0/15/30/45/60/90/120 分钟，默认关；到点退出播放器（进程内状态，重启归零）。</p>"
+    },
+    {
+      id: "decoding",
+      icon: "▶️",
+      title: "解码与缓冲",
+      group: 2,
+      html: "<h1>解码梯队、缓冲与 4K 防花屏</h1>\n<p class=\"lead\">设置 → 播放解码 → 解码与缓冲。本文讲硬件优先解码梯队、单频道覆盖、缓冲档位与 4K 切台防花屏。</p>\n<h2>1. 硬件优先逐级回退解码梯队</h2>\n<p>播放器用「硬件优先 → 重建 → 软解 → 放弃」四级梯队，按频道记账、每次切台重置，不循环：</p>\n<table>\n  <thead><tr><th>级别</th><th>触发</th><th>行为</th></tr></thead>\n  <tbody>\n    <tr><td>Tier 1 硬解优先</td><td>默认</td><td>优先 MediaCodec 硬解，修正固件 profileLevel / Android 9 media_codecs.xml 误判导致的 4K HEVC 黑屏；失败自动顺位回退</td></tr>\n    <tr><td>Tier 2 重建</td><td>8 秒无首帧</td><td>释放并重建播放器，让解码器真正创建一次，重播同一地址</td></tr>\n    <tr><td>Tier 3 软解</td><td>再次 8 秒无首帧</td><td>以软件/FFmpeg 解码重建；无能力软解时回退硬解顺序，避免锁死 CPU</td></tr>\n    <tr><td>Tier 4 放弃</td><td>第三次 8 秒无首帧</td><td>清屏并持久显示「该频道暂不可播」；组播丢包 ≥15% 时提示改用有线网</td></tr>\n  </tbody>\n</table>\n<h2>2. 单频道解码覆盖</h2>\n<p>设置 → 播放解码 → 本频道解码：跟随全局 / 仅此频道强制硬解 / 仅此频道强制软解。按频道组 key 或 URL 记忆，最多 128 条（LRU）。「强制硬解」即使失败也不降级，「强制软解」切入即用软解免等待；下次切台自动重置，不污染后续频道。</p>\n<h2>3. 缓冲大小</h2>\n<p>设置 → 播放解码 → 缓冲大小，默认「快（300ms）」；可选均衡（400ms）、稳（500ms）。300ms 切台最快，500ms 适合弱网或 4K 抗抖。</p>\n<h2>4. 视频解码器偏好</h2>\n<p>设置 → 播放解码 → 视频解码器：硬件解码（默认）/ 软件解码。选软解时走 Tier 3 软解路径。配合高级优化里的「预连接相邻频道」「组播预热」可进一步优化换台（默认均关，限流源建议关闭）。</p>\n<h2>5. 4K 切台防花屏</h2>\n<p>设置 → 播放解码 → 4K 切台防花屏，默认关。开启后，切到标题/分组含 4K/UHD/2160/8K 或实际分辨率 ≥2560×1440 的频道时先重建播放器，清理旧解码器残留帧，消除花屏/绿屏。仅在确有此问题时开启。</p>\n<h2>6. 码流兼容模式（排障用）</h2>\n<p>设置 → 播放解码 → 高级优化 → 码流兼容模式，默认关闭。仅当个别频道「只出声不出画」或卡死时尝试，含 E1 TS 搜索 4MB、E2 系统 HTTP 源、E3 禁用字幕注入、时间轴修复等档位，下次切台生效。</p>"
+    },
+    {
+      id: "audio-picture",
+      icon: "🔊",
+      title: "音频与画面",
+      group: 2,
+      html: "<h1>AFR、音频直通、画面比例与多画面</h1>\n<p class=\"lead\">设置 → 播放解码 → 音轨与字幕 / 高级优化。本文讲自动帧率匹配、音量增益与延迟、eARC 直通、解码器偏好、字幕音轨、画面比例和多画面。</p>\n<h2>1. 自动帧率匹配 AFR</h2>\n<p>设置 → 播放解码 → 自动帧率匹配 (AFR)，默认关。开启后：</p>\n<ul>\n  <li>等片源帧率稳定 <strong>1,200 ms</strong> 才切换刷新率，避免快速换台 HDMI 黑屏。</li>\n  <li>按同分辨率候选匹配 1x~5x 整数倍（25fps→50Hz、29.97→59.94Hz），优先精确 1x 与当前模式以减少 blanking，绝不降分辨率。</li>\n  <li>帧率来源优先格式声明，否则从实际渲染帧间隔推断，再兜底 25fps。诊断面板显示 AFR 状态与目标 Hz。</li>\n</ul>\n<h2>2. 音量增益与音画延迟</h2>\n<table>\n  <thead><tr><th>项</th><th>默认</th><th>可选</th></tr></thead>\n  <tbody>\n    <tr><td>音量增益</td><td>关闭（100%）</td><td>100/110/120/135/150%，软限幅 PCM 增益，100% 时零 DSP 开销</td></tr>\n    <tr><td>音画延迟</td><td>0 ms</td><td>-500 ~ +500 ms（步进档位）；按本机扬声器/蓝牙/HDMI 功放三条路由独立记忆</td></tr>\n  </tbody>\n</table>\n<p>正值=声音快时延迟音频，负值=声音慢时提前音频。输出路由自动检测：蓝牙优先于 HDMI，否则扬声器。</p>\n<h2>3. HDMI / eARC 源码直通（Audio Passthrough）</h2>\n<table>\n  <thead><tr><th>模式</th><th>行为</th></tr></thead>\n  <tbody>\n    <tr><td>自动 / Auto（默认）</td><td>跟随功放/回音壁能力自动决定直通或解码为 PCM；音量增益与延迟可用</td></tr>\n    <tr><td>强制直通 (HDMI/eARC)</td><td>把 AC-3 / E-AC-3 / Atmos / DTS / TrueHD 原始码流交给外部设备解码；<strong>此时音量增益与音画延迟失效</strong></td></tr>\n    <tr><td>关闭 (PCM 解码)</td><td>强制本机解码输出 PCM，适合兼容性排查或需要增益/延迟时</td></tr>\n  </tbody>\n</table>\n<h2>4. 音频解码器偏好</h2>\n<p>设置 → 播放解码 → 音频解码，仅非直通时生效：自动（系统优先，不支持回退 FFmpeg，默认）/ 软件解码 FFmpeg（多声道或冷门格式优先）/ 系统解码（仅 MediaCodec）。强制直通下不会用 FFmpeg 抢先解成 PCM。</p>\n<h2>5. 音轨与字幕</h2>\n<ul>\n  <li><strong>音轨选择：</strong>打开「音轨选择」弹窗，第一行「自动」，其后按 编码/声道/语言 列出可用轨；只列当前解码器支持的轨并去重。</li>\n  <li><strong>字幕：</strong>「默认加载字幕」默认开；「首选字幕语言」可选自动/中文/英文。字幕弹窗第一行「关闭字幕」，其后列内置 TEXT 轨；匹配不到首选语言时取第一条。</li>\n</ul>\n<h2>6. 画面比例</h2>\n<p>设置 → 播放解码 → 默认画面比例，默认「适应屏幕 / Fit」；可选铺满裁剪 / Fill、拉伸全屏 / Stretch。播放快捷栏「本台画面比例」可只覆盖当前频道，再按到与全局相同即恢复跟随全局。</p>\n<h2>7. 多画面与仅听音频</h2>\n<table>\n  <thead><tr><th>功能</th><th>行为</th></tr></thead>\n  <tbody>\n    <tr><td>多画面 / Multi-view</td><td>应用内双台画中画，右下角小窗；→ 互换主副画面，双击 Back 退出；解码通道不足时自动退出。辅助画面静音、不加载字幕</td></tr>\n    <tr><td>仅听音频 / Audio Only</td><td>关闭视频轨，熄画听广播/新闻省电防烧屏；再点「恢复画面」即可切回</td></tr>\n    <tr><td>Home 键切换系统画中画</td><td>设置 → 通用，默认关（系统级 PiP，不同于应用内多画面）</td></tr>\n    <tr><td>播放器时钟显示</td><td>设置 → 外观，右上角 HH:mm HUD，跟随系统时间</td></tr>\n  </tbody>\n</table>"
+    },
+    {
+      id: "headers",
+      icon: "🔑",
+      title: "HTTP 请求头完全指南",
+      group: 3,
+      html: "<h1>HTTP 请求头完全指南</h1>\n<p class=\"lead\">很多直播源需要携带 <code>User-Agent</code>、<code>Referer</code>、<code>Origin</code>、<code>Cookie</code> 等 HTTP 请求头才能播放。IQTV Lite 支持四种写法，并规定了严格的生效优先级。本文把所有格式、位置、优先级和示例一次讲清。</p>\n\n<div class=\"callout warn\">\n  <strong>一条原则先记住：</strong>越靠近播放地址、越具体的设置，优先级越高。<code>URL | 参数</code> 最强，全局兜底最弱。同名 Header 高优先级会覆盖低优先级。\n</div>\n\n<h2>1. 四种配置位置与优先级</h2>\n<table>\n  <thead><tr><th>优先级</th><th>配置位置</th><th>作用范围</th><th>写法示例</th></tr></thead>\n  <tbody>\n    <tr><td><strong>① 最高</strong></td><td>播放 URL 后 <code>|</code> 参数</td><td>单条线路</td><td><code>...m3u8|User-Agent=VLC&Referer=https://a.com/</code></td></tr>\n    <tr><td>②</td><td><code>#EXTINF</code> / <code>#EXTVLCOPT</code> / <code>#KODIPROP</code> 行内属性</td><td>单个频道</td><td><code>http-referer=\"https://a.com/\"</code></td></tr>\n    <tr><td>③</td><td>播放源专属 UA / 全局自定义 Header</td><td>整个源 / 全局</td><td>手机 WebUI 或设置里填写</td></tr>\n    <tr><td>④ 最低</td><td>内置默认 UA</td><td>兜底</td><td><code>VLC/3.0.20 LibVLC/3.0.20</code></td></tr>\n  </tbody>\n</table>\n<p>合并顺序是「先铺低优先级、再用高优先级覆盖同名项」。最终 UA 的取舍：<strong>频道级 UA → 全局自定义 UA → 全局 UA 输入框 → 默认兜底</strong>；Referer 同样是频道级覆盖全局。</p>\n\n<h2>2. 写法一：URL 后 <code>|</code> 参数（最高优先）</h2>\n<p>直接在播放地址后拼接 <code>|</code>，多个 Header 用 <code>&amp;</code> 或 <code>;</code> 分隔，值支持 URL 编码（如 <code>%20</code> 代表空格），外层引号会被自动去掉。</p>\n<pre><code>http://live.example.com/c.m3u8|User-Agent=VLC&amp;Referer=https://example.com/&amp;Origin=https://example.com&amp;Cookie=sid=123\nrtp://239.1.2.3:8000|User-Agent=VLC</code></pre>\n<ul>\n  <li><code>User-Agent=VLC</code> 会自动展开成完整的 <code>VLC/3.0.20 LibVLC/3.0.20</code>，这是官方简写。</li>\n  <li>分号也能分隔：<code>|User-Agent=VLC;Referer=https://a.com/</code>。</li>\n  <li>URL 里带 <code>|</code> 时，播放器真正请求的干净地址是 <code>|</code> 之前的部分。</li>\n</ul>\n\n<h2>3. 写法二：M3U 行内属性（单频道）</h2>\n<p>在 <code>#EXTINF</code> 行（逗号之前）或 <code>#EXTVLCOPT:</code> / <code>#KODIPROP:</code> 行声明。支持的属性名见下表，大小写不敏感：</p>\n<table>\n  <thead><tr><th>属性名</th><th>别名（等价）</th><th>对应 Header</th></tr></thead>\n  <tbody>\n    <tr><td><code>http-user-agent</code></td><td><code>user-agent</code></td><td>User-Agent</td></tr>\n    <tr><td><code>http-referer</code></td><td><code>http-referrer</code> / <code>referer</code> / <code>referrer</code></td><td>Referer</td></tr>\n    <tr><td><code>http-origin</code></td><td><code>origin</code></td><td>Origin</td></tr>\n    <tr><td><code>http-cookie</code></td><td><code>cookie</code></td><td>Cookie</td></tr>\n  </tbody>\n</table>\n<pre><code>#EXTINF:-1 http-user-agent=\"VLC\" http-referer=\"https://a.com/\" group-title=\"央视\",CCTV-1\nhttp://live.example.com/c1.m3u8\n\n#EXTVLCOPT:http-referrer=https://a.com/\n#EXTVLCOPT:http-user-agent=VLC\nhttp://live.example.com/c2.m3u8\n\n#KODIPROP:inputstream.adaptive.stream_headers=Referer=https://a.com/&amp;Origin=https://a.com\nhttp://live.example.com/c3.m3u8</code></pre>\n\n<h2>4. 写法三：APTV / 第三方 <code>http-header</code> blob（重点）</h2>\n<p>很多 APTV 风格订阅把多个 Header 打包进一个 <code>http-header</code> 属性。IQTV Lite 原生支持，键值既可用 <code>=</code> 也可用 <code>:</code> 分隔，多个条目用 <code>&amp;</code>、<code>;</code> 或换行分开，值里的 <code>%</code> 编码会自动 URL 解码。</p>\n<pre><code>#EXTINF:-1 http-header=\"User-Agent=VLC&amp;Referer=https://a.com/&amp;Origin=https://a.com\" group-title=\"卫视\",卫视高清\nhttp://live.example.com/c.m3u8\n\n#EXTINF:-1 http-header=\"User-Agent: VLC; Referer: https://a.com/\" ,频道B\nhttp://live.example.com/b.m3u8</code></pre>\n<ul>\n  <li>属性名 <code>http-header</code> 和 <code>http-headers</code> 都认。</li>\n  <li>blob 内的键会走同一套别名归一化（<code>ua</code> → <code>User-Agent</code>、<code>http-referer</code> → <code>Referer</code> 等）。</li>\n  <li>如果同一频道既写了 <code>http-header</code> blob 又写了 URL <code>|</code> 参数，<code>|</code> 参数优先。</li>\n</ul>\n\n<h2>5. 写法四：全局自定义 Header / 源专属 UA</h2>\n<p>适合「所有频道都要带同一组 Header」的场景，例如统一的 Referer 防盗链。</p>\n<ul>\n  <li><strong>电视端：</strong>设置 → 通用 → 手机扫码管理与备份，或设置里的「全局请求头」条目，进入「手动编辑」。</li>\n  <li><strong>手机端：</strong>扫码打开局域网 WebUI → <strong>请求头</strong> 标签页。</li>\n  <li><strong>格式：</strong>每行一条 <code>Header-Name: Value</code>（<code>=</code> 也接受），<code>#</code> 开头为注释行。支持 Referer、Origin、Cookie、Authorization、X-Forwarded-For 等任意头。</li>\n</ul>\n<pre><code>Referer: https://api.example.com/\nOrigin: https://example.com\nAccept-Language: zh-CN,zh;q=0.9\nAuthorization: Bearer xxxxxx</code></pre>\n<p><strong>源专属 UA：</strong>在 WebUI「播放源」标签给某个源单独填 User-Agent，留空则跟随全局设置。加载播放源列表本身（拉取 M3U 文件）时应用的是「源专属 UA → 全局 UA → 默认 UA」加全局自定义 Header，和播放单条频道的合并顺序一致。</p>\n\n<h2>6. 别名归一化对照表</h2>\n<p>为了避免各种订阅写法对不上，以下写法都会被统一成标准 Header 名：</p>\n<table>\n  <thead><tr><th>标准名</th><th>可识别的别名</th></tr></thead>\n  <tbody>\n    <tr><td><code>User-Agent</code></td><td><code>user-agent</code>、<code>http-user-agent</code>、<code>ua</code></td></tr>\n    <tr><td><code>Referer</code></td><td><code>referer</code>、<code>referrer</code>、<code>http-referer</code>、<code>http-referrer</code></td></tr>\n    <tr><td><code>Origin</code></td><td><code>origin</code>、<code>http-origin</code></td></tr>\n    <tr><td><code>Cookie</code></td><td><code>cookie</code>、<code>http-cookie</code></td></tr>\n    <tr><td><code>Authorization</code></td><td><code>authorization</code></td></tr>\n    <tr><td><code>X-Forwarded-For</code></td><td><code>x-forwarded-for</code></td></tr>\n  </tbody>\n</table>\n<p>其余 Header 名原样保留（大小写按你填写的写法）。</p>\n\n<h2>7. 多线路竞速时 Header 怎么用</h2>\n<p>同一频道有多条 HTTP(S) 线路时会并发探测（详见「多线路智能竞速」）。探测请求用 <code>Range: bytes=0-4095</code> 只取头部几 KB，Header 合并顺序与正式播放一致：<strong>全局自定义 Header → User-Agent（频道级优先）→ 频道 Referer → 频道自定义 Header 覆盖同名项</strong>。因此只要 Header 写对，竞速和正式播放表现一致。</p>\n\n<h2>8. 排错清单</h2>\n<table>\n  <thead><tr><th>现象</th><th>排查方向</th></tr></thead>\n  <tbody>\n    <tr><td>403 / 空白但浏览器能播</td><td>确认 Referer / Origin 是否和源站要求一致，优先用 URL <code>|</code> 写法验证</td></tr>\n    <tr><td>全局 Header 没生效</td><td>频道级是否写了同名 Header 覆盖；保存后切台才生效</td></tr>\n    <tr><td>Header 里有中文或空格乱码</td><td>值做 URL 编码，或在 WebUI 里直接填原文（内部按 UTF-8 处理）</td></tr>\n    <tr><td>改了 Header 没变化</td><td>切一次台或重开播放器触发重新加载；诊断面板可看「请求头」实际值</td></tr>\n  </tbody>\n</table>\n<p>随时可在「实时码流诊断」里查看当前频道的「请求头」一行，确认最终生效值。</p>"
+    },
+    {
+      id: "network",
       icon: "🌐",
-      title: "DoH、双栈优先与 EPG 偏移",
-      html: `
-        <h1>网络优先级、加密 DNS (DoH) 与 EPG 节目单</h1>
-        <h2>1. IPv6 / IPv4 双栈优先级</h2>
-        <p>默认采用 <strong>IPv6 优先（自动回退 IPv4）</strong>，也可在「设置 → 通用 → 网络协议优先级」或手机 Web 控制台切为「IPv4 优先」。无论何种偏好，主栈失败均可无缝连接备用协议栈地址。</p>
-        <h2>2. 内置零依赖 RFC 8484 加密 DNS (DoH)</h2>
-        <p>针对部分地区运营商本地 DNS 劫持或污染导致公网播放源 / 台标 / EPG 域名无法解析的问题，在 <strong>「设置 → 通用 → 加密 DNS (DoH)」</strong> 或手机端「显示播放」中可选：</p>
-        <table>
-          <thead><tr><th>模式选项</th><th>说明</th><th>适用场景</th></tr></thead>
-          <tbody>
-            <tr><td><strong>系统默认（默认）</strong></td><td>直接调用系统 DNS 解析，零额外 HTTPS 请求</td><td>内网组播源、普通正常网络、最低首播延迟</td></tr>
-            <tr><td><strong>阿里 DoH</strong></td><td><code>https://dns.alidns.com/dns-query</code> (223.5.5.5)</td><td>国内宽带 DNS 污染、域名直播源解析失败时推荐</td></tr>
-            <tr><td><strong>腾讯 DoH</strong></td><td><code>https://doh.pub/dns-query</code> (DNSPod)</td><td>国内多运营商 BGP 加速、备用 DoH 防劫持</td></tr>
-            <tr><td><strong>Cloudflare DoH</strong></td><td><code>https://cloudflare-dns.com/dns-query</code> (1.1.1.1)</td><td>海外自建源或国际线路解析</td></tr>
-          </tbody>
-        </table>
-        <div class="callout">
-          <strong>设计细节：</strong>内置 RFC 8484 二进制报文编解码，带 <strong>256 条 TTL 缓存</strong>；遇到纯 IP 地址、<code>localhost</code>、<code>.local</code> / <code>.lan</code> 等内网主机名会自动跳过 DoH，且 DoH 超时（2.5s）会自动无感回退系统 DNS，绝不卡死播放。
-        </div>
-        <h2>3. SQLite EPG 与 ±12 小时时区偏移</h2>
-        <ul>
-          <li>XMLTV 节目单异步流式解析并写入本地 <code>epg_index_v2.db</code> 索引库，首帧渲染前零阻塞，上千台换台查询仅需毫秒级。</li>
-          <li>部分第三方节目单可能带有 UTC 或海外时区偏移。前往 <strong>「设置 → 节目预告 → EPG 时区偏移」</strong>（或手机 Web 控制台）即可调节 <code>-12 小时 ~ +12 小时</code>，SQL 查询窗口实时偏移生效，无需重新下载或重写数据库。</li>
-        </ul>
-      `
+      title: "网络与加密 DNS",
+      group: 3,
+      html: "<h1>IPv6/IPv4 优先级与 DoH 加密 DNS</h1>\n<p class=\"lead\">设置 → 通用 → 网络与备份。本文讲双栈优先级、DoH 四种模式与端点、失败回退。</p>\n<h2>1. IP 协议优先级</h2>\n<table>\n  <thead><tr><th>模式</th><th>行为</th></tr></thead>\n  <tbody>\n    <tr><td>IPv6 优先（默认）</td><td>优先 IPv6，不可用时自动回退 IPv4</td></tr>\n    <tr><td>IPv4 优先</td><td>优先 IPv4，不可用时自动回退 IPv6</td></tr>\n  </tbody>\n</table>\n<p>该设置控制 DNS 查询顺序（AAAA / A）与最终连接地址排序，且保留次选地址族以支持连接失败时无缝回退。无按域名单独覆盖的开关。切换后播放页立即提示。</p>\n<h2>2. 加密 DNS（DoH）</h2>\n<table>\n  <thead><tr><th>模式</th><th>端点</th><th>场景</th></tr></thead>\n  <tbody>\n    <tr><td>系统默认（默认）</td><td>系统解析器</td><td>纯内网与家庭宽带，最低延迟</td></tr>\n    <tr><td>阿里 DoH</td><td><code>https://dns.alidns.com/dns-query</code></td><td>国内防 DNS 污染</td></tr>\n    <tr><td>腾讯 DoH</td><td><code>https://doh.pub/dns-query</code></td><td>国内多线高可用</td></tr>\n    <tr><td>Cloudflare DoH</td><td><code>https://cloudflare-dns.com/dns-query</code></td><td>海外流</td></tr>\n  </tbody>\n</table>\n<ul>\n  <li>端点不可自定义；走 RFC 8484（POST <code>application/dns-message</code>）。</li>\n  <li>256 条 TTL 缓存（30s~300s）；IP 字面量、localhost、<code>.local/.lan/.internal</code> 自动绕过 DoH。</li>\n  <li>DoH 失败静默回退系统 DNS，无用户可见错误；诊断面板显示 <code>hit=/fb=</code> 命中/回退计数。</li>\n</ul>\n<h2>3. 什么时候调</h2>\n<ul>\n  <li>国内源被 DNS 污染或解析慢 → 阿里/腾讯 DoH。</li>\n  <li>海外源 → Cloudflare DoH + IPv6 优先。</li>\n  <li>纯内网源、组播 → 系统默认 + IPv6 优先，延迟最低。</li>\n</ul>"
     },
     {
-      id: "webui-diag",
+      id: "webui",
+      icon: "📱",
+      title: "手机 WebUI",
+      group: 3,
+      html: "<h1>手机扫码局域网 WebUI</h1>\n<p class=\"lead\">用手机浏览器管理局播放源、请求头、显示播放、遥控映射、备份与诊断。无需 PIN，但仅限同一局域网。</p>\n<h2>1. 怎么打开</h2>\n<ul>\n  <li>入口：设置 → 通用 → 网络与备份 → <strong>手机扫码管理与备份</strong>；也可在播放源管理、单源详情、全局 Header 页点扫码入口。首次使用页直接展示二维码。</li>\n  <li>没有独立开关：进入该页面即启动服务，离开即停止。手机与电视需在<strong>同一 Wi-Fi / 局域网</strong>。</li>\n  <li>扫码或浏览器打开 <code>http://&lt;电视局域网IP&gt;:&lt;端口&gt;/</code>；正式端口依次尝试 18080 / 18081 / 19090 / 28080 / 8080。</li>\n</ul>\n<div class=\"callout warn\"><strong>安全提示：</strong>WebUI 无密码鉴权，同一网段任何设备访问该端口都可读写配置与备份。仅在可信家庭网络使用。</div>\n<h2>2. 四个标签页能做什么</h2>\n<table>\n  <thead><tr><th>标签</th><th>主要功能</th></tr></thead>\n  <tbody>\n    <tr><td><strong>播放源 Sources</strong></td><td>新增/编辑/删除多播放源、切换并播放、控制「选台列表显示」、上传本地 M3U/TXT（≤8MB）、手机搜台推送、手动刷新列表/EPG</td></tr>\n    <tr><td><strong>请求头 Headers</strong></td><td>全局 UA（含 VLC/aliplayer/APTV/Chrome 快捷值）、全局自定义 Header、优先级规则说明</td></tr>\n    <tr><td><strong>显示播放 Display</strong></td><td>文字/台标大小、信息卡 OK 行为、IP 优先级、DoH、起播缓冲、自动更新周期、EPG 偏移、台标优化</td></tr>\n    <tr><td><strong>遥控系统 Remote</strong></td><td>上下键/OK/数字键习惯、频道 +/- 开关、当前按键映射表、设备信息、备份导出/恢复、<strong>导出诊断日志</strong></td></tr>\n  </tbody>\n</table>\n<h2>3. 常用操作</h2>\n<ul>\n  <li><strong>上传本地文件开播：</strong>播放源标签 → 选择 <code>.m3u/.m3u8/.txt</code> → 上传并推送开播，无需搭设链接。</li>\n  <li><strong>手机搜台：</strong>输入台名/拼音首字母/台号，点结果的「播放」即让电视切台。</li>\n  <li><strong>备份与恢复：</strong>导出 <code>iqtvlite-backup.json</code>，换机/重装后从文件或粘贴 JSON 恢复全部订阅、分组、遥控映射与偏好。</li>\n  <li><strong>改了立即生效：</strong>保存请求头/显示设置后提示「切台立即生效」，切一次台或重开播放器即可。</li>\n</ul>\n<h2>4. 接口一览（进阶）</h2>\n<p><code>/api/ping</code> 存活、<code>/api/state</code> 全量状态、<code>/api/push</code> 推送开播、<code>/api/sources/*</code> 源增删改为上传、<code>/api/channels?q=</code> 搜台、<code>/api/play</code> 指定播放、<code>/api/headers</code> 请求头、<code>/api/display</code> 显示、<code>/api/remote</code> 遥控、<code>/api/refresh</code> 刷新、<code>/api/backup</code> 导出、<code>/api/restore</code> 恢复、<code>/api/diag</code> 诊断导出。</p>"
+    },
+    {
+      id: "diagnostics",
       icon: "🩺",
-      title: "扫码 WebUI 与流诊断导出",
-      html: `
-        <h1>手机局域网 WebUI 与实时码流诊断</h1>
-        <h2>1. 免密局域网 Web 控制台</h2>
-        <p>针对家庭局域网日常使用场景，点击设置内的「手机扫码管理与备份」即可开启本地 HTTP 服务：</p>
-        <ul>
-          <li>手机微信或相机扫码，无需任何配对 PIN 码即可直接编辑多播放源、控制哪些源在电视抽屉展示。</li>
-          <li>一站式调整全局 UA / Header、语言、文字大小、起播缓冲、IPv6/v4 优先级、DoH（系统 / 阿里 / 腾讯 / Cloudflare）及 EPG 时区偏移。</li>
-          <li>支持 <strong>JSON 完整配置导出 / 导入恢复</strong>，重装设备或更换新电视一秒还原所有订阅、分组排序、遥控器映射与偏好。</li>
-        </ul>
-        <h2>2. 实时码流诊断与日志导出</h2>
-        <ul>
-          <li><strong>电视端实时查看：</strong>进入 <code>设置 → 播放解码 → 实时码流诊断与日志</code>，每秒自动刷新当前视频编码/分辨率/实测帧率、正在使用的硬/软解码器名称、AFR 目标刷新率、音频路由增益/延迟、DoH 命中/回退计数以及 <strong>RTP 组播收包/丢包率</strong>，并附带最近关键事件流。</li>
-          <li><strong>实时性能浮层（Stats for Nerds）：</strong>在 <code>设置 → 播放解码 → 实时性能浮层 (HUD)</code> 开启后，播放画面叠加每秒采样的性能面板，含真实/标称码率、分辨率/FPS/AFR、视频编码/HDR/解码器、音频编码/声道/采样率/码率、缓冲/首帧耗时、丢帧/卡顿与组播丢包率，借 <code>TrafficStats</code> 统计实时码率（兼容 HTTP/HLS/RTSP/组播），独立 Composable 每秒刷新、几乎不增加主界面重组开销。</li>
-          <li><strong>手机端一键导出诊断：</strong>在手机 WebUI「遥控系统」页底部点击 <strong>「导出播放诊断日志」</strong>（对应接口 <code>GET /api/diag</code>），即可直接下载结构化 JSON 诊断包用于反馈与排查，完全无需电脑或 ADB。</li>
-        </ul>
-      `
+      title: "诊断与性能监控",
+      group: 4,
+      html: "<h1>实时码流诊断、性能 HUD 与日志导出</h1>\n<p class=\"lead\">播放出问题时先看诊断。本文讲电视端诊断页、性能浮层、导出日志与常见错误页。</p>\n<h2>1. 实时码流诊断（电视端）</h2>\n<p>路径：设置 → 播放解码 → 高级优化 → 实时码流诊断与日志，页面每秒刷新，逐项显示：</p>\n<table>\n  <thead><tr><th>项</th><th>内容</th></tr></thead>\n  <tbody>\n    <tr><td>当前频道 / 流地址 / 真实地址</td><td>频道名、请求地址（脱敏）、302 后最终地址</td></tr>\n    <tr><td>请求头 Headers</td><td>实际 UA / Referer / 自定义头（Cookie/Auth 显示为长度）</td></tr>\n    <tr><td>性能指标</td><td>首帧 TTFF、码率、丢帧、卡顿次数</td></tr>\n    <tr><td>编码与分辨率 / 视频解码器</td><td>分辨率/FPS/编码、硬解 HW 或软解 SW + 解码器名</td></tr>\n    <tr><td>帧率匹配 AFR</td><td>开启(Hz) / 等待匹配 / 关闭</td></tr>\n    <tr><td>音频路由与调校</td><td>路由 · 直通 · 解码器 · 延迟 · 增益</td></tr>\n    <tr><td>DNS / 协议栈</td><td>当前 DoH / IP 模式 + hit/fb 命中回退计数</td></tr>\n    <tr><td>RTP 组播丢包 / 最近异常</td><td>收包/丢包/溢字节、最近错误</td></tr>\n  </tbody>\n</table>\n<p>下方「最近事件」显示最近 6 条（TUNE/TTFF/DECODER/AFR/错误等，环缓冲 60 条）。</p>\n<h2>2. 实时性能浮层（Stats for Nerds）</h2>\n<p>设置 → 播放解码 → 高级优化 → 实时性能浮层 (HUD)，默认关。开启后播放画面叠加每秒采样面板：真实/标称码率、分辨率/FPS/AFR、视频编码/HDR/解码器、音频编码/声道/采样率/码率、缓冲/首帧、丢帧/卡顿、组播丢包。码率用 3 秒滑动窗口 + <code>TrafficStats</code>，独立组件采样，几乎不增加主界面开销。</p>\n<h2>3. 导出诊断日志</h2>\n<ul>\n  <li>手机 WebUI「遥控系统」页 → 导出播放诊断日志，对应 <code>GET /api/diag</code>，下载 <code>iqtvlite-diag.json</code>。</li>\n  <li>JSON 段落：app（版本/设备）、stream（频道/地址/解码/错误）、afr、audio、network（IP/DoH/计数）、rtp（丢包）、jingcai、events（事件流）。</li>\n  <li>URL 已脱敏，导出<strong>不含请求头</strong>值；反馈问题时附上此文件最有用。</li>\n</ul>\n<h2>4. 终态错误页</h2>\n<p>多次重试仍无首帧会出现「无法播放」页，按上/下换台、左键开频道列表。常见提示：</p>\n<table>\n  <thead><tr><th>提示</th><th>含义 / 处理</th></tr></thead>\n  <tbody>\n    <tr><td>播放源拒绝访问（403）</td><td>鉴权或防盗链：检查 Referer / UA / 请求头</td></tr>\n    <tr><td>频道地址不存在（404）</td><td>地址失效，换线路或更新订阅</td></tr>\n    <tr><td>需要授权凭据（401）</td><td>补充 Authorization / Cookie</td></tr>\n    <tr><td>该频道暂不可播（网络/源响应慢）</td><td>8 秒无首帧重试后放弃：换源或检查网络</td></tr>\n    <tr><td>组播丢包严重（N%）</td><td>4K 高码率请改用有线网或开启路由器无线组播增强</td></tr>\n  </tbody>\n</table>"
+    },
+    {
+      id: "settings",
+      icon: "⚙️",
+      title: "设置项全集",
+      group: 4,
+      html: "<h1>设置项全集速查</h1>\n<p class=\"lead\">设置共 7 个一级页：通用 / 节目列表 / 节目预告 / 外观 / 播放解码 / 遥控设置 / 关于与更新。下表按分类列出主要项目与默认值，便于快速定位。</p>\n<h2>通用 General</h2>\n<table>\n  <thead><tr><th>项目</th><th>默认</th><th>可选 / 作用</th></tr></thead>\n  <tbody>\n    <tr><td>开机时自动启动</td><td>关</td><td>开/关</td></tr>\n    <tr><td>启动后打开上次观看频道</td><td>开</td><td>开/关</td></tr>\n    <tr><td>按主页键切换到画中画</td><td>关</td><td>开/关（系统 PiP）</td></tr>\n    <tr><td>双击返回键退出</td><td>开</td><td>开/关</td></tr>\n    <tr><td>定时休眠关闭</td><td>关闭</td><td>0/15/30/45/60/90/120 分钟</td></tr>\n    <tr><td>网络协议优先级</td><td>IPv6 优先</td><td>IPv6/IPv4 优先</td></tr>\n    <tr><td>加密 DNS (DoH)</td><td>系统默认</td><td>系统/阿里/腾讯/Cloudflare</td></tr>\n    <tr><td>User-Agent 设置</td><td>自动</td><td>自动/VLC/aliplayer/APTV/Chrome/自定义</td></tr>\n    <tr><td>其他 Header 设置</td><td>未配置</td><td>手动输入 / 扫码网页编辑 / 清空</td></tr>\n    <tr><td>手机扫码管理与备份</td><td>—</td><td>打开局域网 WebUI</td></tr>\n    <tr><td>还原默认设置</td><td>—</td><td>恢复出厂（保留源与收藏）</td></tr>\n  </tbody>\n</table>\n<h2>节目列表 Playlists</h2>\n<table>\n  <thead><tr><th>项目</th><th>默认</th><th>可选 / 作用</th></tr></thead>\n  <tbody>\n    <tr><td>节目列表管理</td><td>当前源名</td><td>增删改源、切换当前源、显隐</td></tr>\n    <tr><td>频道分组管理</td><td>—</td><td>排序方式、显示/隐藏、手动顺序</td></tr>\n    <tr><td>立即更新所有节目列表</td><td>—</td><td>手动刷新</td></tr>\n    <tr><td>自动更新节目列表</td><td>启动时</td><td>关闭/启动时/每 2~72 小时</td></tr>\n    <tr><td>最近观看</td><td>—</td><td>打开最近观看弹窗</td></tr>\n  </tbody>\n</table>\n<h2>节目预告 EPG</h2>\n<table>\n  <thead><tr><th>项目</th><th>默认</th><th>可选 / 作用</th></tr></thead>\n  <tbody>\n    <tr><td>保存之前节目预告的天数</td><td>7 天</td><td>1/3/5/7/14/21 天</td></tr>\n    <tr><td>更新频率</td><td>启动时</td><td>关闭/启动时/每 2~72 小时（无 6/12）</td></tr>\n    <tr><td>EPG 时区偏移</td><td>不偏移</td><td>±720 分钟，13 档</td></tr>\n    <tr><td>节目列表更改时更新</td><td>开</td><td>开/关</td></tr>\n    <tr><td>立即更新节目预告</td><td>—</td><td>手动刷新</td></tr>\n  </tbody>\n</table>\n<h2>外观 Appearance</h2>\n<table>\n  <thead><tr><th>项目</th><th>默认</th><th>可选 / 作用</th></tr></thead>\n  <tbody>\n    <tr><td>语言</td><td>随系统</td><td>简体中文 / English</td></tr>\n    <tr><td>字体与台标大小</td><td>中</td><td>小/中/大</td></tr>\n    <tr><td>用户界面透明度</td><td>18%</td><td>0/10/18/30/45/60%</td></tr>\n    <tr><td>信息面板消失时间</td><td>5 秒</td><td>3/5/8/12/15 秒</td></tr>\n    <tr><td>换台显示信息面板</td><td>开</td><td>开/关</td></tr>\n    <tr><td>播放器时钟显示</td><td>关</td><td>开/关</td></tr>\n    <tr><td>显示精确分辨率</td><td>关</td><td>开/关</td></tr>\n    <tr><td>信息卡 OK 行为</td><td>两段式</td><td>两段式 / 直达最近观看</td></tr>\n    <tr><td>显示收藏夹 / 全部频道分组</td><td>开</td><td>开/关</td></tr>\n    <tr><td>台标预取 / 台标显示</td><td>开</td><td>开/关</td></tr>\n  </tbody>\n</table>\n<h2>播放解码 Playback</h2>\n<p>解码与缓冲、音轨与字幕、高级优化的全部项目见「解码与缓冲」「音频与画面」两页；其中高级优化含：预连接相邻频道（关）、组播预热（关）、码流兼容模式（关闭）、实时性能浮层 HUD（关）、实时码流诊断与日志。</p>\n<h2>遥控设置 Remote Control</h2>\n<p>功能按键指定（12 项动作的短按/长按绑定）+ 快捷预设：上下键（换台/呼出列表）、OK 键（信息卡/列表）、数字键（直接跳台/需 OK）、频道 +/- 键（开）、恢复默认 / 重置自定义映射。详见「遥控器与按键」。</p>\n<h2>关于与更新 About &amp; Updates</h2>\n<p>启动时自动检查更新（开）、检查更新、关于项目与开源协议（GitHub · GPL-3.0）。详见「更新与后台自动」。</p>"
+    },
+    {
+      id: "updates",
+      icon: "🔄",
+      title: "更新与后台自动",
+      group: 4,
+      html: "<h1>内置更新、开机自启与后台自动刷新</h1>\n<h2>1. 内置更新检查</h2>\n<p>设置 → 关于与更新：「启动时自动检查更新」默认开，也可手动「检查更新」。流程：</p>\n<ul>\n  <li>先查 GitHub Releases API，失败再用 Web 页 302 回退取 tag。</li>\n  <li>跳过 draft / prerelease / legacy / ABI 拆分包，只选主线 <code>IQTV-Lite-&lt;tag&gt;.apk</code>。</li>\n  <li>版本按段数值比较（如 0.3.9 &lt; 0.3.10）；有更新即可下载安装。</li>\n  <li>下载到 cacheDir 后拉起系统安装器，需要「安装未知应用」权限（REQUEST_INSTALL_PACKAGES）。</li>\n</ul>\n<p>Legacy 版走自己的 <code>legacy-latest</code> 通道，不会误装主线包。失败文案：检查更新失败请检查网络 / 下载失败请重试 / 调起安装器失败请检查未知应用权限。</p>\n<h2>2. 开机自启与休眠</h2>\n<ul>\n  <li>开机时自动启动：设置 → 通用 → 启动与系统，默认关。开启后开机拉起应用。</li>\n  <li>启动后打开上次观看频道：默认开。</li>\n  <li>定时休眠关闭：0/15/30/45/60/90/120 分钟，默认关；到点退出播放器。</li>\n</ul>\n<h2>3. 后台自动刷新周期</h2>\n<table>\n  <thead><tr><th>项</th><th>默认</th><th>可选</th></tr></thead>\n  <tbody>\n    <tr><td>自动更新播放列表</td><td>启动时</td><td>关闭 / 启动时 / 每 2/4/6/8/12/16/24/48/72 小时</td></tr>\n    <tr><td>自动更新 EPG</td><td>启动时</td><td>关闭 / 启动时 / 每 2/4/8/16/24/48/72 小时（无 6/12 小时档）</td></tr>\n  </tbody>\n</table>\n<ul>\n  <li>失败退避：5 分钟起倍增，30 分钟封顶；调度器启动延迟 10 秒、每 60 秒轮询一次。</li>\n  <li>无「仅 WiFi」限制；结果以 Toast 提示（源已更新 / EPG 更新失败等）。</li>\n  <li>「节目列表更改时更新」默认开：保存新源时顺带刷新 EPG。</li>\n</ul>\n<h2>4. 还原默认设置</h2>\n<p>设置 → 通用 → 还原默认设置：恢复出厂偏好，但<strong>保留播放列表、收藏与观看记录</strong>。遥控设置另有「恢复默认遥控配置」与「重置全部自定义映射」。</p>"
     },
     {
       id: "faq",
       icon: "❓",
       title: "常见问题排查",
-      html: `
-        <h1>常见问题排查 (FAQ)</h1>
-        <h3>Q1：4K 频道画面卡顿或提示组播丢包较高？</h3>
-        <ul>
-          <li>在电视「实时码流诊断」或导出 <code>/api/diag</code> 查看 <code>decoder</code> 与 <code>rtp.lossPercent</code>：如果确认走的是硬解（非 <code>OMX.google.*</code> / <code>c2.android.*</code>），且 <code>lostPackets</code> 持续增长，多半是 Wi-Fi 弱信号或路由器组播转发丢包。建议电视盒子优先接有线千兆网线、路由器开启 IGMP Snooping / 组播增强，或使用路由器的单播代理（udpxy）。</li>
-        </ul>
-        <h3>Q2：某个频道需要等待好几秒才出画面或只有声音没有画面？</h3>
-        <ul>
-          <li>进入正在播放该频道的 <strong>「设置 → 播放解码 → 本频道解码」</strong> 设为「仅此频道强制软解」测试对比；或尝试在「码流兼容模式」切换 <code>A/B/AUTO</code>（针对部分 PCR/PTS 时间戳异常广电台）。</li>
-        </ul>
-        <h3>Q3：为什么节目单显示“当前节目”全部提前或延后了 8 小时？</h3>
-        <ul>
-          <li>说明你的 EPG XMLTV 文件采用 UTC+0 时间戳且未正确带时区后缀。只需进入「设置 → 节目预告 → EPG 时区偏移」选择 <code>+8 小时</code>（或手机 Web 控制台直接下拉选中 <code>+8 小时</code>）即可秒级全局对齐。</li>
-        </ul>
-        <h3>Q4：某些 HTTPS 直播源无法连接，电脑却能正常打开？</h3>
-        <ul>
-          <li>请排查电视所在宽带是否存在 DNS 劫持，或该源仅提供 IPv4 / 仅提供 IPv6 异常响应：尝试在「设置 → 通用」切换 <strong>「阿里 DoH」</strong> 或 <strong>「腾讯 DoH」</strong>，并在「网络协议优先级」核对 IPv6 / IPv4 偏好。</li>
-        </ul>
-      `
+      group: 4,
+      html: "<h1>常见问题排查</h1>\n<h2>播放源 / 403 / 黑屏</h2>\n<table>\n  <thead><tr><th>现象</th><th>排查</th></tr></thead>\n  <tbody>\n    <tr><td>403 / 空白，浏览器能播</td><td>检查 Referer / Origin / UA，优先用 URL <code>|</code> 参数验证；见「HTTP 请求头完全指南」</td></tr>\n    <tr><td>全局 Header 没生效</td><td>频道级同名头会覆盖；保存后切台才生效；诊断页看实际请求头</td></tr>\n    <tr><td>一直转圈后「暂不可播」</td><td>换线路、检查网络/源；8 秒无首帧重试后放弃</td></tr>\n    <tr><td>只出声不出画 / 卡死</td><td>试「码流兼容模式」各档；单频道可设强制软解</td></tr>\n    <tr><td>4K 切台花屏/绿屏</td><td>开启「4K 切台防花屏」</td></tr>\n  </tbody>\n</table>\n<h2>节目单 / EPG</h2>\n<ul>\n  <li><strong>节目时间整体偏差：</strong>用 EPG 时区偏移对齐（±12 小时，立即生效）。</li>\n  <li><strong>节目对不上频道：</strong>检查 <code>tvg-id</code> / <code>tvg-name</code>，应用有频道名归一化别名匹配。</li>\n  <li><strong>没有节目单：</strong>确认 EPG 地址或订阅的 <code>x-tvg-url</code>；点「立即更新节目预告」。</li>\n</ul>\n<h2>组播 / 网络</h2>\n<ul>\n  <li><strong>组播卡顿/丢包：</strong>诊断页看 RTP 丢包率；4K 高码率改有线网或开启路由器无线组播增强。</li>\n  <li><strong>域名解析失败/慢：</strong>切阿里/腾讯 DoH；海外源用 Cloudflare DoH。</li>\n  <li><strong>IPv6 不通：</strong>切 IPv4 优先。</li>\n</ul>\n<h2>遥控 / 界面</h2>\n<ul>\n  <li><strong>按键不符合习惯：</strong>设置 → 遥控设置改绑定或快捷预设；可恢复默认。</li>\n  <li><strong>搜不到台：</strong>用拼音首字母（bjws）或台号；确认源已加载。</li>\n  <li><strong>Back 总是退出：</strong>关掉「双击返回键退出」；Back 本应逐层收起。</li>\n</ul>\n<h2>手机 WebUI</h2>\n<ul>\n  <li><strong>扫码打不开：</strong>手机与电视需同一局域网；确认电视 IP 与端口（18080 等）。</li>\n  <li><strong>保存没变化：</strong>切台或重开播放器；请求头/显示设置「切台立即生效」。</li>\n</ul>\n<h2>反馈问题</h2>\n<p>请附：1) 手机 WebUI 导出的 <code>iqtvlite-diag.json</code>；2) 复现频道与订阅格式片段；3) 设备型号与 Android 版本；4) 出错时的设置（DoH/IP/直通/解码）。到 <a href=\"https://github.com/zqs1qiwan/iqtvlite/issues\" target=\"_blank\" rel=\"noopener\">GitHub Issues</a> 反馈。</p>"
     }
   ],
-  en: [
+  "en": [
     {
       id: "home",
       icon: "🏠",
       title: "Home",
-      html: `
-        <section class="hero-card">
-          <img src="assets/logo-white-transparent.png" alt="IQTV Lite" class="hero-logo" />
-          <h1 class="hero-title">Clean, Fast-Zapping Live TV Player for Android TV</h1>
-          <p class="hero-subtitle">Built with Jetpack Compose for TV, Media3, and a Rust native core for snappy channel surfing even on 512 MB–1 GB TV boxes — with 4K HDR, native RTP/UDP multicast, and Zero-PIN phone QR setup.</p>
-          <div class="hero-badges">
-            <span class="hero-badge" data-latest-version="badge">Latest Release</span>
-            <span class="hero-badge">Universal Android TV 7.0+ (API 24+)</span>
-            <span class="hero-badge">Legacy Android 4.2+ (API 17+)</span>
-            <span class="hero-badge">Universal APK ~8.7 MB</span>
-            <span class="hero-badge">Kotlin + Rust Core</span>
-            <span class="hero-badge">GPLv3 Open Source</span>
-          </div>
-          <div class="hero-actions">
-            <div class="dl-dropdown">
-              <button type="button" class="hero-btn primary dl-toggle">⬇ Download Latest APK <span data-latest-version="paren"></span> ▾</button>
-              <div class="dl-menu">
-                <a href="https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-latest.apk" target="_blank" rel="noopener"><strong>Universal (Recommended)</strong><span>Android 7.0+ · 64-bit + 32-bit</span></a>
-                <a href="https://github.com/zqs1qiwan/iqtvlite/releases/download/legacy-latest/IQTV-Lite-android4-legacy-latest.apk" target="_blank" rel="noopener"><strong>Legacy Android 32-bit</strong><span>Android 4.2 ~ 6.0</span></a>
-              </div>
-            </div>
-            <a class="hero-btn secondary" href="#en/getting-started">🚀 Quick Start</a>
-            <a class="hero-btn" href="https://github.com/zqs1qiwan/iqtvlite/releases" target="_blank" rel="noopener">📦 All Releases</a>
-            <a class="hero-btn" href="https://github.com/zqs1qiwan/iqtvlite" target="_blank" rel="noopener">⭐ GitHub Repo</a>
-          </div>
-        </section>
-
-        <div class="callout warn">
-          <strong>Player Only:</strong> IQTV Lite includes no built-in channels, playlists, EPG feeds, or subscriptions. Bring your own legal M3U/TXT playlists and XMLTV guides.
-        </div>
-
-        <h2>⚡ 3-Step Quick Start</h2>
-        <div class="quickstart-strip">
-          <div class="qs-step">
-            <div class="qs-num">1</div>
-            <h3>Choose Build &amp; Install</h3>
-            <p>Pick the <strong>Universal</strong> APK (Android 7.0+) or <strong>Legacy Android 32-bit</strong> APK (Android 4.2 ~ 6.0) and sideload via USB drive or <code>adb install -r</code>.</p>
-          </div>
-          <div class="qs-step">
-            <div class="qs-num">2</div>
-            <h3>Pick Language &amp; Add Source</h3>
-            <p>Choose English/Chinese on first boot, then push a URL, upload a local <code>.m3u/.txt</code> file from phone, or type one on TV.</p>
-          </div>
-          <div class="qs-step">
-            <div class="qs-num">3</div>
-            <h3>Search, Sleep Timer &amp; Zap</h3>
-            <p>Launch straight into live TV with instant <code>↑/↓</code> zapping, Pinyin/keyword channel search, and sleep countdown.</p>
-          </div>
-        </div>
-
-        <h2>✨ Feature Highlights</h2>
-        <div class="feature-grid">
-          <div class="feature-card">
-            <div class="feature-icon">🎬</div>
-            <h3>Hardware 4K HDR &amp; AFR</h3>
-            <p>Hardware-first decoding with per-channel HW/SW overrides and debounced 1,200 ms Auto Frame Rate refresh-rate matching.</p>
-          </div>
-          <div class="feature-card">
-            <div class="feature-icon">📡</div>
-            <h3>Native RTP/UDP Multicast</h3>
-            <p>Dedicated non-blocking multicast socket reader with a 4 MB ring buffer, plus HTTP/HLS/udpxy playback and automatic variant failover.</p>
-          </div>
-          <div class="feature-card">
-            <div class="feature-icon">🔎</div>
-            <h3>Pinyin Search &amp; Local Upload</h3>
-            <p>Search by channel number, name, or Chinese Pinyin initials (e.g. <code>bjws</code>), plus offline local M3U/TXT file upload from WebUI.</p>
-          </div>
-          <div class="feature-card">
-            <div class="feature-icon">📱</div>
-            <h3>Zero-PIN LAN WebUI &amp; Backup</h3>
-            <p>Scan the QR code from your phone to upload files, search &amp; play channels, manage headers, JSON backups, and <code>/api/diag</code> exports.</p>
-          </div>
-          <div class="feature-card">
-            <div class="feature-icon">⏰</div>
-            <h3>Audio DSP, Sleep Timer &amp; Boot</h3>
-            <p>Per-output ±500 ms delay, 150% boost, Audio-Only radio mode, 15–120 min auto sleep shutdown, and boot auto-start.</p>
-          </div>
-          <div class="feature-card">
-            <div class="feature-icon">⚡</div>
-            <h3>Baseline Profile &amp; Low-RAM</h3>
-            <p>ART AOT startup profile + off-thread SQLite EPG (±12h offset) tailored for smooth playback even on 512 MB TV boxes.</p>
-          </div>
-        </div>
-
-        <h2>📸 Real-Device Previews (Click to zoom · <a href="#en/ui-remote">See Full UI Tour →</a>)</h2>
-        <div class="shot-grid">
-          <figure class="shot-card">
-            <img src="assets/screenshots/first-run-setup.png" alt="First-Run Setup Screen" loading="lazy" />
-            <figcaption>First-Time Setup · Phone QR Auto-Play or Manual Playlist/EPG Entry</figcaption>
-          </figure>
-          <figure class="shot-card">
-            <img src="assets/screenshots/player-infocard.png" alt="Player Info Card & Quick Actions" loading="lazy" />
-            <figcaption>Fullscreen Player · Two-Step Info Banner &amp; 8 Quick Actions</figcaption>
-          </figure>
-        </div>
-      `
+      group: 0,
+      html: "<h1>A clean, lightweight, fast-zapping Android TV live player</h1>\n<p class=\"lead\">IQTV Lite is a native Android TV player for smart TVs and set-top boxes: D-pad-first control, 4K HDR / AFR, native RTP/UDP multicast, and zero-PIN phone QR setup — comfortable on both 512 MB entry boxes and 4K HDR sets.</p>\n<div class=\"callout warn\">\n  <strong>Player only:</strong> IQTV Lite bundles no channels, playlists, or subscriptions. Bring your own legal M3U / TXT playlists and XMLTV guides.\n</div>\n<h2>Which build to pick</h2>\n<table>\n  <thead><tr><th>Build</th><th>Requirements</th><th>Notes</th></tr></thead>\n  <tbody>\n    <tr><td><strong>Universal (recommended)</strong></td><td>Android TV 7.0+ (API 24+)</td><td>Single 32/64-bit package, Kotlin + Rust core, full features</td></tr>\n    <tr><td><strong>Legacy</strong></td><td>Android 4.2–6.0 (API 17–23)</td><td>Separate 32-bit build for low-RAM old boxes, 1:1 UI parity; from the <code>legacy-latest</code> channel</td></tr>\n  </tbody>\n</table>\n<h2>Three steps to start</h2>\n<ol>\n  <li><strong>Install:</strong> download the matching APK and sideload via USB or <code>adb install -r</code>.</li>\n  <li><strong>Add a playlist:</strong> after choosing a language on first boot, push a subscription via phone QR or enter an M3U / TXT URL manually.</li>\n  <li><strong>Watch:</strong> cold start goes straight to live TV; search by Pinyin initials, zap with the D-pad, open the control bar with OK.</li>\n</ol>\n<h2>How to use this Wiki</h2>\n<ul>\n  <li>The left nav is split into <strong>five collapsible groups</strong>; click a group header to expand/collapse. The current group opens automatically.</li>\n  <li>The \"On this page\" list links to every section; the table of contents sits beside the article on wide screens.</li>\n  <li>The search box spans all English and Chinese pages — try <code>Referer</code>, <code>AFR</code>, <code>timezone</code>.</li>\n  <li>Toggle <strong>English / 简体中文</strong> at top right; the download menu offers Universal / Legacy.</li>\n</ul>\n<h2>Feature map</h2>\n<table>\n  <thead><tr><th>I want to…</th><th>See page</th></tr></thead>\n  <tbody>\n    <tr><td>Import a playlist after installing</td><td>Getting Started &amp; Installation</td></tr>\n    <tr><td>Playlist format, multi-variant, multicast</td><td>Playlists &amp; Streams</td></tr>\n    <tr><td>Referer / UA / headers — where and precedence</td><td><strong>HTTP Headers Guide</strong></td></tr>\n    <tr><td>Search, zap, remote keys, sleep timer</td><td>Remote &amp; Keys</td></tr>\n    <tr><td>Decoding, AFR, eARC, aspect ratio</td><td>Playback &amp; Decoding / Audio &amp; Picture</td></tr>\n    <tr><td>EPG timezone, DoH, IPv6</td><td>EPG Guide / Network &amp; DNS</td></tr>\n    <tr><td>Phone WebUI, backup, diagnostics</td><td>Phone WebUI / Diagnostics</td></tr>\n    <tr><td>Find a specific setting</td><td>Settings Reference</td></tr>\n  </tbody>\n</table>"
     },
     {
-      id: "getting-started",
-      icon: "🚀",
-      title: "Getting Started",
-      html: `
-        <h1>Getting Started with IQTV Lite</h1>
-        <p class="lead">IQTV Lite is a lightweight, fast-zapping <strong>Live TV player for Android TV and set-top boxes</strong> (Universal Android 7.0+ / API 24+, Legacy Android 4.2+ / API 17+; built for low-RAM TV hardware as well as modern 4K HDR sets).</p>
-        <div class="callout warn">
-          <strong>Player Only:</strong> IQTV Lite includes no built-in TV channels, playlists, EPG feeds, or subscriptions. You bring your own legal sources.
-        </div>
-        <h2>Requirements</h2>
-        <ul>
-          <li><strong>OS:</strong> Mainline supports <strong>Android 7.0 (API 24)</strong> or newer; for <strong>Android 4.2–6.0 (API 17–23)</strong> boxes, choose the dedicated <strong>Legacy APK</strong>.</li>
-          <li><strong>ABIs:</strong> Universal APK bundling both <code>armeabi-v7a</code> and <code>arm64-v8a</code> (~<strong>8.7 MB</strong> signed release APK).</li>
-          <li><strong>Input:</strong> D-Pad remote first, with full short/long-press remapping, numeric keypad direct tuning, and hardware Channel +/- keys.</li>
-        </ul>
-        <h2>Installation &amp; Updates</h2>
-        <ol>
-          <li>Download <code>IQTV-Lite-latest.apk</code> (or the versioned release APK) from <a href="https://github.com/zqs1qiwan/iqtvlite/releases/latest" target="_blank" rel="noopener">GitHub Releases</a>.</li>
-          <li>Sideload via USB drive or run <code>adb install -r IQTV-Lite-latest.apk</code>.</li>
-          <li>Later releases can be checked and installed directly inside <strong>Settings → About &amp; Updates → Check for Updates</strong>.</li>
-        </ol>
-        <h2>2-Step First-Run Setup Wizard</h2>
-        <p>When launching IQTV Lite for the first time without a saved playlist, a lightweight two-step setup guides you straight into playback (all subsequent launches boot directly into fullscreen TV):</p>
-        <ol>
-          <li><strong>Step 1 — Choose Language:</strong> Pick <strong>简体中文</strong> or <strong>English</strong> (changeable later under Settings).</li>
-          <li><strong>Step 2 — First-Time Setup:</strong> Scan the QR code on the left card with your phone on the same Wi-Fi to push a source and <strong>auto-start playback immediately</strong>, or use the right card to manually enter a <strong>Playlist URL (<code>M3U</code> / <code>TXT</code>)</strong> and an optional <strong>EPG XMLTV URL</strong> (auto-detected from <code>x-tvg-url</code> when left blank), then press <strong>Save &amp; Start Watching</strong>.</li>
-        </ol>
-        <div class="shot-grid">
-          <figure class="shot-card">
-            <img src="assets/screenshots/first-run-language.png" alt="First-Run Step 1 — Language Selection" loading="lazy" />
-            <figcaption>Step 1 · First-Launch Language Selection (简体中文 / English)</figcaption>
-          </figure>
-          <figure class="shot-card">
-            <img src="assets/screenshots/first-run-setup.png" alt="First-Run Step 2 — First-Time Setup" loading="lazy" />
-            <figcaption>Step 2 · First-Time Setup (Phone QR Auto-Play + Manual Playlist/EPG Input)</figcaption>
-          </figure>
-        </div>
-        <div class="callout">
-          <strong>Tip:</strong> Once inside the player, multi-source management, custom HTTP headers, DoH DNS, and full JSON backups remain available anytime under <strong>Settings → General → Phone QR Setup &amp; Backup</strong>.
-        </div>
-      `
+      id: "install",
+      icon: "📥",
+      title: "Getting Started & Installation",
+      group: 0,
+      html: "<h1>Getting Started &amp; Installation</h1>\n<p class=\"lead\">Pick a build, install it, and import your first playlist — this page walks through the whole first-run flow.</p>\n<h2>1. Requirements</h2>\n<table>\n  <thead><tr><th>Item</th><th>Requirement</th></tr></thead>\n  <tbody>\n    <tr><td>OS</td><td>Universal Android 7.0 (API 24)+; Legacy Android 4.2–6.0 (API 17–23)</td></tr>\n    <tr><td>ABI</td><td>Universal bundles <code>armeabi-v7a</code> (32-bit) and <code>arm64-v8a</code>; Legacy is 32-bit</td></tr>\n    <tr><td>Remote</td><td>D-pad first, hardware Channel +/- keys, numeric direct tuning</td></tr>\n    <tr><td>Network</td><td>Phone and TV on the same LAN for QR setup; stream sources reachable</td></tr>\n  </tbody>\n</table>\n<h2>2. Download &amp; install</h2>\n<ol>\n  <li>Universal: <a href=\"https://github.com/zqs1qiwan/iqtvlite/releases/latest/download/IQTV-Lite-latest.apk\" target=\"_blank\" rel=\"noopener\">IQTV-Lite-latest.apk</a> (Android 7.0+, 64 + 32-bit)</li>\n  <li>Legacy: <a href=\"https://github.com/zqs1qiwan/iqtvlite/releases/download/legacy-latest/IQTV-Lite-android4-legacy-latest.apk\" target=\"_blank\" rel=\"noopener\">IQTV-Lite-android4-legacy-latest.apk</a> (Android 4.2–6.0)</li>\n  <li>Sideload via USB or run <code>adb install -r IQTV-Lite-latest.apk</code>.</li>\n</ol>\n<div class=\"callout\">\n  <strong>In-app updates:</strong> Settings → About &amp; Updates → Check for Updates pulls mainline APKs from GitHub Releases. Legacy uses its own <code>legacy-latest</code> channel; the two never cross. See Updates &amp; Background.\n</div>\n<h2>3. Two-step first-run wizard</h2>\n<ol>\n  <li><strong>Step 1 · Language:</strong> pick 简体中文 / English (changeable under Settings → Appearance → Language).</li>\n  <li><strong>Step 2 · First-Time Setup:</strong> on the same Wi-Fi, scan the QR with your phone to push a playlist and <strong>auto-start playback</strong>; or manually enter a Playlist URL (M3U / TXT) and an optional EPG URL, then Save &amp; Start Watching. A blank EPG URL is auto-detected from <code>x-tvg-url</code>.</li>\n</ol>\n<h2>4. Just want to test quickly?</h2>\n<p>With no subscription, upload a local <code>.m3u / .txt</code> file from the phone WebUI and start playback — no URL hosting needed. See Phone WebUI.</p>\n<h2>5. Where to go next</h2>\n<ul>\n  <li>Remote keys &amp; search: Remote &amp; Keys</li>\n  <li>Referer / anti-hotlinking: HTTP Headers Guide</li>\n  <li>Picture/audio issues: Playback &amp; Decoding / Audio &amp; Picture</li>\n  <li>Every setting: Settings Reference</li>\n</ul>"
     },
     {
-      id: "ui-remote",
-      icon: "📺",
-      title: "UI Tour & Remote Controls",
-      html: `
-        <h1>UI Tour &amp; Remote Shortcuts</h1>
-        <p class="lead">Designed for 10-foot living room viewing with an obsidian dark theme and centered D-pad focus. Click any screenshot below to zoom.</p>
-        <div class="shot-grid">
-          <figure class="shot-card">
-            <img src="assets/screenshots/player-infocard.png" alt="Player Info Card & Quick Actions" loading="lazy" />
-            <figcaption>Two-step Info Banner · Recent Strip + 8 Quick Actions (including Audio Only)</figcaption>
-          </figure>
-          <figure class="shot-card">
-            <img src="assets/screenshots/channel-drawer.png" alt="Channel List & EPG Timeline" loading="lazy" />
-            <figcaption>Sidebar Browser · Channel List &amp; SQLite EPG Schedule</figcaption>
-          </figure>
-          <figure class="shot-card">
-            <img src="assets/screenshots/drawer-groups-sources.png" alt="Groups & Multi-Source Columns" loading="lazy" />
-            <figcaption>Groups &amp; Multi-Source Switcher (press Left repeatedly)</figcaption>
-          </figure>
-          <figure class="shot-card">
-            <img src="assets/screenshots/numeric-jump.png" alt="Numeric Direct Tuning" loading="lazy" />
-            <figcaption>Numeric Direct Tuning · Real-time top-right match list with D-pad selection</figcaption>
-          </figure>
-          <figure class="shot-card">
-            <img src="assets/screenshots/settings.png" alt="Settings Root" loading="lazy" />
-            <figcaption>7-Category Settings Center with Live Root Summaries</figcaption>
-          </figure>
-          <figure class="shot-card">
-            <img src="assets/screenshots/settings-playback.png" alt="Playback Settings" loading="lazy" />
-            <figcaption>Playback Settings · Per-Channel Decoder, AFR, Boost &amp; Delay</figcaption>
-          </figure>
-          <figure class="shot-card">
-            <img src="assets/screenshots/stream-diag.png" alt="Live Stream Diagnostics" loading="lazy" />
-            <figcaption>Live Stream Diagnostics · Codec, FPS, AFR, DoH &amp; RTP Multicast Stats</figcaption>
-          </figure>
-          <figure class="shot-card">
-            <img src="assets/screenshots/webui-qr.png" alt="Phone QR WebUI Setup" loading="lazy" />
-            <figcaption>Zero-PIN Home LAN WebUI QR Screen</figcaption>
-          </figure>
-          <figure class="shot-card">
-            <img src="assets/screenshots/about-updates.png" alt="About & Updates" loading="lazy" />
-            <figcaption>About &amp; In-App Updater</figcaption>
-          </figure>
-        </div>
-        <h2>Default Remote Keys</h2>
-        <table>
-          <thead><tr><th>Key</th><th>Default Action</th><th>Notes</th></tr></thead>
-          <tbody>
-            <tr><td><code>↑</code> / <code>↓</code></td><td>Previous / Next Channel</td><td>Tunes immediately and peeks the bottom info bar (can be switched to open drawer)</td></tr>
-            <tr><td><code>OK</code> / <code>Enter</code></td><td>Two-step Info Console</td><td>1st press shows channel &amp; Now/Next EPG; 2nd press (or <code>↓</code>) focuses Recent &amp; Quick Controls</td></tr>
-            <tr><td><code>←</code></td><td>Open Browser Columns</td><td>1st press: Channels + EPG · 2nd press: Groups · 3rd press: Sources</td></tr>
-            <tr><td><code>→</code></td><td>Previous Channel / Swap PiP</td><td>Quick-returns to last watched channel, or swaps screens during Multi-view</td></tr>
-            <tr><td><code>0–9</code></td><td>Numeric Tuning</td><td>Instant channel number match overlay in the top-right corner</td></tr>
-            <tr><td><code>Back</code></td><td>Close / Double-Back Exit</td><td>Dismisses overlays step by step; press twice during playback to exit</td></tr>
-          </tbody>
-        </table>
-      `
-    },
-    {
-      id: "sources-multicast",
+      id: "sources",
       icon: "📡",
-      title: "Playlists & Multicast",
-      html: `
-        <h1>Playlists, HTTP Headers &amp; Native Multicast</h1>
-        <h2>1. Multi-Variant Aggregation vs. Separate Channels</h2>
-        <p>Multiple URLs stacked directly beneath one <code>#EXTINF</code> entry are grouped into a single channel with <code>Src 1/N</code> failover. Separate <code>#EXTINF</code> entries always stay distinct (so 4K and HD feeds never merge).</p>
-        <ul><li><strong>Multi-source racing:</strong> HTTP(S) variants of the same channel are probed concurrently (up to 3 different hosts); the first 2xx/206 response wins and cancels the rest. Variants that produced a first frame within 30 minutes and are not cooling down are picked directly by time-to-first-frame for zero-wait startup; failed variants enter exponential-backoff cooldown.</li></ul>
-<pre><code>#EXTINF:-1 tvg-id="cctv1" group-title="National",CCTV-1
-https://cdn1.example.com/cctv1.m3u8|User-Agent=VLC
-https://cdn2.example.com/cctv1.m3u8|Referer=https://example.com/
-
-#EXTINF:-1 tvg-id="btv4k" group-title="4K",Beijing TV 4K HDR
-rtp://239.3.1.240:8000</code></pre>
-        <h2>2. HTTP Header Priority</h2>
-        <ol>
-          <li><strong>Per-URL <code>|</code> suffixes (highest)</strong>: <code>url|User-Agent=VLC&amp;Referer=https://example.com/</code></li>
-          <li><strong>Inline playlist directives</strong>: <code>#EXTINF</code> / <code>#EXTVLCOPT</code> / <code>#KODIPROP</code></li>
-          <li><strong>Per-source UA or Global Headers</strong> configured in Settings / WebUI</li>
-          <li><strong>Default fallback</strong>: <code>VLC/3.0.20 LibVLC/3.0.20</code></li>
-        </ol>
-        <h2>3. Direct <code>rtp://</code> / <code>udp://</code> Multicast Engine</h2>
-        <ul>
-          <li>Plays raw IPTV LAN multicast streams directly without needing a separate udpxy proxy (while still supporting HTTP udpxy URLs).</li>
-          <li>Dedicated non-blocking packet reader thread + <strong>4 MB lock-free ring buffer</strong> + automatic Wi-Fi multicast locks minimize jitter on high-bitrate 4K feeds.</li>
-        </ul>
-      `
+      title: "Playlists & Streams",
+      group: 1,
+      html: "<h1>Playlist formats, multi-source &amp; stream variants</h1>\n<p class=\"lead\">How to add sources, group variants under one channel, pick the fastest line, and use native multicast. Header rules are covered separately in the HTTP Headers Guide.</p>\n<h2>1. Add &amp; manage sources</h2>\n<ul>\n  <li>Entry: Settings → Playlists → Manage Playlists; add a URL manually or batch-edit from the phone WebUI.</li>\n  <li>Each source has its own name, URL, EPG URL, dedicated UA and a \"Show in channel drawer\" toggle; at least one visible source remains.</li>\n  <li>A blank EPG URL is auto-detected from the M3U <code>x-tvg-url</code> header, then falls back to the built-in default.</li>\n</ul>\n<h2>2. Multi-variant aggregation vs separate channels</h2>\n<p>Multiple URLs under one <code>#EXTINF</code> become one channel with <code>Src 1/N</code> failover and manual switching. Separate <code>#EXTINF</code> entries stay distinct even with the same <code>tvg-id</code> (e.g. 4K vs HD).</p>\n<pre><code>#EXTINF:-1 tvg-id=\"cctv1\" group-title=\"News\",CCTV-1\nhttp://cdn1.example.com/cctv1.m3u8|User-Agent=VLC\nhttp://cdn2.example.com/cctv1.m3u8|Referer=https://example.com/\n\n#EXTINF:-1 tvg-id=\"btv4k\" group-title=\"4K\",Beijing TV 4K HDR\nrtp://239.3.1.240:8000</code></pre>\n<h2>3. Manual line switch &amp; latency probing</h2>\n<ul>\n  <li>Open \"Select Source\" during playback; each row shows the line name and latency (<code>Nms</code> / Probing / Timeout), with \"· Active\" on the current one.</li>\n  <li>Probing differs by protocol: <code>rtp://</code>/<code>udp://</code> receive one UDP packet, <code>rtsp://</code> does a TCP connect (default port 554), HTTP(S) tries HEAD then a 1KB sample. Latency is cached 10 minutes.</li>\n  <li>Probing never blocks zapping: with no cache the default line starts immediately; a failed start switches to a backup.</li>\n</ul>\n<h2>4. Multi-source racing</h2>\n<table>\n  <thead><tr><th>Item</th><th>Value</th></tr></thead>\n  <tbody>\n    <tr><td>Recent healthy window</td><td>Variants with a first frame in the last 30 min and not cooling down are chosen directly, zero wait</td></tr>\n    <tr><td>Concurrent probes</td><td>Up to 3 different hosts; <code>Range: bytes=0-4095</code> (first 4KB)</td></tr>\n    <tr><td>Probe timeout</td><td>2200 ms (total 2500 ms)</td></tr>\n    <tr><td>Winner</td><td>First 2xx/206 response wins; all other probes are cancelled</td></tr>\n    <tr><td>Failure backoff</td><td>30 s → 60 s → 180 s → 300 s exponential</td></tr>\n    <tr><td>Health records</td><td>256 (LRU)</td></tr>\n  </tbody>\n</table>\n<h2>5. Native RTP / UDP multicast</h2>\n<ul>\n  <li>Use <code>rtp://239.x.x.x:port</code> or <code>udp://@239.x.x.x:port</code> directly — no udpxy needed — with <code>http://ip:port/rtp/...</code> also supported.</li>\n  <li>Dedicated non-blocking packet thread + 4 MB ring buffer + dynamic WifiLock/MulticastLock tame Wi-Fi 4K HDR jitter.</li>\n  <li>Packet loss shows in diagnostics; at ≥15% the error screen suggests Ethernet or router WiFi multicast enhancement.</li>\n</ul>\n<h2>6. Auto-update &amp; local upload</h2>\n<ul>\n  <li>Playlist auto-update defaults to \"On startup\"; options span every 2/4/6/8/12/16/24/48/72 hours or off. Failures back off from 5 min, capped at 30 min.</li>\n  <li>The phone WebUI can upload a local M3U/TXT (≤8 MB) to the TV for offline storage and playback.</li>\n</ul>"
     },
     {
-      id: "playback-audio",
-      icon: "🎛️",
-      title: "Decoders, AFR & Audio DSP",
-      html: `
-        <h1>Decoder Ladder, AFR &amp; Audio Tuning</h1>
-        <h2>1. Hardware-First Ladder &amp; Per-Channel Override</h2>
-        <ul>
-          <li>Hardware <code>MediaCodec</code> is prioritized by default (including firmware quirks handling on Android 9 boxes for 4K HEVC).</li>
-          <li>If hardware decode stalls, an 8-second watchdog escalates to decoder rebuild and then software/FFmpeg fallback, automatically resetting to hardware on the next zap.</li>
-          <li>Use <strong>Settings → Playback → Channel Decoder</strong> to pin a specific problematic channel to <em>Force Hardware</em> or <em>Force Software</em> permanently.</li>
-        </ul>
-        <h2>2. Auto Frame Rate (AFR)</h2>
-        <p>When enabled in <strong>Settings → Playback → Auto Frame Rate (AFR)</strong>, IQTV Lite waits <strong>1,200 ms</strong> for stream FPS stabilization and selects the lowest-jitter exact 1x or integer-multiple (2x..5x, e.g., <code>25fps → 50Hz</code>) display mode without ever downscaling resolution.</p>
-        <h2>3. Per-Route Audio Delay (±500ms) &amp; 150% Boost</h2>
-        <ul>
-          <li>Powered by zero-dependency Media3 <code>AudioSyncBoostProcessor</code>.</li>
-          <li>Stores separate A/V sync delays (<code>-500ms .. +500ms</code>) per output route: <strong>Speaker</strong>, <strong>Bluetooth Audio</strong>, and <strong>HDMI / ARC</strong>.</li>
-          <li>Soft-clipped linear PCM boost up to <strong>150%</strong>; completely bypassed (<code>0% CPU overhead</code>) when at <code>0ms / 100%</code>.</li>
-        </ul>
-        <h2>4. HDMI / eARC Passthrough &amp; Audio Decoder Preference</h2>
-        <ul>
-          <li>Under <strong>Settings → Playback → Audio Passthrough</strong>, choose <em>Auto</em>, <em>Force Passthrough (HDMI/eARC)</em>, or <em>Off (PCM)</em>. Forced passthrough sends raw AC-3 / E-AC-3 / Atmos / DTS / TrueHD bitstreams to an external AV receiver or soundbar; volume boost and A/V delay are bypassed while passthrough is active.</li>
-          <li><strong>Settings → Playback → Audio Decoder</strong> sets the PCM decode priority when not in passthrough (Auto / Software FFmpeg / System MediaCodec); Auto prefers the system decoder and falls back to FFmpeg for unsupported formats.</li>
-          <li>Malformed AC-3 frame length fields in some TS feeds (causing noise or silence) are handled by an AC-3 frame resync pass with accurate bitrate lookup.</li>
-        </ul>
-        <h2>5. Audio-Only Mode &amp; Dual-Screen Multi-view</h2>
-        <p>Toggle <strong>Audio Only</strong> in the info-card action bar to disable video decoding and listen like radio, or launch <strong>Multi-view</strong> PiP to watch two live channels side-by-side.</p>
-      `
+      id: "epg",
+      icon: "📅",
+      title: "EPG Guide",
+      group: 1,
+      html: "<h1>EPG guide &amp; timezone correction</h1>\n<p class=\"lead\">EPG shows program schedules and powers \"next up\" and catch-up. This page covers where the guide comes from, how to shift its timezone, retention, and how to use the program column.</p>\n<h2>1. Where the EPG comes from</h2>\n<p>Resolution order: <strong>manually configured EPG URL → <code>x-tvg-url</code> in the <code>#EXTM3U</code> header → built-in default <code>https://epg.laobaitv.net</code></strong>. If the primary download fails it falls back to the built-in guide (already-default or cached sources fail directly).</p>\n<ul>\n  <li>Set the EPG URL when adding/editing a source; leave blank for auto-detection.</li>\n  <li>Download cap 32 MiB; parsed natively (gzip / XMLTV) into a SQLite index.</li>\n</ul>\n<h2>2. Timezone offset (important)</h2>\n<p>Path: Settings → EPG → EPG Schedule &amp; Retention → <strong>EPG Timezone Offset</strong>.</p>\n<table>\n  <thead><tr><th>Item</th><th>Value</th></tr></thead>\n  <tbody>\n    <tr><td>Default</td><td>0 (no offset)</td></tr>\n    <tr><td>Options</td><td>-720 / -480 / -240 / -120 / -60 / -30 / 0 / 30 / 60 / 120 / 240 / 480 / 720 min (±12 h)</td></tr>\n    <tr><td>Positive value</td><td>Displayed program times shift +N min, and \"now − N min\" matches original slots; negative reverses</td></tr>\n    <tr><td>Scope</td><td>Affects query &amp; display only, not stored data; \"next up\" window is 6 hours</td></tr>\n    <tr><td>When applied</td><td>Immediately — no re-download or re-parse needed</td></tr>\n  </tbody>\n</table>\n<div class=\"callout\"><strong>When to use:</strong> when guide times are consistently a fixed number of hours off, shift them here. It can also peek at later time slots.</div>\n<h2>3. Cache &amp; retention</h2>\n<ul>\n  <li>Database <code>epg_index_v2.db</code> with meta / aliases / programs tables + two indexes; cold start loads only the alias index (target &lt;20ms, &lt;1MB) for millisecond lookups on zap.</li>\n  <li>Retention defaults to 7 days, selectable 1/3/5/7/14/21 (Settings → EPG → Past Days to Keep EPG). Same-source updates prune expired/overlapping rows; switching sources clears all.</li>\n  <li>Channel-name normalization maps CCTV / aliases / channel numbers / quality suffixes so playlist and EPG channels match.</li>\n</ul>\n<h2>4. Using the program column</h2>\n<p>In the channel drawer's \"Programs\" column, use up/down to pick a program; OK behaves as:</p>\n<ul>\n  <li>Finished → open catch-up; airing → tune to that channel; upcoming → \"Program not aired yet\"; unsupported → \"Catchup not supported\".</li>\n  <li>→ expands the Dates column; ← collapses back to channels.</li>\n  <li>During catch-up: ← rewind, → forward, OK/↑/↓ show info, Back returns to live.</li>\n</ul>\n<h2>5. Update frequency</h2>\n<p>Settings → EPG → Update Interval, default \"On startup\"; options every 2/4/8/16/24/48/72 hours (fewer than playlists, which also have H6/H12). \"Update on playlist change\" (on by default) refreshes EPG when saving a source. Tap \"Update EPG Now\" for a manual refresh.</p>"
     },
     {
-      id: "network-epg",
+      id: "remote",
+      icon: "🎮",
+      title: "Remote & Keys",
+      group: 1,
+      html: "<h1>Remote keys, custom bindings &amp; search</h1>\n<p class=\"lead\">IQTV Lite is D-pad-first. This page lists every default key, bindable actions, and how search, direct tuning, recents, and the info card work.</p>\n<h2>1. Default keys</h2>\n<table>\n  <thead><tr><th>Key</th><th>Short press</th><th>Long press</th></tr></thead>\n  <tbody>\n    <tr><td>↑ / ↓</td><td>Previous / next channel</td><td>—</td></tr>\n    <tr><td>OK</td><td>Show info card</td><td>—</td></tr>\n    <tr><td>←</td><td>Open channel drawer</td><td>—</td></tr>\n    <tr><td>→</td><td>Tune previous channel</td><td>—</td></tr>\n    <tr><td>Back</td><td>Close layers; double-press (within 2 s) exits player</td><td>Return to live</td></tr>\n    <tr><td>0–9</td><td>Direct channel-number entry</td><td>—</td></tr>\n    <tr><td>Search key (KEY_SEARCH)</td><td>Open search overlay</td><td>—</td></tr>\n    <tr><td>Channel +/- (hardware 166/167)</td><td>Previous/next channel (can be disabled)</td><td>—</td></tr>\n  </tbody>\n</table>\n<h2>2. Custom key bindings</h2>\n<p>Path: Settings → Remote Control → Key Assignments. Each action can get a short and a long-press key, or be cleared. Twelve bindable actions: previous/next channel, open channel list, search, open settings, show info card, recent channels, previous channel, return to live, seek back, seek forward, exit app.</p>\n<ul>\n  <li>In \"Assign short/long press\", press any remote key to bind (Back cancels); rebinding a used key removes its old assignment.</li>\n  <li>Quick presets: up/down (zap / open drawer), OK (info card / open drawer), numeric keys (auto-jump / require OK), Channel +/- toggle.</li>\n  <li>Settings has no default hotkey — open it from the gear in the OK card; a color/MENU key can be bound to Open Settings.</li>\n  <li>\"Restore Default Remote Settings\" returns to factory bindings; \"Reset Custom Key Bindings\" clears only custom ones.</li>\n</ul>\n<h2>3. Search overlay</h2>\n<ul>\n  <li>Open: default Search key, or bind any key to \"Search channels\".</li>\n  <li>Matches <strong>Pinyin initials</strong> (e.g. <code>bjws</code>, <code>hnws</code>, <code>cctv5</code>), channel name, and number, ranked by score.</li>\n  <li>Number keys type digits directly; letters via the on-screen 6×6 keypad (OK to enter); backspace/clear available; Back closes.</li>\n</ul>\n<h2>4. Direct number tuning</h2>\n<table>\n  <thead><tr><th>Item</th><th>Value</th></tr></thead>\n  <tbody>\n    <tr><td>Max digits</td><td>6</td></tr>\n    <tr><td>Timeout</td><td>3 s of no input submits</td></tr>\n    <tr><td>Auto-jump mode</td><td>Timeout jumps to the entered number</td></tr>\n    <tr><td>Require-OK mode</td><td>Timeout only clears; OK performs the jump</td></tr>\n    <tr><td>OK</td><td>Jumps immediately in both modes</td></tr>\n  </tbody>\n</table>\n<h2>5. Recent channels</h2>\n<ul>\n  <li>Up to 10, deduplicated by channel group (switching variants of one channel doesn't add an entry), newest first; no default key binding — bind one to \"Recent channels\".</li>\n  <li>The dialog shows \"number. name\" with the current channel highlighted; history can be cleared.</li>\n  <li>\"Tune previous channel\" (→ by default) jumps to the most recent different channel.</li>\n</ul>\n<h2>6. Two-step OK info card</h2>\n<p>Settings → Appearance → Info Card OK Action, default \"Two-step\": first OK shows the card, second focuses the recent-strip. \"Direct\" focuses the strip on first OK. While focused: OK tunes, ←/→ move, ↑ or Back unfocus. The card shows resolution &gt; FPS &gt; audio channels in the top-right, then technical/program/time rows and \"← Channel List / → Settings\" hints. Info panel timeout defaults to 5 s (3/5/8/12/15 s available).</p>\n<h2>7. Channel drawer step-by-step</h2>\n<p>Open with ←; focus starts on the Channels column at the current channel. Column order: Sources → Groups → Channels → Programs → Dates. Key actions:</p>\n<table>\n  <thead><tr><th>Column</th><th>OK</th><th>→</th><th>←</th></tr></thead>\n  <tbody>\n    <tr><td>Channels</td><td>Tune (drawer stays open)</td><td>Enter Programs</td><td>Expand Groups, then Sources</td></tr>\n    <tr><td>Groups</td><td>Collapse to Channels</td><td>Back to Channels</td><td>Expand Sources or close drawer</td></tr>\n    <tr><td>Sources</td><td>Switch source</td><td>Collapse to Groups</td><td>Close drawer</td></tr>\n    <tr><td>Programs</td><td>Catch-up / tune / notice</td><td>Expand Dates</td><td>Collapse to Channels</td></tr>\n  </tbody>\n</table>\n<p>Press 0 in the drawer to scroll back to the playing channel; a single Back closes the whole drawer. Groups include All / Favorites / regular; toggle favorites from the Channels column with MENU/BBOOKMARK.</p>\n<h2>8. Back layering &amp; sleep timer</h2>\n<p>Back closes layers in priority order: update → search → subtitles → audio → recents → source dialog → drawer → settings sub → settings root → info focused → info → PiP → catch-up → player (double-press exits, controlled by \"Confirm exit by second Back\", on by default).</p>\n<p>Sleep timer: Settings → General → Sleep Timer, options 0/15/30/45/60/90/120 min, default off; exits the player when it fires (in-process state, resets on restart).</p>"
+    },
+    {
+      id: "decoding",
+      icon: "▶️",
+      title: "Decoding & Buffer",
+      group: 2,
+      html: "<h1>Decoder ladder, buffer &amp; 4K anti-artifacting</h1>\n<p class=\"lead\">Settings → Playback → Decoder &amp; Buffer. Covers the hardware-first decoder ladder, per-channel override, buffer sizes, and 4K zap artifact prevention.</p>\n<h2>1. Hardware-first decoder ladder</h2>\n<p>A four-tier ladder, tracked per channel and reset on every zap (never loops):</p>\n<table>\n  <thead><tr><th>Tier</th><th>Trigger</th><th>Behaviour</th></tr></thead>\n  <tbody>\n    <tr><td>Tier 1 HW preferred</td><td>Default</td><td>Prefer MediaCodec hardware decoding, correcting firmware profileLevel / Android 9 media_codecs.xml misreads that black out 4K HEVC; auto-fallback on failure</td></tr>\n    <tr><td>Tier 2 Rebuild</td><td>No first frame in 8 s</td><td>Release and rebuild the player so the decoder is truly created, replay same URL</td></tr>\n    <tr><td>Tier 3 Software</td><td>Another 8 s</td><td>Rebuild with software/FFmpeg decoding; falls back to HW order if no SW decoder supports the size</td></tr>\n    <tr><td>Tier 4 Give up</td><td>Third 8 s</td><td>Clear screen and persist \"Channel unavailable\"; at ≥15% multicast loss suggests Ethernet</td></tr>\n  </tbody>\n</table>\n<h2>2. Per-channel decoder override</h2>\n<p>Settings → Playback → Channel Decoder: Follow Global / Force Hardware (This Channel) / Force Software (This Channel). Keyed by channel group or URL, up to 128 entries (LRU). Force Hardware never downgrades; Force Software skips HW retry wait. Resets on the next zap.</p>\n<h2>3. Buffer size</h2>\n<p>Settings → Playback → Buffer Size, default \"Fast (300 ms)\"; also Balanced (400 ms) and Steady (500 ms). 300 ms zaps fastest; 500 ms suits weak networks or 4K.</p>\n<h2>4. Video decoder preference</h2>\n<p>Settings → Playback → Video Decoder: Hardware (default) / Software. Software uses the Tier 3 path. Advanced toggles \"Neighbour Preconnect\" and \"Multicast Prewarm\" (both off by default; disable on rate-limited sources).</p>\n<h2>5. 4K anti-artifacting</h2>\n<p>Settings → Playback → 4K Anti-Artifacting, off by default. When on, zapping to a channel titled/grouped 4K/UHD/2160/8K or actually ≥2560×1440 rebuilds the player first, clearing stale decoder frames to remove green/pixelated artifacts. Enable only if you see the issue.</p>\n<h2>6. Stream compatibility mode (troubleshooting)</h2>\n<p>Settings → Playback → Advanced → Stream Compatibility, off by default. Try tiers only when a channel is \"audio only\" or stalls: E1 TS search 4MB, E2 system HTTP source, E3 disable caption injection, timeline fixes, etc. Takes effect on the next zap.</p>"
+    },
+    {
+      id: "audio-picture",
+      icon: "🔊",
+      title: "Audio & Picture",
+      group: 2,
+      html: "<h1>AFR, audio passthrough, aspect ratio &amp; multi-view</h1>\n<p class=\"lead\">Settings → Playback → Audio &amp; Subtitles / Advanced. Covers Auto Frame Rate, volume boost &amp; delay, eARC passthrough, decoder preference, subtitles/audio tracks, aspect ratio, and multi-view.</p>\n<h2>1. Auto Frame Rate (AFR)</h2>\n<p>Settings → Playback → Auto Frame Rate (AFR), off by default. When on:</p>\n<ul>\n  <li>Waits <strong>1,200 ms</strong> for a stable source FPS before switching refresh rate, avoiding HDMI blackouts while zapping.</li>\n  <li>Matches 1x–5x integer multiples at the same resolution (25fps→50Hz, 29.97→59.94Hz), preferring exact 1x and the current mode to reduce blanking; never downscales.</li>\n  <li>FPS comes from the format when declared, otherwise from actual rendered frame intervals, else 25fps. Diagnostics shows AFR status and target Hz.</li>\n</ul>\n<h2>2. Volume boost &amp; audio delay</h2>\n<table>\n  <thead><tr><th>Item</th><th>Default</th><th>Options</th></tr></thead>\n  <tbody>\n    <tr><td>Volume boost</td><td>Off (100%)</td><td>100/110/120/135/150%, soft-clipped PCM gain; zero DSP at 100%</td></tr>\n    <tr><td>Audio delay</td><td>0 ms</td><td>-500 ~ +500 ms (steps); remembered separately for Speaker / Bluetooth / HDMI ARC</td></tr>\n  </tbody>\n</table>\n<p>Positive delays audio when sound is early, negative advances it when sound is late. Output route is auto-detected: Bluetooth before HDMI, else speaker.</p>\n<h2>3. HDMI / eARC passthrough</h2>\n<table>\n  <thead><tr><th>Mode</th><th>Behaviour</th></tr></thead>\n  <tbody>\n    <tr><td>Auto (default)</td><td>Follow the AV receiver/soundbar capability to passthrough or decode to PCM; boost &amp; delay available</td></tr>\n    <tr><td>Force Passthrough (HDMI/eARC)</td><td>Pass raw AC-3 / E-AC-3 / Atmos / DTS / TrueHD to the external decoder; <strong>boost &amp; delay are bypassed</strong></td></tr>\n    <tr><td>Off (PCM)</td><td>Force local PCM decode for compatibility testing or when boost/delay are needed</td></tr>\n  </tbody>\n</table>\n<h2>4. Audio decoder preference</h2>\n<p>Settings → Playback → Audio Decoder, applies only outside passthrough: Auto (system first, FFmpeg fallback — default) / Software FFmpeg (for multichannel or legacy formats) / System (MediaCodec only). Under forced passthrough FFmpeg never pre-decodes to PCM.</p>\n<h2>5. Audio tracks &amp; subtitles</h2>\n<ul>\n  <li><strong>Audio tracks:</strong> open \"Audio Tracks\"; first row \"Auto\", then available tracks by codec/channels/language; only decoder-supported tracks are listed and deduplicated.</li>\n  <li><strong>Subtitles:</strong> \"Auto-load subtitles\" on by default; \"Preferred Subtitle Language\" = Auto/Chinese/English. The subtitles dialog starts with \"Off\", then built-in TEXT tracks; falls back to the first track if no language match.</li>\n</ul>\n<h2>6. Aspect ratio</h2>\n<p>Settings → Playback → Default Aspect Ratio, default \"Fit\"; also Fill (crop) and Stretch. The playback quick bar's \"Channel aspect\" overrides just the current channel; cycling back to the global value restores follow-global.</p>\n<h2>7. Multi-view &amp; audio-only</h2>\n<table>\n  <thead><tr><th>Feature</th><th>Behaviour</th></tr></thead>\n  <tbody>\n    <tr><td>Multi-view</td><td>In-app dual-channel PiP with a small corner window; → swaps main/sub, double Back exits; auto-exits if decoder channels are insufficient. Sub window is muted with no subtitles</td></tr>\n    <tr><td>Audio Only</td><td>Disables the video track for radio/news listening (saves power, avoids burn-in); tap \"Video On\" to restore</td></tr>\n    <tr><td>Switch to PiP on Home key</td><td>Settings → General, off by default (system PiP, distinct from in-app multi-view)</td></tr>\n    <tr><td>Show clock in player</td><td>Settings → Appearance, top-right HH:mm HUD following system time</td></tr>\n  </tbody>\n</table>"
+    },
+    {
+      id: "headers",
+      icon: "🔑",
+      title: "HTTP Headers Guide",
+      group: 3,
+      html: "<h1>HTTP Headers Guide</h1>\n<p class=\"lead\">Many IPTV feeds require <code>User-Agent</code>, <code>Referer</code>, <code>Origin</code>, or <code>Cookie</code> headers. IQTV Lite supports four ways to set them, with a strict priority order. This page covers every format, where to put it, precedence, and examples.</p>\n\n<div class=\"callout warn\">\n  <strong>One rule to remember:</strong> the closer to the stream URL and the more specific the setting, the higher its priority. <code>URL | params</code> wins; global fallback is weakest. Same-name headers are overridden by higher priority.\n</div>\n\n<h2>1. Four locations and their priority</h2>\n<table>\n  <thead><tr><th>Priority</th><th>Location</th><th>Scope</th><th>Example</th></tr></thead>\n  <tbody>\n    <tr><td><strong>1 (highest)</strong></td><td><code>|</code> params after the stream URL</td><td>Single variant</td><td><code>...m3u8|User-Agent=VLC&Referer=https://a.com/</code></td></tr>\n    <tr><td>2</td><td><code>#EXTINF</code> / <code>#EXTVLCOPT</code> / <code>#KODIPROP</code> inline attributes</td><td>Single channel</td><td><code>http-referer=\"https://a.com/\"</code></td></tr>\n    <tr><td>3</td><td>Per-source UA / global custom headers</td><td>Source / global</td><td>Set in WebUI or settings</td></tr>\n    <tr><td>4 (lowest)</td><td>Built-in default UA</td><td>Fallback</td><td><code>VLC/3.0.20 LibVLC/3.0.20</code></td></tr>\n  </tbody>\n</table>\n<p>Merging lays down low-priority headers first, then higher-priority ones overwrite same-name entries. Final UA resolution: <strong>channel UA → global custom UA → global UA field → default</strong>; Referer likewise is channel-over-global.</p>\n\n<h2>2. URL <code>|</code> params (highest)</h2>\n<p>Append <code>|</code> to the stream URL; separate multiple headers with <code>&amp;</code> or <code>;</code>. Values may be URL-encoded (<code>%20</code> = space) and surrounding quotes are stripped.</p>\n<pre><code>http://live.example.com/c.m3u8|User-Agent=VLC&Referer=https://example.com/&amp;Origin=https://example.com&amp;Cookie=sid=123\nrtp://239.1.2.3:8000|User-Agent=VLC</code></pre>\n<ul>\n  <li><code>User-Agent=VLC</code> expands to the full <code>VLC/3.0.20 LibVLC/3.0.20</code> (official shorthand).</li>\n  <li>Semicolons also work: <code>|User-Agent=VLC;Referer=https://a.com/</code>.</li>\n  <li>The actual request uses only the part before <code>|</code>.</li>\n</ul>\n\n<h2>3. M3U inline attributes (per channel)</h2>\n<p>Declare on the <code>#EXTINF</code> line (before the comma) or on <code>#EXTVLCOPT:</code> / <code>#KODIPROP:</code> lines. Attribute names are case-insensitive:</p>\n<table>\n  <thead><tr><th>Attribute</th><th>Aliases</th><th>Header</th></tr></thead>\n  <tbody>\n    <tr><td><code>http-user-agent</code></td><td><code>user-agent</code></td><td>User-Agent</td></tr>\n    <tr><td><code>http-referer</code></td><td><code>http-referrer</code> / <code>referer</code> / <code>referrer</code></td><td>Referer</td></tr>\n    <tr><td><code>http-origin</code></td><td><code>origin</code></td><td>Origin</td></tr>\n    <tr><td><code>http-cookie</code></td><td><code>cookie</code></td><td>Cookie</td></tr>\n  </tbody>\n</table>\n<pre><code>#EXTINF:-1 http-user-agent=\"VLC\" http-referer=\"https://a.com/\" group-title=\"News\",Channel 1\nhttp://live.example.com/c1.m3u8\n\n#EXTVLCOPT:http-referrer=https://a.com/\n#EXTVLCOPT:http-user-agent=VLC\nhttp://live.example.com/c2.m3u8\n\n#KODIPROP:inputstream.adaptive.stream_headers=Referer=https://a.com/&amp;Origin=https://a.com\nhttp://live.example.com/c3.m3u8</code></pre>\n\n<h2>4. APTV <code>http-header</code> blob (important)</h2>\n<p>Many APTV-style playlists pack multiple headers into one <code>http-header</code> attribute. IQTV Lite parses it natively: keys may use <code>=</code> or <code>:</code>, entries are split by <code>&amp;</code>, <code>;</code>, or newlines, and <code>%</code>-encoded values are URL-decoded.</p>\n<pre><code>#EXTINF:-1 http-header=\"User-Agent=VLC&amp;Referer=https://a.com/&amp;Origin=https://a.com\" group-title=\"News\",Channel A\nhttp://live.example.com/c.m3u8\n\n#EXTINF:-1 http-header=\"User-Agent: VLC; Referer: https://a.com/\" ,Channel B\nhttp://live.example.com/b.m3u8</code></pre>\n<ul>\n  <li>Both <code>http-header</code> and <code>http-headers</code> are recognized.</li>\n  <li>Keys inside the blob go through the same alias normalization (<code>ua</code> → <code>User-Agent</code>, etc.).</li>\n  <li>If a channel has both a blob and URL <code>|</code> params, the <code>|</code> params win.</li>\n</ul>\n\n<h2>5. Global custom headers / per-source UA</h2>\n<p>For headers every channel should carry (e.g. a unified Referer for anti-hotlinking).</p>\n<ul>\n  <li><strong>On TV:</strong> Settings → General → Phone QR Setup & Backup, or the Global Headers entry, then Manual Edit.</li>\n  <li><strong>On phone:</strong> Scan the QR to open the LAN WebUI → <strong>Headers</strong> tab.</li>\n  <li><strong>Format:</strong> one <code>Header-Name: Value</code> per line (<code>=</code> also accepted); lines starting with <code>#</code> are comments. Any header works: Referer, Origin, Cookie, Authorization, X-Forwarded-For, etc.</li>\n</ul>\n<pre><code>Referer: https://api.example.com/\nOrigin: https://example.com\nAccept-Language: en-US,en;q=0.9\nAuthorization: Bearer xxxxxx</code></pre>\n<p><strong>Per-source UA:</strong> in the WebUI Sources tab, set a dedicated User-Agent for one source; leave blank to follow global. Fetching the playlist itself uses \"per-source UA → global UA → default\" plus global custom headers — the same merge order as playing a channel.</p>\n\n<h2>6. Alias normalization</h2>\n<table>\n  <thead><tr><th>Standard</th><th>Recognized aliases</th></tr></thead>\n  <tbody>\n    <tr><td><code>User-Agent</code></td><td><code>user-agent</code>, <code>http-user-agent</code>, <code>ua</code></td></tr>\n    <tr><td><code>Referer</code></td><td><code>referer</code>, <code>referrer</code>, <code>http-referer</code>, <code>http-referrer</code></td></tr>\n    <tr><td><code>Origin</code></td><td><code>origin</code>, <code>http-origin</code></td></tr>\n    <tr><td><code>Cookie</code></td><td><code>cookie</code>, <code>http-cookie</code></td></tr>\n    <tr><td><code>Authorization</code></td><td><code>authorization</code></td></tr>\n    <tr><td><code>X-Forwarded-For</code></td><td><code>x-forwarded-for</code></td></tr>\n  </tbody>\n</table>\n<p>Other header names are preserved as typed.</p>\n\n<h2>7. Headers during multi-source racing</h2>\n<p>When a channel has multiple HTTP(S) variants they are probed concurrently (see Multi-Source Racing). Probes use <code>Range: bytes=0-4095</code> to fetch only the first few KB, with the same header merge as playback: <strong>global custom headers → User-Agent (channel first) → channel Referer → channel custom headers override same-name</strong>. Correct headers therefore behave identically in racing and playback.</p>\n\n<h2>8. Troubleshooting</h2>\n<table>\n  <thead><tr><th>Symptom</th><th>Check</th></tr></thead>\n  <tbody>\n    <tr><td>403 / blank but works in a browser</td><td>Verify Referer / Origin matches the origin's requirement; test with URL <code>|</code> first</td></tr>\n    <tr><td>Global header not applied</td><td>A channel-level same-name header may override it; effects apply after switching channel</td></tr>\n    <tr><td>Garbled values with spaces/unicode</td><td>URL-encode the value, or paste raw text in the WebUI (handled as UTF-8)</td></tr>\n    <tr><td>Header change has no effect</td><td>Switch channel or reopen the player; the diagnostics panel shows the actual \"Headers\" value</td></tr>\n  </tbody>\n</table>\n<p>The Live Stream Diagnostics panel shows the current channel's \"Headers\" row so you can confirm the final effective value.</p>"
+    },
+    {
+      id: "network",
       icon: "🌐",
-      title: "DNS (DoH), IP Stack & EPG",
-      html: `
-        <h1>Dual-Stack Networking, Encrypted DoH &amp; EPG Offset</h1>
-        <h2>1. IPv6 / IPv4 Stack Preference</h2>
-        <p>Defaults to <strong>IPv6 Preferred</strong> with automatic fallback to IPv4 (configurable to IPv4-first in General Settings or WebUI).</p>
-        <h2>2. Zero-Dependency RFC 8484 Encrypted DNS (DoH)</h2>
-        <table>
-          <thead><tr><th>Mode</th><th>Endpoint</th><th>Recommended For</th></tr></thead>
-          <tbody>
-            <tr><td><strong>System DNS (Default)</strong></td><td>OS resolver</td><td>LAN multicast, standard home broadband, lowest overhead</td></tr>
-            <tr><td><strong>AliDNS DoH</strong></td><td><code>https://dns.alidns.com/dns-query</code></td><td>Bypassing ISP DNS poisoning inside China</td></tr>
-            <tr><td><strong>Tencent DNSPod DoH</strong></td><td><code>https://doh.pub/dns-query</code></td><td>High-availability multi-ISP DoH inside China</td></tr>
-            <tr><td><strong>Cloudflare DoH</strong></td><td><code>https://cloudflare-dns.com/dns-query</code></td><td>Global / overseas streams</td></tr>
-          </tbody>
-        </table>
-        <p>Includes a 256-entry TTL cache, automatic bypass for IP literals, <code>localhost</code>, and <code>.local/.lan/.internal</code> hosts, plus automatic fallback to System DNS on timeout.</p>
-        <h2>3. SQLite EPG &amp; ±12h Timezone Offset</h2>
-        <p>EPG XMLTV schedules are indexed into SQLite (<code>epg_index_v2.db</code>) off the main thread. Adjust <strong>EPG Timezone Offset</strong> (<code>-12h .. +12h</code>) on TV or WebUI to shift program times instantaneously at query time.</p>
-      `
+      title: "Network & Encrypted DNS",
+      group: 3,
+      html: "<h1>IPv6/IPv4 priority &amp; DoH</h1>\n<p class=\"lead\">Settings → General → Network &amp; Backup. Covers dual-stack priority, the four DoH modes/endpoints, and fallback behaviour.</p>\n<h2>1. IP protocol priority</h2>\n<table>\n  <thead><tr><th>Mode</th><th>Behaviour</th></tr></thead>\n  <tbody>\n    <tr><td>IPv6 Preferred (default)</td><td>Try IPv6 first, automatically fall back to IPv4</td></tr>\n    <tr><td>IPv4 Preferred</td><td>Try IPv4 first, automatically fall back to IPv6</td></tr>\n  </tbody>\n</table>\n<p>This controls DNS query order (AAAA / A) and final connection address ordering, keeping the secondary family for seamless fallback on connection failure. No per-domain override. Switching shows an immediate toast in the player.</p>\n<h2>2. Encrypted DNS (DoH)</h2>\n<table>\n  <thead><tr><th>Mode</th><th>Endpoint</th><th>Use case</th></tr></thead>\n  <tbody>\n    <tr><td>System DNS (default)</td><td>OS resolver</td><td>LAN &amp; home broadband, lowest latency</td></tr>\n    <tr><td>AliDNS DoH</td><td><code>https://dns.alidns.com/dns-query</code></td><td>Bypass DNS poisoning in China</td></tr>\n    <tr><td>Tencent DNSPod DoH</td><td><code>https://doh.pub/dns-query</code></td><td>High-availability multi-ISP in China</td></tr>\n    <tr><td>Cloudflare DoH</td><td><code>https://cloudflare-dns.com/dns-query</code></td><td>Overseas streams</td></tr>\n  </tbody>\n</table>\n<ul>\n  <li>Endpoints are fixed (not customizable); uses RFC 8484 (POST <code>application/dns-message</code>).</li>\n  <li>256-entry TTL cache (30s–300s); IP literals, localhost, <code>.local/.lan/.internal</code> bypass DoH automatically.</li>\n  <li>DoH failures silently fall back to System DNS (no visible error); diagnostics shows <code>hit=/fb=</code> counters.</li>\n</ul>\n<h2>3. When to change</h2>\n<ul>\n  <li>Domestic sources poisoned/slow DNS → AliDNS or Tencent DoH.</li>\n  <li>Overseas sources → Cloudflare DoH + IPv6 preferred.</li>\n  <li>Pure LAN/multicast sources → System DNS + IPv6 preferred for lowest latency.</li>\n</ul>"
     },
     {
-      id: "webui-diag",
+      id: "webui",
+      icon: "📱",
+      title: "Phone WebUI",
+      group: 3,
+      html: "<h1>Phone QR LAN WebUI</h1>\n<p class=\"lead\">Manage playlists, headers, display/playback, remote bindings, backup and diagnostics from a phone browser. No PIN, but LAN-only.</p>\n<h2>1. How to open</h2>\n<ul>\n  <li>Entry: Settings → General → Network &amp; Backup → <strong>Phone QR Setup &amp; Backup</strong>; also from playlist management, source detail, or global headers pages. The first-run page shows the QR directly.</li>\n  <li>No on/off switch: entering the page starts the service, leaving stops it. Phone and TV must be on the <strong>same Wi-Fi / LAN</strong>.</li>\n  <li>Scan or open <code>http://&lt;tv-lan-ip&gt;:&lt;port&gt;/</code>; ports tried in order 18080 / 18081 / 19090 / 28080 / 8080.</li>\n</ul>\n<div class=\"callout warn\"><strong>Security note:</strong> the WebUI has no authentication — any device on the same subnet that can reach the port can read/write config and backups. Use only on a trusted home network.</div>\n<h2>2. What the four tabs do</h2>\n<table>\n  <thead><tr><th>Tab</th><th>Main functions</th></tr></thead>\n  <tbody>\n    <tr><td><strong>Sources</strong></td><td>Add/edit/delete multiple sources, switch &amp; play, toggle drawer visibility, upload local M3U/TXT (≤8MB), phone search &amp; push, manual playlist/EPG refresh</td></tr>\n    <tr><td><strong>Headers</strong></td><td>Global UA (VLC/aliplayer/APTV/Chrome shortcuts), global custom headers, priority explanation</td></tr>\n    <tr><td><strong>Display</strong></td><td>Text/logo size, info-card OK action, IP priority, DoH, startup buffer, auto-update intervals, EPG offset, logo optimization</td></tr>\n    <tr><td><strong>Remote</strong></td><td>Up/down, OK, numeric habits, Channel +/- toggle, current key-binding table, device info, backup export/restore, <strong>export diagnostics</strong></td></tr>\n  </tbody>\n</table>\n<h2>3. Common operations</h2>\n<ul>\n  <li><strong>Upload &amp; play:</strong> Sources tab → choose <code>.m3u/.m3u8/.txt</code> → Upload &amp; Play on TV, no URL hosting needed.</li>\n  <li><strong>Phone search:</strong> type name / Pinyin initials / number, tap a result's \"Play\" to tune the TV.</li>\n  <li><strong>Backup &amp; restore:</strong> export <code>iqtvlite-backup.json</code>, restore from file or pasted JSON on a new device to recover all subscriptions, groups, remote bindings and preferences.</li>\n  <li><strong>Immediate effect:</strong> after saving headers/display settings (\"takes effect on zap\"), switch channel or reopen the player.</li>\n</ul>\n<h2>4. API overview (advanced)</h2>\n<p><code>/api/ping</code> health, <code>/api/state</code> full state, <code>/api/push</code> push &amp; play, <code>/api/sources/*</code> source CRUD/upload, <code>/api/channels?q=</code> search, <code>/api/play</code> tune, <code>/api/headers</code> headers, <code>/api/display</code> display, <code>/api/remote</code> remote, <code>/api/refresh</code> refresh, <code>/api/backup</code> export, <code>/api/restore</code> restore, <code>/api/diag</code> diagnostics export.</p>"
+    },
+    {
+      id: "diagnostics",
       icon: "🩺",
-      title: "LAN WebUI & Diagnostics",
-      html: `
-        <h1>Zero-PIN LAN WebUI &amp; Stream Diagnostics</h1>
-        <h2>1. Phone Web Console</h2>
-        <p>Designed for fast home LAN setup—scan the QR code under <strong>Settings → General → Phone QR Setup &amp; Backup</strong> to manage playlists, visibility toggles, custom headers, IP stack, DoH provider, EPG offset, and full JSON settings backup/restore.</p>
-        <h2>2. Live Stream Diagnostics &amp; <code>/api/diag</code> Export</h2>
-        <ul>
-          <li><strong>On TV:</strong> Open <strong>Settings → Playback → Live Stream Diagnostics</strong> for 1-second live telemetry (codec, resolution, FPS, decoder name/HW status, AFR mode, audio route/boost/delay, DoH hits/fallbacks, and RTP packet loss %).</li>
-          <li><strong>Performance HUD (Stats for Nerds):</strong> Enable <strong>Settings → Playback → Performance HUD Overlay</strong> to overlay a 1-second-sampled panel over playback: live/nominal bitrate, resolution/FPS/AFR, video codec/HDR/decoder, audio codec/channels/sample-rate/bitrate, buffer/time-to-first-frame, dropped frames/stalls, and RTP loss. Bitrate uses <code>TrafficStats</code> (HTTP/HLS/RTSP/multicast) in a standalone composable with minimal recomposition cost.</li>
-          <li><strong>Over LAN:</strong> Click <strong>Export Playback Diagnostics</strong> in the WebUI Remote &amp; System tab (or fetch <code>GET /api/diag</code>) to download a complete JSON bundle without needing ADB.</li>
-        </ul>
-      `
+      title: "Diagnostics & Performance",
+      group: 4,
+      html: "<h1>Stream diagnostics, performance HUD &amp; log export</h1>\n<p class=\"lead\">When playback misbehaves, check diagnostics first. Covers the on-TV diagnostics page, performance overlay, log export and error screens.</p>\n<h2>1. Live stream diagnostics (on TV)</h2>\n<p>Path: Settings → Playback → Advanced → Live Stream Diagnostics; refreshes every second:</p>\n<table>\n  <thead><tr><th>Row</th><th>Content</th></tr></thead>\n  <tbody>\n    <tr><td>Channel / Stream / Resolved</td><td>Channel name, request URL (sanitized), post-302 final URL</td></tr>\n    <tr><td>Headers</td><td>Actual UA / Referer / custom headers (Cookie/Auth shown as length)</td></tr>\n    <tr><td>Performance</td><td>TTFF, bitrate, dropped frames, stalls</td></tr>\n    <tr><td>Video / Decoder</td><td>Resolution/FPS/codec, HW or SW + decoder name</td></tr>\n    <tr><td>AFR</td><td>On (Hz) / Waiting / Off</td></tr>\n    <tr><td>Audio</td><td>Route · passthrough · decoder · delay · boost</td></tr>\n    <tr><td>DNS / Stack</td><td>Current DoH / IP mode + hit/fb counters</td></tr>\n    <tr><td>RTP Loss / Last Error</td><td>Received/lost/overflow, last error</td></tr>\n  </tbody>\n</table>\n<p>\"Recent Events\" shows the last 6 entries (TUNE/TTFF/DECODER/AFR/errors; 60-entry ring buffer).</p>\n<h2>2. Performance HUD (Stats for Nerds)</h2>\n<p>Settings → Playback → Advanced → Performance HUD Overlay, off by default. Overlays a once-per-second panel during playback: live/nominal bitrate, resolution/FPS/AFR, video codec/HDR/decoder, audio codec/channels/sample-rate/bitrate, buffer/TTFF, dropped frames/stalls, RTP loss. Bitrate uses a 3-second sliding window + <code>TrafficStats</code> in a standalone composable with minimal recomposition cost.</p>\n<h2>3. Export diagnostics</h2>\n<ul>\n  <li>Phone WebUI Remote tab → Export Playback Diagnostics, i.e. <code>GET /api/diag</code>, downloads <code>iqtvlite-diag.json</code>.</li>\n  <li>JSON sections: app (version/device), stream (channel/URL/decoder/error), afr, audio, network (IP/DoH/counters), rtp (loss), jingcai, events.</li>\n  <li>URLs are sanitized; the export contains <strong>no header values</strong>; attach this file when reporting issues.</li>\n</ul>\n<h2>4. Terminal error screen</h2>\n<p>After repeated retries with no first frame, a \"Playback Failed\" screen appears; use up/down to change channel, Left for the channel list. Common messages:</p>\n<table>\n  <thead><tr><th>Message</th><th>Meaning / fix</th></tr></thead>\n  <tbody>\n    <tr><td>Access denied (HTTP 403)</td><td>Auth or hotlink protection: check Referer / UA / headers</td></tr>\n    <tr><td>Stream not found (HTTP 404)</td><td>Dead URL: switch variant or update playlist</td></tr>\n    <tr><td>Unauthorized (HTTP 401)</td><td>Add Authorization / Cookie</td></tr>\n    <tr><td>Channel unavailable right now (network or stream slow)</td><td>No first frame after retries: switch source or check network</td></tr>\n    <tr><td>Severe multicast packet loss (N%)</td><td>Use Ethernet or enable router WiFi multicast-to-unicast for 4K</td></tr>\n  </tbody>\n</table>"
+    },
+    {
+      id: "settings",
+      icon: "⚙️",
+      title: "Settings Reference",
+      group: 4,
+      html: "<h1>Settings reference</h1>\n<p class=\"lead\">Settings has 7 top-level pages: General / Playlists / EPG / Appearance / Playback / Remote Control / About &amp; Updates. Tables list major items and defaults for quick lookup.</p>\n<h2>General</h2>\n<table>\n  <thead><tr><th>Item</th><th>Default</th><th>Options / effect</th></tr></thead>\n  <tbody>\n    <tr><td>Auto-start on boot</td><td>Off</td><td>On/Off</td></tr>\n    <tr><td>Turn on last channel on start</td><td>On</td><td>On/Off</td></tr>\n    <tr><td>Switch to PiP on Home key</td><td>Off</td><td>On/Off (system PiP)</td></tr>\n    <tr><td>Confirm exit by second Back</td><td>On</td><td>On/Off</td></tr>\n    <tr><td>Sleep timer</td><td>Off</td><td>0/15/30/45/60/90/120 min</td></tr>\n    <tr><td>IP protocol priority</td><td>IPv6 First</td><td>IPv6/IPv4 first</td></tr>\n    <tr><td>Encrypted DNS (DoH)</td><td>System DNS</td><td>System/Ali/Tencent/Cloudflare</td></tr>\n    <tr><td>User-Agent</td><td>Auto</td><td>Auto/VLC/aliplayer/APTV/Chrome/custom</td></tr>\n    <tr><td>Custom Headers</td><td>None</td><td>Manual input / QR web edit / clear</td></tr>\n    <tr><td>Phone QR Setup &amp; Backup</td><td>—</td><td>Open LAN WebUI</td></tr>\n    <tr><td>Restore Default Settings</td><td>—</td><td>Factory reset (keeps sources &amp; favorites)</td></tr>\n  </tbody>\n</table>\n<h2>Playlists</h2>\n<table>\n  <thead><tr><th>Item</th><th>Default</th><th>Options / effect</th></tr></thead>\n  <tbody>\n    <tr><td>Manage Playlists</td><td>Current source</td><td>Add/edit/delete, switch source, visibility</td></tr>\n    <tr><td>Channel Groups</td><td>—</td><td>Sort order, show/hide, manual order</td></tr>\n    <tr><td>Update All Playlists</td><td>—</td><td>Manual refresh</td></tr>\n    <tr><td>Auto-update Playlists</td><td>On startup</td><td>Off/On startup/every 2–72 h</td></tr>\n    <tr><td>Recent Channels</td><td>—</td><td>Open recent dialog</td></tr>\n  </tbody>\n</table>\n<h2>EPG</h2>\n<table>\n  <thead><tr><th>Item</th><th>Default</th><th>Options / effect</th></tr></thead>\n  <tbody>\n    <tr><td>Past Days to Keep EPG</td><td>7 days</td><td>1/3/5/7/14/21 days</td></tr>\n    <tr><td>Update Interval</td><td>On startup</td><td>Off/On startup/every 2–72 h (no 6/12)</td></tr>\n    <tr><td>EPG Timezone Offset</td><td>No offset</td><td>±720 min, 13 steps</td></tr>\n    <tr><td>Update on playlist change</td><td>On</td><td>On/Off</td></tr>\n    <tr><td>Update EPG Now</td><td>—</td><td>Manual refresh</td></tr>\n  </tbody>\n</table>\n<h2>Appearance</h2>\n<table>\n  <thead><tr><th>Item</th><th>Default</th><th>Options / effect</th></tr></thead>\n  <tbody>\n    <tr><td>Language</td><td>System</td><td>简体中文 / English</td></tr>\n    <tr><td>Font &amp; Logo Size</td><td>Medium</td><td>Small/Medium/Large</td></tr>\n    <tr><td>UI Transparency</td><td>18%</td><td>0/10/18/30/45/60%</td></tr>\n    <tr><td>Info Panel Timeout</td><td>5 s</td><td>3/5/8/12/15 s</td></tr>\n    <tr><td>Show info panel on zap</td><td>On</td><td>On/Off</td></tr>\n    <tr><td>Show clock in player</td><td>Off</td><td>On/Off</td></tr>\n    <tr><td>Show exact resolution</td><td>Off</td><td>On/Off</td></tr>\n    <tr><td>Info Card OK Action</td><td>Two-step</td><td>Two-step / Direct Recent</td></tr>\n    <tr><td>Show Favorites / All Channels group</td><td>On</td><td>On/Off</td></tr>\n    <tr><td>Logo Prefetch / Show Logos</td><td>On</td><td>On/Off</td></tr>\n  </tbody>\n</table>\n<h2>Playback</h2>\n<p>Decoder &amp; Buffer, Audio &amp; Subtitles, and Advanced items are covered in \"Decoding &amp; Buffer\" and \"Audio &amp; Picture\". Advanced holds: Neighbour Preconnect (off), Multicast Prewarm (off), Stream Compatibility (off), Performance HUD (off), Live Stream Diagnostics.</p>\n<h2>Remote Control</h2>\n<p>Key Assignments (12 actions, short/long press) + quick presets: up/down (zap/drawer), OK (info/drawer), numeric (auto-jump/require OK), Channel +/- (on), restore defaults / reset custom bindings. See Remote &amp; Keys.</p>\n<h2>About &amp; Updates</h2>\n<p>Auto-check Updates (on), Check for Updates, About Project &amp; License (GitHub · GPL-3.0). See Updates &amp; Background.</p>"
+    },
+    {
+      id: "updates",
+      icon: "🔄",
+      title: "Updates & Background",
+      group: 4,
+      html: "<h1>In-app updates, boot-start &amp; background refresh</h1>\n<h2>1. Update check</h2>\n<p>Settings → About &amp; Updates: \"Auto-check Updates\" on by default, or tap \"Check for Updates\". Flow:</p>\n<ul>\n  <li>GitHub Releases API first, Web page 302 fallback to read the tag.</li>\n  <li>Skips draft / prerelease / legacy / ABI-split packages; selects only mainline <code>IQTV-Lite-&lt;tag&gt;.apk</code>.</li>\n  <li>Version compared numerically per segment (e.g. 0.3.9 &lt; 0.3.10).</li>\n  <li>Downloads to cacheDir then launches the system installer; needs \"install unknown apps\" permission (REQUEST_INSTALL_PACKAGES).</li>\n</ul>\n<p>Legacy uses its own <code>legacy-latest</code> channel and never receives mainline APKs. Failure toasts: update check failed / download failed / failed to launch installer.</p>\n<h2>2. Boot-start &amp; sleep</h2>\n<ul>\n  <li>Auto-start on boot: Settings → General, off by default.</li>\n  <li>Turn on last channel on start: on by default.</li>\n  <li>Sleep timer: 0/15/30/45/60/90/120 min, default off; exits the player when it fires.</li>\n</ul>\n<h2>3. Background refresh intervals</h2>\n<table>\n  <thead><tr><th>Item</th><th>Default</th><th>Options</th></tr></thead>\n  <tbody>\n    <tr><td>Auto-update playlist</td><td>On startup</td><td>Off / On startup / every 2/4/6/8/12/16/24/48/72 h</td></tr>\n    <tr><td>Auto-update EPG</td><td>On startup</td><td>Off / On startup / every 2/4/8/16/24/48/72 h (no 6/12 h)</td></tr>\n  </tbody>\n</table>\n<ul>\n  <li>Failure backoff: 5 min doubling, capped at 30 min; scheduler has a 10 s startup delay and polls every 60 s.</li>\n  <li>No WiFi-only restriction; results surface as Toasts (Sources updated / EPG update failed, etc.).</li>\n  <li>\"Update on playlist change\" (on by default) refreshes EPG when saving a source.</li>\n</ul>\n<h2>4. Restore defaults</h2>\n<p>Settings → General → Restore Default Settings resets preferences but <strong>keeps playlists, favorites and watch history</strong>. Remote settings have separate \"Restore Default Remote Settings\" and \"Reset Custom Key Bindings\".</p>"
     },
     {
       id: "faq",
       icon: "❓",
       title: "Troubleshooting (FAQ)",
-      html: `
-        <h1>Troubleshooting</h1>
-        <h3>4K multicast stream stutters or shows packet loss</h3>
-        <p>Inspect <strong>Live Stream Diagnostics</strong> on TV or export <code>/api/diag</code>. Verify hardware decode is active and check <code>rtp.lossPercent</code>. Prefer wired Ethernet or IGMP Snooping on Wi-Fi routers for 25+ Mbps 4K multicast streams.</p>
-        <h3>One specific channel always freezes before video appears</h3>
-        <p>While watching that channel, set <strong>Settings → Playback → Channel Decoder</strong> to <em>Force Software</em> so future zaps skip hardware retry timeouts.</p>
-        <h3>EPG programs are shifted by fixed hours</h3>
-        <p>Set <strong>EPG Timezone Offset</strong> under <strong>Settings → EPG</strong> or the Phone WebUI to match your local timezone offset.</p>
-      `
+      group: 4,
+      html: "<h1>Troubleshooting</h1>\n<h2>Sources / 403 / black screen</h2>\n<table>\n  <thead><tr><th>Symptom</th><th>Check</th></tr></thead>\n  <tbody>\n    <tr><td>403 / blank but plays in a browser</td><td>Check Referer / Origin / UA; verify with URL <code>|</code> params first; see HTTP Headers Guide</td></tr>\n    <tr><td>Global header not applied</td><td>A channel-level same-name header overrides it; applies after zapping; check actual headers in diagnostics</td></tr>\n    <tr><td>Spinning then \"unavailable\"</td><td>Switch variant, check network/source; gives up after 8 s with no first frame</td></tr>\n    <tr><td>Audio only / stalls</td><td>Try Stream Compatibility tiers; set Force Software for that channel</td></tr>\n    <tr><td>4K zap green/pixelated frames</td><td>Enable 4K Anti-Artifacting</td></tr>\n  </tbody>\n</table>\n<h2>EPG</h2>\n<ul>\n  <li><strong>Guide times off by hours:</strong> align with the EPG Timezone Offset (±12 h, immediate).</li>\n  <li><strong>Programs don't match channels:</strong> check <code>tvg-id</code> / <code>tvg-name</code>; the app normalizes channel names.</li>\n  <li><strong>No guide:</strong> verify the EPG URL or the playlist's <code>x-tvg-url</code>; tap \"Update EPG Now\".</li>\n</ul>\n<h2>Multicast / network</h2>\n<ul>\n  <li><strong>Multicast stutter/loss:</strong> check RTP loss in diagnostics; use Ethernet or router WiFi multicast enhancement for 4K.</li>\n  <li><strong>DNS failure/slow:</strong> switch to AliDNS / Tencent DoH; Cloudflare for overseas.</li>\n  <li><strong>IPv6 broken:</strong> switch to IPv4 preferred.</li>\n</ul>\n<h2>Remote / UI</h2>\n<ul>\n  <li><strong>Keys don't match habits:</strong> change bindings or presets under Settings → Remote Control; restore defaults available.</li>\n  <li><strong>Can't find a channel:</strong> search by Pinyin initials (bjws) or number; confirm the source is loaded.</li>\n  <li><strong>Back always exits:</strong> disable \"Confirm exit by second Back\"; Back should close layers first.</li>\n</ul>\n<h2>Phone WebUI</h2>\n<ul>\n  <li><strong>QR won't open:</strong> phone and TV must be on the same LAN; confirm TV IP and port (18080, etc.).</li>\n  <li><strong>Save had no effect:</strong> switch channel or reopen the player; header/display settings take effect on zap.</li>\n</ul>\n<h2>Reporting issues</h2>\n<p>Attach: 1) <code>iqtvlite-diag.json</code> exported from the phone WebUI; 2) the affected channel and a playlist snippet; 3) device model and Android version; 4) relevant settings (DoH/IP/passthrough/decoder). Report via <a href=\"https://github.com/zqs1qiwan/iqtvlite/issues\" target=\"_blank\" rel=\"noopener\">GitHub Issues</a>.</p>"
     }
   ]
 };

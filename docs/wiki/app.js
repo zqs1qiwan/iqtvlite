@@ -20,10 +20,7 @@
   var lightboxCaption = document.getElementById("lightboxCaption");
   var lightboxClose = document.getElementById("lightboxClose");
 
-  var latestVersion = "";
-  try {
-    latestVersion = window.sessionStorage ? (sessionStorage.getItem("iqtvlite_latest_ver") || "") : "";
-  } catch (e) {}
+  var openGroups = {}; // 记录分组展开状态，切页/搜索后保留
 
   function parseHash() {
     var raw = (window.location.hash || "").replace(/^#/, "");
@@ -65,49 +62,80 @@
     if (topUniD) topUniD.textContent = isEn ? "Android 7.0+ · 64-bit + 32-bit" : "Android 7.0+ · 64 位 + 32 位";
     if (topLegT) topLegT.textContent = isEn ? "Legacy Android 32-bit" : "老安卓 32 位";
     if (topLegD) topLegD.textContent = "Android 4.2 ~ 6.0";
-    applyLatestVersion();
   }
 
-  function applyLatestVersion() {
-    if (!latestVersion) return;
-    if (versionPill) versionPill.textContent = latestVersion + " Wiki";
-    articleBody.querySelectorAll('[data-latest-version="badge"]').forEach(function (el) {
-      el.textContent = state.lang === "zh" ? ("最新版本 " + latestVersion) : ("Latest " + latestVersion);
-    });
-    articleBody.querySelectorAll('[data-latest-version="paren"]').forEach(function (el) {
-      el.textContent = "(" + latestVersion + ")";
-    });
-  }
-
-  function syncLatestVersion() {
-    if (latestVersion || !window.fetch) return;
-    fetch("https://api.github.com/repos/zqs1qiwan/iqtvlite/releases/latest", {
-      headers: { Accept: "application/vnd.github+json" }
-    })
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (data) {
-        var tag = data && typeof data.tag_name === "string" ? data.tag_name.trim() : "";
-        if (!/^v?\d+\.\d+/.test(tag)) return;
-        latestVersion = tag;
-        try {
-          if (window.sessionStorage) sessionStorage.setItem("iqtvlite_latest_ver", tag);
-        } catch (e) {}
-        applyLatestVersion();
-      })
-      .catch(function () {});
-  }
-
+  // 分组折叠导航：按 WIKI_META.groups 顺序渲染，当前页所在分组默认展开
   function renderNav() {
+    var meta = window.WIKI_META[state.lang];
     var pages = currentPages();
     if (!pages.some(function (p) { return p.id === state.pageId; }) && pages.length) {
       state.pageId = pages[0].id;
     }
-    nav.innerHTML = pages
-      .map(function (p) {
+    var current = pages.find(function (p) { return p.id === state.pageId; });
+    if (current && current.group != null) openGroups[current.group] = true;
+
+    nav.innerHTML = meta.groups.map(function (gname, gi) {
+      var groupPages = pages.filter(function (p) { return p.group === gi || p.group === gname; });
+      if (!groupPages.length) return "";
+      var isOpen = !!openGroups[gi];
+      var hasActive = groupPages.some(function (p) { return p.id === state.pageId; });
+      var headCls = "nav-group-head" + (isOpen ? " open" : "") + (hasActive ? " has-active" : "");
+      var items = groupPages.map(function (p) {
         var cls = p.id === state.pageId ? "nav-item active" : "nav-item";
-        return '<a class="' + cls + '" href="#' + state.lang + "/" + p.id + '"><span>' + p.icon + '</span><span>' + p.title + "</span></a>";
-      })
-      .join("");
+        return '<a class="' + cls + '" href="#' + state.lang + "/" + p.id + '"><span class="nav-ico">' + p.icon + "</span><span>" + p.title + "</span></a>";
+      }).join("");
+      return '<div class="nav-group">' +
+        '<button type="button" class="' + headCls + '" data-group="' + gi + '">' +
+          '<span class="nav-group-name">' + gname + '</span><span class="nav-group-arrow">' + (isOpen ? "▾" : "▸") + "</span>" +
+        "</button>" +
+        '<div class="nav-group-items' + (isOpen ? "" : " hidden") + '">' + items + "</div>" +
+      "</div>";
+    }).join("");
+
+    nav.querySelectorAll(".nav-group-head").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var gi = btn.getAttribute("data-group");
+        openGroups[gi] = !openGroups[gi];
+        renderNav();
+      });
+    });
+  }
+
+  // 页内目录：从 h2/h3 生成，标题自动加 id 锚点
+  function renderToc() {
+    var old = document.getElementById("pageToc");
+    if (old) old.remove();
+    var headings = articleBody.querySelectorAll("h2, h3");
+    if (headings.length < 2) return;
+    var meta = window.WIKI_META[state.lang];
+    var links = [];
+    headings.forEach(function (h, i) {
+      var id = "sec-" + i;
+      h.id = id;
+      h.classList.add("toc-target");
+      var cls = h.tagName === "H3" ? "toc-item toc-sub" : "toc-item";
+      links.push('<a class="' + cls + '" href="#' + id + '" data-sec="' + id + '">' + h.textContent + "</a>");
+    });
+    var toc = document.createElement("aside");
+    toc.id = "pageToc";
+    toc.className = "page-toc";
+    toc.innerHTML = '<div class="toc-title">' + meta.onThisPage + "</div>" + links.join("");
+    // 插入到正文前的包裹容器
+    var wrap = document.getElementById("articleWrap");
+    if (wrap) wrap.insertBefore(toc, articleBody);
+    toc.querySelectorAll(".toc-item").forEach(function (a) {
+      a.addEventListener("click", function (ev) {
+        ev.preventDefault();
+        var target = document.getElementById(a.getAttribute("data-sec"));
+        if (target) {
+          target.scrollIntoView({ behavior: "smooth", block: "start" });
+          toc.querySelectorAll(".toc-item").forEach(function (x) { x.classList.remove("active"); });
+          a.classList.add("active");
+          // 用 replaceState 更新 hash，避免触发 hashchange 重渲染
+          if (history.replaceState) history.replaceState(null, "", "#" + state.lang + "/" + state.pageId + "/" + a.getAttribute("data-sec"));
+        }
+      });
+    });
   }
 
   function renderArticle() {
@@ -118,8 +146,10 @@
     if (!page) return;
 
     articleBody.classList.toggle("home-page", page.id === "home");
+    var hashParts = (window.location.hash || "").split("/");
+    var anchor = hashParts[2];
     articleBody.innerHTML = page.html;
-    applyLatestVersion();
+    renderToc();
 
     var prev = idx > 0 ? pages[idx - 1] : null;
     var next = idx < pages.length - 1 ? pages[idx + 1] : null;
@@ -140,7 +170,12 @@
       });
     });
 
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (anchor) {
+      var target = document.getElementById(anchor);
+      if (target) setTimeout(function () { target.scrollIntoView({ block: "start" }); }, 40);
+    } else {
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
   }
 
   function renderSearch() {
@@ -161,11 +196,9 @@
     } else {
       searchBanner.innerHTML =
         "<div style='margin-bottom:6px;font-weight:600'>" + meta.searchHitsTitle + " (" + hits.length + ")</div>" +
-        hits
-          .map(function (h) {
-            return '<a class="search-hit" href="#' + state.lang + "/" + h.id + '">' + h.icon + " " + h.title + "</a>";
-          })
-          .join("");
+        hits.map(function (h) {
+          return '<a class="search-hit" href="#' + state.lang + "/" + h.id + '">' + h.icon + " " + h.title + "</a>";
+        }).join("");
     }
     searchBanner.classList.remove("hidden");
   }
@@ -182,8 +215,7 @@
   });
 
   langToggle.addEventListener("click", function () {
-    var nextLang = state.lang === "zh" ? "en" : "zh";
-    setHash(nextLang, state.pageId);
+    setHash(state.lang === "zh" ? "en" : "zh", state.pageId);
   });
 
   searchInput.addEventListener("input", function () {
@@ -227,5 +259,4 @@
 
   parseHash();
   renderAll();
-  syncLatestVersion();
 })();
