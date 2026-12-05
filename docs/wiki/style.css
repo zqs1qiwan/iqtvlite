@@ -263,48 +263,38 @@ a:hover {
 }
 
 .article-wrap {
+  display: block;
+}
+
+/* 左侧分级菜单的三级子项：当前页的 h2 章节 */
+.nav-subitems {
   display: flex;
-  gap: 28px;
-  align-items: flex-start;
+  flex-direction: column;
+  gap: 1px;
+  margin: 2px 0 4px 16px;
+  padding-left: 10px;
+  border-left: 1px solid var(--border);
 }
 
-.page-toc {
-  position: sticky;
-  top: 78px;
-  width: 190px;
-  flex-shrink: 0;
-  max-height: calc(100vh - 100px);
-  overflow-y: auto;
-  padding: 12px 0 12px 14px;
-  border-left: 2px solid var(--border);
-  font-size: 12.5px;
-}
-
-.toc-title {
-  font-weight: 700;
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-  margin-bottom: 8px;
-}
-
-.toc-item {
+.nav-subitem {
   display: block;
   padding: 4px 8px;
   border-radius: 6px;
   color: var(--text-muted);
-  line-height: 1.4;
+  font-size: 12.5px;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.toc-item:hover, .toc-item.active { background: var(--accent-soft); color: #93c5fd; text-decoration: none; }
-.toc-item.toc-sub { padding-left: 18px; font-size: 12px; }
-
-.toc-target { scroll-margin-top: 72px; }
-
-@media (max-width: 1080px) {
-  .page-toc { display: none; }
+.nav-subitem:hover, .nav-subitem.active {
+  background: var(--accent-soft);
+  color: #93c5fd;
+  text-decoration: none;
 }
+
+.article h2[id], .article h3[id] { scroll-margin-top: 72px; }
 
 .article h1 {
   font-size: 30px;

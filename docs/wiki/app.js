@@ -106,6 +106,20 @@
     var current = pages.find(function (p) { return p.id === state.pageId; });
     if (current && current.group != null) openGroups[current.group] = true;
 
+    // 当前页的 h2 子标题作为三级项，直接放进左侧分级菜单（不再单独悬浮目录）
+    var sections = articleBody.querySelectorAll("h2");
+    var secList = "";
+    if (sections.length) {
+      var secLinks = [];
+      sections.forEach(function (h, i) {
+        var sid = "sec-" + i;
+        h.id = sid;
+        var label = h.textContent.replace(/\s+/g, " ").trim();
+        secLinks.push('<a class="nav-subitem" href="#' + sid + '" data-sec="' + sid + '" title="' + label + '">' + label + "</a>");
+      });
+      secList = '<div class="nav-subitems">' + secLinks.join("") + "</div>";
+    }
+
     nav.innerHTML = meta.groups.map(function (gname, gi) {
       var groupPages = pages.filter(function (p) { return p.group === gi || p.group === gname; });
       if (!groupPages.length) return "";
@@ -113,8 +127,10 @@
       var hasActive = groupPages.some(function (p) { return p.id === state.pageId; });
       var headCls = "nav-group-head" + (isOpen ? " open" : "") + (hasActive ? " has-active" : "");
       var items = groupPages.map(function (p) {
-        var cls = p.id === state.pageId ? "nav-item active" : "nav-item";
-        return '<a class="' + cls + '" href="#' + state.lang + "/" + p.id + '"><span class="nav-ico">' + p.icon + "</span><span>" + p.title + "</span></a>";
+        var isActive = p.id === state.pageId;
+        var cls = isActive ? "nav-item active" : "nav-item";
+        var sub = isActive ? secList : "";
+        return '<a class="' + cls + '" href="#' + state.lang + "/" + p.id + '"><span class="nav-ico">' + p.icon + "</span><span>" + p.title + "</span></a>" + sub;
       }).join("");
       return '<div class="nav-group">' +
         '<button type="button" class="' + headCls + '" data-group="' + gi + '">' +
@@ -131,41 +147,19 @@
         renderNav();
       });
     });
-  }
 
-  // 页内目录：从 h2/h3 生成，标题自动加 id 锚点
-  function renderToc() {
-    var old = document.getElementById("pageToc");
-    if (old) old.remove();
-    var headings = articleBody.querySelectorAll("h2, h3");
-    if (headings.length < 2) return;
-    var meta = window.WIKI_META[state.lang];
-    var links = [];
-    headings.forEach(function (h, i) {
-      var id = "sec-" + i;
-      h.id = id;
-      h.classList.add("toc-target");
-      var cls = h.tagName === "H3" ? "toc-item toc-sub" : "toc-item";
-      links.push('<a class="' + cls + '" href="#' + id + '" data-sec="' + id + '">' + h.textContent + "</a>");
-    });
-    var toc = document.createElement("aside");
-    toc.id = "pageToc";
-    toc.className = "page-toc";
-    toc.innerHTML = '<div class="toc-title">' + meta.onThisPage + "</div>" + links.join("");
-    // 插入到正文前的包裹容器
-    var wrap = document.getElementById("articleWrap");
-    if (wrap) wrap.insertBefore(toc, articleBody);
-    toc.querySelectorAll(".toc-item").forEach(function (a) {
+    nav.querySelectorAll(".nav-subitem").forEach(function (a) {
       a.addEventListener("click", function (ev) {
         ev.preventDefault();
         var target = document.getElementById(a.getAttribute("data-sec"));
-        if (target) {
-          target.scrollIntoView({ behavior: "smooth", block: "start" });
-          toc.querySelectorAll(".toc-item").forEach(function (x) { x.classList.remove("active"); });
-          a.classList.add("active");
-          // 用 replaceState 更新 hash，避免触发 hashchange 重渲染
-          if (history.replaceState) history.replaceState(null, "", "#" + state.lang + "/" + state.pageId + "/" + a.getAttribute("data-sec"));
+        if (!target) return;
+        target.scrollIntoView({ behavior: "smooth", block: "start" });
+        nav.querySelectorAll(".nav-subitem").forEach(function (x) { x.classList.remove("active"); });
+        a.classList.add("active");
+        if (history.replaceState) {
+          history.replaceState(null, "", "#" + state.lang + "/" + state.pageId + "/" + a.getAttribute("data-sec"));
         }
+        sidebar.classList.remove("open");
       });
     });
   }
@@ -182,7 +176,6 @@
     var anchor = hashParts[2];
     articleBody.innerHTML = page.html;
     applyLatestVersion();
-    renderToc();
 
     var prev = idx > 0 ? pages[idx - 1] : null;
     var next = idx < pages.length - 1 ? pages[idx + 1] : null;
@@ -238,8 +231,8 @@
 
   function renderAll() {
     renderChrome();
-    renderNav();
-    renderArticle();
+    renderArticle();  // 先渲染正文，给 h2 打上 sec-N id
+    renderNav();      // 再渲染导航，读取当前页 h2 作为三级子项
     renderSearch();
   }
 
