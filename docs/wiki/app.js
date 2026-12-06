@@ -78,9 +78,10 @@
     if (brandLink) brandLink.href = "#" + state.lang + "/home";
     navHeading.textContent = meta.navHeading;
     searchInput.placeholder = meta.searchPlaceholder;
-    // 两个按钮用 SVG 图形化 icon（GitHub mark / 地球 globe），只更新无障碍标签
+    // 语言切换用文字（EN / 中），固定宽度避免切换时跳动
     var isZh = state.lang === "zh";
     var langLabel = isZh ? "Switch to English" : "切换到简体中文";
+    langToggle.textContent = isZh ? "EN" : "中";
     langToggle.setAttribute("title", langLabel);
     langToggle.setAttribute("aria-label", langLabel);
     if (releaseLink) releaseLink.textContent = meta.downloadLabel;

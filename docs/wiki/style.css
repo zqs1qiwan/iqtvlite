@@ -67,7 +67,7 @@ a:hover {
   display: block;
 }
 
-/* 图形化 icon 按钮（GitHub mark / 地球 globe）：统一 SVG 尺寸 */
+/* 图形化 icon 按钮（GitHub mark）：统一 SVG 尺寸 */
 .icon-svg-btn svg {
   width: 16px;
   height: 16px;
@@ -78,6 +78,19 @@ a:hover {
 .icon-svg-btn {
   padding: 6px 8px;
   line-height: 0;
+}
+
+/* 语言按钮固定宽度：EN / 中 切换时按钮不跳动 */
+.lang-text-btn {
+  width: 48px;
+  padding: 6px 0;
+  text-align: center;
+}
+
+/* 下载按钮固定宽度：中英文案长度不同，固定后切换语言不跳动 */
+#topDlToggle {
+  width: 150px;
+  justify-content: center;
 }
 
 .topbar-center {
@@ -556,11 +569,16 @@ tr:last-child td {
     padding: 5px 8px;
     font-size: 12px;
   }
+  .topbar-right .lang-text-btn {
+    width: 44px;
+    padding: 5px 0;
+  }
   .topbar-right .icon-svg-btn svg {
     width: 15px;
     height: 15px;
   }
   #topDlToggle {
+    width: 132px;
     white-space: nowrap;
   }
   .sidebar {
