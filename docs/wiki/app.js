@@ -2,7 +2,6 @@
   var state = { lang: "zh", pageId: "home", query: "" };
 
   var brandLink = document.getElementById("brandLink");
-  var versionPill = document.getElementById("versionPill");
   var nav = document.getElementById("sidebarNav");
   var sidebar = document.getElementById("sidebar");
   var menuToggle = document.getElementById("menuToggle");
@@ -47,10 +46,9 @@
     window.location.hash = "#" + lang + "/" + pageId;
   }
 
-  // 顶部版本胶囊 + 下载按钮括号版本号（从 GitHub Releases 同步）
+  // 下载按钮括号版本号（从 GitHub Releases 同步）；顶部 wiki 版本胶囊已移除
   function applyLatestVersion() {
     if (!latestVersion) return;
-    if (versionPill) versionPill.textContent = latestVersion + " Wiki";
     articleBody.querySelectorAll('[data-latest-version="paren"]').forEach(function (el) {
       el.textContent = "(" + latestVersion + ")";
     });
@@ -80,7 +78,11 @@
     if (brandLink) brandLink.href = "#" + state.lang + "/home";
     navHeading.textContent = meta.navHeading;
     searchInput.placeholder = meta.searchPlaceholder;
-    langToggle.textContent = meta.switchToLabel;
+    // 语言切换用单字 icon：中文界面显示 EN（切到英文），英文界面显示 中（切回中文）
+    var isZh = state.lang === "zh";
+    langToggle.textContent = isZh ? "EN" : "中";
+    langToggle.setAttribute("title", isZh ? "Switch to English" : "切换到简体中文");
+    langToggle.setAttribute("aria-label", isZh ? "Switch to English" : "切换到简体中文");
     if (releaseLink) releaseLink.textContent = meta.downloadLabel;
     altReadmeLink.textContent = meta.readmeLabel;
     altReadmeLink.href = meta.readmeHref;
