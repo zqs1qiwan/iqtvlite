@@ -67,13 +67,17 @@ a:hover {
   display: block;
 }
 
-/* 语言切换：单字 icon，比"English/中文"胶囊窄很多 */
-.lang-icon {
-  min-width: 30px;
+/* 图形化 icon 按钮（GitHub mark / 地球 globe）：统一 SVG 尺寸 */
+.icon-svg-btn svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+  fill: currentColor;
+}
+
+.icon-svg-btn {
   padding: 6px 8px;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
+  line-height: 0;
 }
 
 .topbar-center {
@@ -116,8 +120,6 @@ a:hover {
   cursor: pointer;
   white-space: nowrap;
 }
-
-.repo-short { display: none; }
 
 .pill-btn:hover {
   border-color: rgba(255, 255, 255, 0.22);
@@ -551,20 +553,13 @@ tr:last-child td {
     min-width: 0;
   }
   .topbar-right .pill-btn {
-    padding: 5px 9px;
-    font-size: 12px;
-  }
-  .topbar-right .lang-icon {
-    min-width: 26px;
-    padding: 5px 6px;
-    font-size: 11px;
-  }
-  #repoLink {
     padding: 5px 8px;
     font-size: 12px;
   }
-  #repoLink .repo-full { display: none; }
-  #repoLink .repo-short { display: inline; }
+  .topbar-right .icon-svg-btn svg {
+    width: 15px;
+    height: 15px;
+  }
   #topDlToggle {
     white-space: nowrap;
   }
