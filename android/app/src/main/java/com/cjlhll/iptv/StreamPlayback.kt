@@ -12,6 +12,7 @@ import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.video.VideoFrameMetadataListener
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineScope
@@ -39,16 +40,10 @@ object StreamPlayback {
     private val rebuildLadder = ZapRebuildPolicy.Ladder()
     // t234: the Activity installs this so the watchdog can rebuild the player instead of re-preparing it.
     @Volatile private var rebuildHandler: ((channelKey: String, softVideo: Boolean) -> Unit)? = null
-    @Volatile private var watchdogGiveUpHandler: ((channelKey: String, message: String) -> Unit)? = null
 
     /** t234: install/clear the player-rebuild callback (PlayerActivity owns player lifecycle). */
     fun setRebuildHandler(handler: ((String, Boolean) -> Unit)?) {
         rebuildHandler = handler
-    }
-
-    /** 安装首帧看门狗彻底放弃时的回调，由界面在黑屏居中持久展示错误码（不再弹一闪而过的 Toast）。 */
-    fun setWatchdogGiveUpHandler(handler: ((String, String) -> Unit)?) {
-        watchdogGiveUpHandler = handler
     }
 
     /** t234: a user zap resets the ladder (rebuild/soft get their one chance again). */
@@ -170,6 +165,7 @@ object StreamPlayback {
         watchdogs.remove(player)?.cancel()
         sessions.remove(player)?.let {
             it.cancelSummary()
+            it.cancelPlaybackChecks()
             PlaybackSession.clear(it.mediaIdForSession())
             player.clearVideoFrameMetadataListener(it)
             player.removeAnalyticsListener(it)
@@ -198,7 +194,8 @@ object StreamPlayback {
                     .setUserAgent(headers.getValue("User-Agent"))
                     .setDefaultRequestProperties(headers)
             }
-        val factory = DefaultMediaSourceFactory(IptvStreamDataSourceFactory(context, http))
+        val dataSourceFactory = IptvStreamDataSourceFactory(context, http)
+        val factory = DefaultMediaSourceFactory(dataSourceFactory)
         player.volume = 0f
         player.trackSelectionParameters = player.trackSelectionParameters
             .buildUpon()
@@ -208,22 +205,35 @@ object StreamPlayback {
         val auxItem = MediaItem.Builder().setUri(req.streamUrl).apply {
             cachedMimeHint(req.streamUrl)?.let { setMimeType(it) }
         }.build()
-        player.setMediaSource(factory.createMediaSource(auxItem))
+        player.setMediaSource(createMediaSource(factory, dataSourceFactory, auxItem))
         player.prepare()
         player.playWhenReady = true
     }
 
-    /** t234: the 睛彩 rebuild path must replay without re-arming the zap stopwatch. */
-    fun prepareForRebuild(
-        player: ExoPlayer,
-        context: Context,
-        request: MediaPlaybackRequest,
-        intent: PlaybackIntent,
-        onFailure: (PlaybackFailure) -> Unit,
-    ): PreparedPlayback = prepare(player, context, request, intent, zapTracking = false, onFailure = onFailure)
+    private fun createMediaSource(
+        defaultFactory: DefaultMediaSourceFactory,
+        dataSourceFactory: androidx.media3.datasource.DataSource.Factory,
+        item: MediaItem,
+        parseSubtitlesDuringExtraction: Boolean = false,
+    ): androidx.media3.exoplayer.source.MediaSource {
+        val target = checkNotNull(item.localConfiguration)
+        val contentType = androidx.media3.common.util.Util.inferContentTypeForUriAndMimeType(target.uri, target.mimeType)
+        if (contentType != androidx.media3.common.C.CONTENT_TYPE_HLS) return defaultFactory.createMediaSource(item)
+        return HlsMediaSource.Factory(dataSourceFactory)
+            .setExtractorFactory(AvcTsHlsExtractorFactory())
+            .apply {
+                if (parseSubtitlesDuringExtraction) {
+                    @Suppress("DEPRECATION")
+                    experimentalParseSubtitlesDuringExtraction(true)
+                }
+            }
+            .createMediaSource(item)
+    }
 
     fun prepare(player: ExoPlayer, context: Context, request: MediaPlaybackRequest, intent: PlaybackIntent,
                 zapTracking: Boolean = true,
+                hasAlternate: () -> Boolean = { false },
+                onPlayable: (PreparedPlayback) -> Unit = {},
                 onFailure: (PlaybackFailure) -> Unit = {}): PreparedPlayback {
         val channel = request.channel
         val streamUrl = request.streamUrl
@@ -335,6 +345,17 @@ object StreamPlayback {
             }
             .build()
         val prepared = intent.prepared(request.copy(channel=channel.copy(id=channelId)), id)
+        val appLanguage = Prefs.getAppLanguage(context)
+        fun timeout(rebuffer: Boolean = false) {
+            if (!intent.isCurrent(prepared) || player.currentMediaItem?.mediaId != prepared.mediaId) return
+            val sample = RtpDiagnostics.snapshot()
+            val loss = sample.lossPercent.takeIf { sample.uri == streamUrl } ?: 0
+            onFailure(PlaybackFailure(
+                playback = prepared,
+                errorCodeName = if (rebuffer) "LIVE_BUFFER_TIMEOUT" else "FIRST_FRAME_TIMEOUT",
+                message = FirstFrameWatchdogPolicy.giveUpMessage(appLanguage, loss),
+            ))
+        }
         val mimeFallback: (String) -> Unit = { nextMime ->
             rememberMimeHint(streamUrl, nextMime)
             val retryItem = MediaItem.Builder()
@@ -343,12 +364,13 @@ object StreamPlayback {
                 .setMimeType(nextMime)
                 .build()
             Log.i("IQTV-PLAY", "Retrying redirected/non-standard stream with mime=$nextMime: $streamUrl")
-            player.setMediaSource(factory.createMediaSource(retryItem))
+            player.setMediaSource(createMediaSource(factory, mediaDataSourceFactory, retryItem, captions.isNotEmpty()))
             player.prepare()
             player.play()
         }
         metrics.begin(prepared, onFailure, initialMimeHint = initialMimeHint, mimeRetryAction = mimeFallback)
-        player.setMediaSource(factory.createMediaSource(item))
+        player.setMediaSource(createMediaSource(factory, mediaDataSourceFactory, item, captions.isNotEmpty()))
+        metrics.watchPlayback(prepared, hasAlternate, onPlayable, ::timeout)
         // t204 (ZAP-TIMING-01): the stopwatch is armed at the USER entry (PlayerActivity.playChannel);
         // preparation only records its own timestamp, so the measurement is the real key-to-first-frame
         // latency rather than prepare-to-first-frame.
@@ -364,7 +386,7 @@ object StreamPlayback {
         // Radio/audio-only channels and explicit Audio-Only mode do not produce video frames.
         val videoDisabled = player.trackSelectionParameters.disabledTrackTypes.contains(androidx.media3.common.C.TRACK_TYPE_VIDEO)
         if (!channel.radio && !videoDisabled) {
-            armWatchdog(player, context, channelId, experiment)
+            armWatchdog(player, channelId, experiment) { timeout() }
         } else {
             watchdogJobs.remove(player)?.forEach { it.cancel() }
             watchdogs.remove(player)?.cancel()
@@ -383,7 +405,7 @@ object StreamPlayback {
         if (prebuffer > 0L) {
             player.playWhenReady = false
             android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-                runCatching { player.play() }
+                if (intent.isCurrent(prepared)) player.play()
             }, prebuffer)
         } else {
             player.play()
@@ -392,7 +414,12 @@ object StreamPlayback {
     }
 
     /** t225/t228: arm a generation-stamped watchdog right before every prepare. */
-    private fun armWatchdog(player: ExoPlayer, context: Context, channelId: Long, experiment: JingcaiExperiment.Mode) {
+    private fun armWatchdog(
+        player: ExoPlayer,
+        channelId: Long,
+        experiment: JingcaiExperiment.Mode,
+        onGiveUp: () -> Unit,
+    ) {
         // drop any timer of the previous channel before starting a new generation
         watchdogJobs.remove(player)?.forEach { it.cancel() }
         val watchdog = watchdogs.getOrPut(player) { FirstFrameWatchdogPolicy.Watchdog() }
@@ -453,13 +480,7 @@ object StreamPlayback {
                         Log.d(JingcaiExperiment.TAG, "IQTV-DIAG ${JingcaiDiag.fields()}")
                         sessions[player]?.let { m -> Log.d(JingcaiExperiment.TAG, "buffer ${m.bufferDiagnosticLine()}") }
                     }
-                    val giveUpMsg = FirstFrameWatchdogPolicy.giveUpMessage(Prefs.getAppLanguage(context), rtpSnap.lossPercent)
-                    val giveUpCallback = watchdogGiveUpHandler
-                    if (giveUpCallback != null) {
-                        giveUpCallback(key, giveUpMsg)
-                    } else {
-                        android.widget.Toast.makeText(context, giveUpMsg, android.widget.Toast.LENGTH_LONG).show()
-                    }
+                    onGiveUp()
                 }
             }
         }
@@ -484,9 +505,80 @@ object StreamPlayback {
         private var onFailure: (PlaybackFailure) -> Unit = {}
         private var currentMimeHint: String? = null
         private var mimeRetryAction: ((String) -> Unit)? = null
+        private var startupCheck: Job? = null
+        private var rebufferCheck: Job? = null
+        private var playableCheck: Job? = null
+        private var playableCallback: ((PreparedPlayback) -> Unit)? = null
+        private var alternateAvailable: () -> Boolean = { false }
+        private var timeoutCallback: (Boolean) -> Unit = {}
         private val session get() = binding?.mediaId ?: ""
         private var preparedAt = 0L
         private var firstFrame = false
+        private var audioStarted = false
+
+        fun cancelPlaybackChecks() {
+            startupCheck?.cancel()
+            rebufferCheck?.cancel()
+            playableCheck?.cancel()
+            playableCallback = null
+        }
+
+        fun watchPlayback(
+            prepared: PreparedPlayback,
+            hasAlternate: () -> Boolean,
+            onPlayable: (PreparedPlayback) -> Unit,
+            onTimeout: (Boolean) -> Unit,
+        ) {
+            alternateAvailable = hasAlternate
+            playableCallback = onPlayable
+            timeoutCallback = onTimeout
+            if (prepared.request.isCatchup) return
+            startupCheck = watchdogScope.launch(Dispatchers.Main) {
+                delay(LiveSourcePolicy.LOSS_CHECK_MS)
+                if (!owns(prepared)) return@launch
+                if (hasAlternate() && waitingForPlayback() &&
+                    LiveSourcePolicy.hasSevereLoss(RtpDiagnostics.snapshot(), prepared.request.streamUrl)
+                ) {
+                    cancelWatchdog(player)
+                    onTimeout(false)
+                    return@launch
+                }
+                delay(LiveSourcePolicy.START_TIMEOUT_MS - LiveSourcePolicy.LOSS_CHECK_MS)
+                if (owns(prepared) && hasAlternate() && waitingForPlayback()) {
+                    cancelWatchdog(player)
+                    onTimeout(false)
+                }
+            }
+        }
+
+        private fun owns(prepared: PreparedPlayback): Boolean =
+            binding == prepared && PlaybackSession.isCurrent(prepared.mediaId) &&
+                player.currentMediaItem?.mediaId == prepared.mediaId
+
+        private fun audioIsPlaying(): Boolean =
+            player.isPlaying && player.currentTracks.isTypeSelected(androidx.media3.common.C.TRACK_TYPE_AUDIO) &&
+                !player.currentTracks.isTypeSelected(androidx.media3.common.C.TRACK_TYPE_VIDEO) &&
+                (!player.currentTracks.containsType(androidx.media3.common.C.TRACK_TYPE_VIDEO) ||
+                    androidx.media3.common.C.TRACK_TYPE_VIDEO in player.trackSelectionParameters.disabledTrackTypes)
+
+        private fun waitingForPlayback(): Boolean =
+            player.playWhenReady && !firstFrame && !audioIsPlaying()
+
+        private fun confirmPlayable() {
+            val prepared = binding ?: return
+            if (!player.isPlaying || (!firstFrame && !audioIsPlaying())) return
+            if (!firstFrame) audioStarted = true
+            startupCheck?.cancel()
+            val callback = playableCallback ?: return
+            if (playableCheck?.isActive == true) return
+            playableCheck = watchdogScope.launch(Dispatchers.Main) {
+                delay(LiveSourcePolicy.CONFIRM_PLAYBACK_MS)
+                if (owns(prepared) && player.isPlaying) {
+                    playableCallback = null
+                    callback(prepared)
+                }
+            }
+        }
         private var firstFrameAt = 0L
         private var rebufferBytesAtStart = 0L
         private var bufferStart = 0L
@@ -584,6 +676,7 @@ object StreamPlayback {
             initialMimeHint: String? = null,
             mimeRetryAction: ((String) -> Unit)? = null,
         ) {
+            cancelPlaybackChecks()
             binding = prepared
             onFailure = callback
             this.currentMimeHint = initialMimeHint
@@ -607,6 +700,7 @@ object StreamPlayback {
                 }
             }
             firstFrame = false
+            audioStarted = false
             // 切台清空帧率测量器，避免旧流帧率污染新流。
             ptsTracker.reset(); ptsMeasuredFps = null; fpsLogged = false; fpsWindow.reset(); inferredFps = null
             bufferStart = 0L; bufferingMs = 0L; rebufferCount = 0; droppedFrames = 0
@@ -755,6 +849,8 @@ object StreamPlayback {
                 }
             }
             PlaybackDiagCenter.recordError("EXO", error.errorCodeName)
+            cancelWatchdog(player)
+            cancelPlaybackChecks()
             val httpCode = extractHttpStatusCode(error)
             currentBinding?.let {
                 onFailure(
@@ -814,12 +910,12 @@ object StreamPlayback {
         }
 
         override fun onRenderedFirstFrame(eventTime: AnalyticsListener.EventTime, output: Any, renderTimeMs: Long) {
-            // t228 (RETRY-01): notify the watchdog FIRST — a retry does not call begin(), so
-            // `firstFrame` is still true and the old early-return swallowed the retry's success,
-            // which made the second timer fire a bogus "cannot play" toast.
+            if (!matches(eventTime)) return
             onFirstFrameForWatchdog(player)
-            if (!matches(eventTime) || firstFrame) return
+            if (firstFrame) return
             firstFrame = true
+            startupCheck?.cancel()
+            confirmPlayable()
             firstFrameAt = SystemClock.elapsedRealtime()
             val ttff = (firstFrameAt - preparedAt).coerceAtLeast(0L)
             PlaybackDiagCenter.onFirstFrame(ttff)
@@ -862,8 +958,33 @@ object StreamPlayback {
             PlaybackDiagCenter.updateDroppedFrames(this.droppedFrames)
             emit("dropped", "count=${this.droppedFrames} interval_ms=$elapsedMs")
         }
+        override fun onIsPlayingChanged(eventTime: AnalyticsListener.EventTime, isPlaying: Boolean) {
+            if (!matches(eventTime)) return
+            if (isPlaying) confirmPlayable() else playableCheck?.cancel()
+        }
+
         override fun onPlaybackStateChanged(eventTime: AnalyticsListener.EventTime, state: Int) {
             if (!matches(eventTime)) return
+            if (state == Player.STATE_BUFFERING) {
+                val prepared = binding
+                if (prepared != null && (firstFrame || audioStarted) && alternateAvailable()) {
+                    rebufferCheck?.cancel()
+                    rebufferCheck = watchdogScope.launch(Dispatchers.Main) {
+                        delay(LiveSourcePolicy.REBUFFER_TIMEOUT_MS)
+                        if (owns(prepared) && alternateAvailable() && player.playWhenReady &&
+                            player.playbackState == Player.STATE_BUFFERING
+                        ) {
+                            cancelWatchdog(player)
+                            timeoutCallback(true)
+                        }
+                    }
+                }
+            } else {
+                rebufferCheck?.cancel()
+                if (state == Player.STATE_ENDED && alternateAvailable()) {
+                    binding?.let { onFailure(PlaybackFailure(it, "LIVE_STREAM_ENDED")) }
+                }
+            }
             val now = SystemClock.elapsedRealtime()
             if (state == Player.STATE_BUFFERING && firstFrame && bufferStart == 0L) {
                 bufferStart = now

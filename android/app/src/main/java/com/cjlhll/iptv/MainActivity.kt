@@ -417,7 +417,7 @@ fun MainScreen() {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(Color(0x1E2F6BFF), RoundedCornerShape(8.dp))
+                                .background(TvDesignTokens.BrandLiteBlue.copy(alpha = 0.12f), RoundedCornerShape(8.dp))
                                 .border(1.dp, Color(0x405C98FF), RoundedCornerShape(8.dp))
                                 .padding(horizontal = 10.dp, vertical = 7.dp),
                             contentAlignment = Alignment.Center,
@@ -599,8 +599,7 @@ private fun TvActionButton(
     var focused by remember { mutableStateOf(false) }
     val bg = when {
         !enabled -> Color(0x22FFFFFF)
-        primary && focused -> Color(0xFF4782FF)
-        primary -> Color(0xFF2F6BFF)
+        primary -> TvDesignTokens.BrandLiteBlue
         focused -> BrandFocus.FocusBgColor
         else -> Color(0x1CFFFFFF)
     }
@@ -625,7 +624,11 @@ private fun TvActionButton(
                 fontSize = 14.5.sp,
                 fontWeight = FontWeight.SemiBold,
             ),
-            color = if (enabled) Color.White else TvDesignTokens.TextMuted,
+            color = when {
+                !enabled -> TvDesignTokens.TextMuted
+                primary -> TvDesignTokens.BackgroundDeep
+                else -> Color.White
+            },
         )
     }
 }

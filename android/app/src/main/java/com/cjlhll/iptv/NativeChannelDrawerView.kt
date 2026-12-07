@@ -1931,7 +1931,7 @@ class NativeChannelDrawerView(context: Context) : LinearLayout(context) {
         private const val COLOR_SURFACE_TRANSLUCENT = 0xC80D1118.toInt() // #C80D1118 smoked glass
         private const val COLOR_FOCUS_BG = 0x36FFFFFF                    // #36FFFFFF crisp symmetric highlight
         private const val COLOR_INACTIVE_SELECTED_BG = 0x18FFFFFF
-        private const val COLOR_PLAYING_BG = 0x222F6BFF                  // subtle playing tint
+        private const val COLOR_PLAYING_BG = BrandFocus.BG
         private const val COLOR_LOGO_PLATE = 0x1AFFFFFF
         private const val COLOR_PROGRESS_TRACK = 0x24FFFFFF
         private const val COLOR_PROGRESS_FILL_IDLE = 0x7AC5CEDE          // 低调灰白进度填充（非当前播放台）

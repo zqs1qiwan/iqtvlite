@@ -8,6 +8,7 @@ import androidx.media3.common.util.TimestampAdjuster
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.Extractor
+import androidx.media3.extractor.ExtractorOutput
 import androidx.media3.extractor.ExtractorsFactory
 import androidx.media3.extractor.text.DefaultSubtitleParserFactory
 import androidx.media3.extractor.text.SubtitleParser
@@ -57,16 +58,32 @@ internal class ProgressiveTsExtractors(
     private fun replaceTs(extractors: Array<Extractor>): Array<Extractor> {
         val index = extractors.indexOfFirst { it is TsExtractor }
         if (index >= 0) {
-            extractors[index] = TsExtractor(
+            extractors[index] = AvcTsProgressiveExtractor(TsExtractor(
                 TsExtractor.MODE_SINGLE_PMT,
                 if (transcodeText) 0 else TsExtractor.FLAG_EMIT_RAW_SUBTITLE_DATA,
                 subtitleParser,
                 TimestampAdjuster(0),
                 Ac3PayloadReaderFactory(captions),
                 timestampSearchBytes,
-            )
+            ))
         }
         return extractors
+    }
+}
+
+@androidx.annotation.OptIn(UnstableApi::class)
+private class AvcTsProgressiveExtractor(private val delegate: Extractor) : Extractor by delegate {
+    private var output: AvcTsAccessUnits? = null
+
+    override fun init(output: ExtractorOutput) {
+        val filtered = AvcTsAccessUnits(output)
+        this.output = filtered
+        delegate.init(filtered)
+    }
+
+    override fun seek(position: Long, timeUs: Long) {
+        output?.reset()
+        delegate.seek(position, timeUs)
     }
 }
 

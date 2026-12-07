@@ -51,7 +51,7 @@ enum class UiScalePreset(
  * 统一极简 Android TV 视觉设计系统（沉静暗色建筑感）：
  * - 深曜石面板底色（#0F131A），统一静默层叠透明度（主抽屉/信息卡 0.92，EPG 区分区 0.62，弹窗 0.96）；
  * - 清晰高对比度灰白磨砂焦点底（#24FFFFFF），零廉价外边框/阴影/外发光；
- * - 克制的品牌蓝（#2F6BFF）仅用于「当前正在播放」与「当前直播进度/状态」；
+ * - 品牌浅蓝用于当前播放、进度和选中状态；
  * - 面板与行统一 0dp 建筑利落直角（零圆角离屏裁剪开销，兼顾弱机 60fps 与现代极简美感），
  *   居中模态窗与输入控件统一 2dp 微倒角。
  */
@@ -72,8 +72,7 @@ object TvDesignTokens {
     val FocusSurface = BrandFocus.FocusBgColor
     /** 品牌强调蓝：仅用于正在播放的频道名、当前直播节目与进度条。 */
     val AccentPlaying = BrandFocus.BlueColor
-    /** 品牌浅蓝（Lite Blue）：统一用于设置标题/胶囊开关/选中态及快捷激活图标，全应用仅保留主蓝与浅蓝两色。 */
-    val BrandLiteBlue = Color(0xFF7AA7FF)
+    val BrandLiteBlue = AccentPlaying
 
     // ── 面板透明度（配合静态 graphicsLayer，单次 GPU 合成） ──────────────────
     const val ALPHA_DRAWER = 0.92f
@@ -89,7 +88,7 @@ object TvDesignTokens {
     @OptIn(ExperimentalTvMaterial3Api::class)
     fun colorScheme() = darkColorScheme(
         primary = AccentPlaying,
-        onPrimary = Color.White,
+        onPrimary = BackgroundDeep,
         secondary = TextSecondary,
         onSecondary = Color.Black,
         tertiary = TextMuted,
@@ -133,6 +132,7 @@ fun TvModalContainer(
     scrimAlpha: Float = 0.55f,
     modifier: Modifier = Modifier,
     panelModifier: Modifier = Modifier,
+    panelAlpha: Float = TvDesignTokens.ALPHA_MODAL,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Box(
@@ -145,7 +145,7 @@ fun TvModalContainer(
             modifier = panelModifier
                 .width(width)
                 .heightIn(max = maxHeight)
-                .background(TvDesignTokens.SurfaceObsidian.copy(alpha = TvDesignTokens.ALPHA_MODAL), TvDesignTokens.ShapeModal)
+                .background(TvDesignTokens.SurfaceObsidian.copy(alpha = panelAlpha), TvDesignTokens.ShapeModal)
                 .padding(horizontal = 24.dp, vertical = 22.dp),
             content = content,
         )

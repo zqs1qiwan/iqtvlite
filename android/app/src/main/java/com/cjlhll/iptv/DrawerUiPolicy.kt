@@ -7,7 +7,7 @@ package com.cjlhll.iptv
  */
 object DrawerUiPolicy {
 
-    /** 台名颜色 token（UI 层映射：PLAYING→品牌蓝 #2F6BFF，NORMAL→常规 onSurface）。 */
+    /** 台名颜色 token（UI 层映射：PLAYING→品牌蓝 #7AA7FF，NORMAL→常规 onSurface）。 */
     enum class NameColor { PLAYING, NORMAL }
 
     /**
