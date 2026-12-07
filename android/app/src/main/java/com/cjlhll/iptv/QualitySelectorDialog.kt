@@ -9,8 +9,6 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
@@ -68,6 +65,7 @@ fun QualitySelectorDialog(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     textScale: Float = 1f,
+    uiAlpha: Float = TvDesignTokens.ALPHA_MODAL,
 ) {
     val scrollState = rememberScrollState()
     val itemRequesters = remember(variants.size) {
@@ -89,6 +87,8 @@ fun QualitySelectorDialog(
         TvModalContainer(
             width = 440.dp,
             maxHeight = 480.dp,
+            scrimAlpha = uiAlpha * 0.45f,
+            panelAlpha = uiAlpha,
             modifier = Modifier.onPreviewKeyEvent {
                 if (it.type == KeyEventType.KeyDown && it.key == Key.Back) {
                     onClose()
@@ -125,7 +125,7 @@ fun QualitySelectorDialog(
                         latencyText = when {
                             variant.probing && variant.latencyMs == null -> tr("测速中", "Probing")
                             variant.latencyMs != null -> "${variant.latencyMs}ms"
-                            else -> tr("超时", "Timeout")
+                            else -> "—"
                         },
                         selected = variant.selected,
                         textScale = textScale,
@@ -165,11 +165,7 @@ private fun SourceOptionItem(
                 focused = it.isFocused
                 if (it.isFocused) scope.launch { runCatching { bringIntoView.bringIntoView() } }
             }
-            .focusable()
-            .clickable {
-                onClick()
-                runCatching { focusRequester?.requestFocus() }
-            }
+            .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -179,14 +175,14 @@ private fun SourceOptionItem(
                 fontSize = (16f * textScale).sp,
                 fontWeight = if (focused || selected) FontWeight.SemiBold else FontWeight.Normal
             ),
-            color = if (selected) BrandFocus.BlueColor else TvDesignTokens.TextPrimary,
+            color = if (selected) TvDesignTokens.BrandLiteBlue else TvDesignTokens.TextPrimary,
             modifier = Modifier.weight(1f)
         )
         Text(
             text = latencyText,
             style = MaterialTheme.typography.bodyMedium.copy(fontSize = (14f * textScale).sp),
             color = when {
-                selected -> BrandFocus.BlueColor
+                selected -> TvDesignTokens.BrandLiteBlue
                 focused -> TvDesignTokens.TextPrimary
                 else -> TvDesignTokens.TextSecondary
             }

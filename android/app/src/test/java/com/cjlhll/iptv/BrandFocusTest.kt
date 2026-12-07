@@ -8,7 +8,7 @@ class BrandFocusTest {
 
     @Test
     fun focusBackgroundIsGrayWhiteNotBlue() {
-        // 焦点底色 = #FFFFFF14 灰白，绝不等于品牌蓝 #2F6BFF。
+        // 焦点底色 = #FFFFFF14 灰白，绝不等于品牌蓝 #7AA7FF。
         assertNotEquals("焦点底色不能是品牌蓝", BrandFocus.BLUE, BrandFocus.FOCUS_BG)
         assertNotEquals("FocusBgColor != BlueColor", BrandFocus.BlueColor, BrandFocus.FocusBgColor)
         // 0x14FFFFFF：alpha=0x14(20/255≈0.078)，RGB=FFFFFF。
