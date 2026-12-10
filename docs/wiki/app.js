@@ -738,15 +738,24 @@
   });
   if (searchInput) searchInput.addEventListener("input", function () { renderSearchResults(searchInput.value); });
 
-  if (dlToggle) dlToggle.addEventListener("click", function (ev) {
-    ev.preventDefault();
-    ev.stopPropagation();
-    dlDropdown.classList.toggle("open");
-  });
+  function closeAllDl() {
+    document.querySelectorAll(".dl-dropdown.open").forEach(function (d) { d.classList.remove("open"); });
+  }
+
+  // 事件委托：顶栏「下载」按钮 + 首页 hero「下载最新 APK」按钮都带 .dl-toggle，
+  // hero 按钮是 renderArticle() 动态注入的，直接绑定会漏掉。
   document.addEventListener("click", function (ev) {
-    if (!dlDropdown || !dlDropdown.classList.contains("open")) return;
-    if (ev.target.closest && ev.target.closest(".dl-dropdown")) return;
-    dlDropdown.classList.remove("open");
+    var toggle = ev.target && ev.target.closest ? ev.target.closest(".dl-toggle") : null;
+    if (toggle) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      var parent = toggle.closest(".dl-dropdown");
+      var wasOpen = parent && parent.classList.contains("open");
+      closeAllDl();
+      if (parent && !wasOpen) parent.classList.add("open");
+      return;
+    }
+    if (!ev.target || !ev.target.closest || !ev.target.closest(".dl-dropdown")) closeAllDl();
   });
 
   if (lightboxClose) lightboxClose.addEventListener("click", closeLightbox);
@@ -771,7 +780,7 @@
     if (ev.key === "Escape") {
       if (searchOverlay && !searchOverlay.classList.contains("hidden")) { closeSearch(); return; }
       if (lightbox && !lightbox.classList.contains("hidden")) { closeLightbox(); return; }
-      if (dlDropdown) dlDropdown.classList.remove("open");
+      closeAllDl();
       if (sidebar.classList.contains("open")) closeSidebar();
       return;
     }
